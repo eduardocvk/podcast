@@ -1,6 +1,7 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=3';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=3';
-import { createPlayer, feedEpisode, listeningHistory } from './player.js?v=3';
+import { createPlayer, feedEpisode, listeningHistory } from './player.js?v=4';
+import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
 
 const $ = id => document.getElementById(id);
 const ui = { view: 'discover', selected: null, query: '', results: null, searching: false };
@@ -12,7 +13,8 @@ const lastChecked = new Map();
 const inFlightFeeds = new Map();
 const refreshKey = 'podcast-last-daily-refresh-v1';
 const day = 24 * 60 * 60 * 1000;
-const player = createPlayer(() => { if (['news', 'playlist', 'podcast'].includes(ui.view)) render(); });
+let downloadPoll;
+const player = createPlayer(() => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); }, offlineAudio);
 
 function element(tag, content, className) {
   const node = document.createElement(tag);
@@ -50,11 +52,13 @@ function changeView(view, selected = null) {
   ui.view = view;
   ui.selected = selected;
   if (view === 'podcast') ui.episodeFilter = 'all';
+  if (view === 'downloads') { try { refreshDownloads(); } catch { /* The action can be retried from the view. */ } }
   notice();
   render();
   $('title').focus({ preventScroll: true });
   if (view === 'watch' && linkedWatch()) refreshWatchStatus().catch(error => notice(message(error, 'No se pudo consultar el reloj.'), true));
   if (view === 'news') refreshNews().catch(error => notice(message(error, 'No se pudieron consultar las novedades.'), true));
+  if (view === 'downloads') scheduleDownloadRefresh();
 }
 
 function run(task) {
@@ -180,10 +184,69 @@ function progressText(record) {
 }
 
 function listeningActions(episode, queue, index, record) {
-  return [
+  const actions = [
     button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue, index)),
     button(record?.complete ? 'Marcar pendiente' : 'Marcar escuchado', () => player.mark(episode, !record?.complete)),
   ];
+  if (downloadsAvailable && ui.view !== 'downloads') {
+    const entry = downloadFor(episode);
+    if (!entry || entry.state === 'error') actions.push(button(entry ? 'Reintentar descarga' : 'Descargar', run(() => startDownload(episode))));
+    else actions.push(button(entry.state === 'ready' ? 'Descargado' : 'En descarga', () => changeView('downloads')));
+  }
+  return actions;
+}
+
+function scheduleDownloadRefresh() {
+  if (!downloadsAvailable) return;
+  clearTimeout(downloadPoll);
+  if (document.hidden || !allDownloads().some(item => ['running', 'waiting'].includes(item.state))) return;
+  downloadPoll = setTimeout(() => {
+    try { updateDownloadStatus(); } catch { /* The user can retry in Descargas. */ }
+    scheduleDownloadRefresh();
+  }, 2000);
+}
+
+function updateDownloadStatus() {
+  const previous = new Map(allDownloads().map(entry => [entry.id, entry.state]));
+  const current = refreshDownloads();
+  if (current.length !== previous.size || current.some(entry => entry.state !== previous.get(entry.id))) {
+    if (['downloads', 'playlist', 'podcast', 'news'].includes(ui.view)) render();
+  } else if (ui.view === 'downloads') {
+    const byId = new Map(current.map(entry => [entry.id, entry]));
+    for (const status of $('content').querySelectorAll('[data-download-id]')) {
+      const entry = byId.get(status.dataset.downloadId);
+      if (entry) status.textContent = [entry.podcast, downloadStatus(entry)].filter(Boolean).join(' · ');
+    }
+  }
+}
+
+function startDownload(episode) {
+  downloadEpisode(episode);
+  render();
+  scheduleDownloadRefresh();
+  notice('Descarga solicitada. Puedes seguirla en Descargas.');
+}
+
+function downloadsView() {
+  const progress = new Map(listeningHistory().map(record => [record.key, record]));
+  return [panelRows(allDownloads().map(entry => {
+    const record = progress.get(entry.key);
+    const actions = entry.state === 'ready' ? listeningActions(entry, [entry], 0, record) : [];
+    if (entry.state === 'error') actions.push(button('Reintentar', run(() => startDownload(entry))));
+    const running = ['running', 'waiting'].includes(entry.state);
+    actions.push(button(running ? 'Cancelar descarga' : 'Quitar descarga', () => {
+      openDialog(running ? 'Cancelar descarga' : 'Quitar descarga', [element('p', `¿Quitar la descarga de «${entry.title}»?`)], () => {
+        player.closeIf(entry.key);
+        removeDownload(entry.id);
+        render();
+        scheduleDownloadRefresh();
+        notice(running ? 'Descarga cancelada.' : 'Archivo retirado del móvil.');
+      }, running ? 'Sí, cancelar' : 'Quitar');
+    }, 'danger'));
+    const item = row(entry.title, [entry.podcast, downloadStatus(entry)].filter(Boolean).join(' · '), actions, { episode: true });
+    item.querySelector('.row-copy p').dataset.downloadId = entry.id;
+    return item;
+  }), 'Descarga un episodio desde un podcast o una playlist para escucharlo aquí sin conexión.')];
 }
 
 function refreshFeed(podcast) {
@@ -350,7 +413,9 @@ function podcastView(podcast) {
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
   const filter = element('label', 'Filtrar episodios', 'episode-filter');
   const choices = element('select');
-  for (const [value, label] of [['all', 'Todos'], ['pending', 'Por escuchar'], ['started', 'En curso'], ['complete', 'Escuchados']]) {
+  const filters = [['all', 'Todos'], ['pending', 'Por escuchar'], ['started', 'En curso'], ['complete', 'Escuchados']];
+  if (downloadsAvailable) filters.push(['downloaded', 'Descargados']);
+  for (const [value, label] of filters) {
     const option = element('option', label);
     option.value = value;
     choices.append(option);
@@ -365,6 +430,7 @@ function podcastView(podcast) {
     if (choices.value === 'pending') return !state?.complete && !state?.position;
     if (choices.value === 'started') return !state?.complete && state?.position > 0;
     if (choices.value === 'complete') return state?.complete;
+    if (choices.value === 'downloaded') return downloadFor(feedEpisode(podcast, episode))?.state === 'ready';
     return true;
   });
   const episodes = panelRows(visible.map(episode => {
@@ -543,6 +609,7 @@ function render() {
     })],
     playlist: list && [list.name, `${list.entries.length} episodios`, () => listView(list)],
     watch: ['Garmin', 'Prepara lo que vas a escuchar sin el móvil.', watchView],
+    downloads: ['Descargas', 'Episodios guardados en este móvil.', downloadsView, 'Actualizar', run(updateDownloadStatus)],
   };
   const [title, subtitle, contents, action, callback] = sections[ui.view] || sections.discover;
   $('title').textContent = title;
@@ -589,4 +656,13 @@ $('connection').onclick = () => {
 
 document.querySelectorAll('[data-view]').forEach(control => control.onclick = () => changeView(control.dataset.view));
 $('watch-nav').hidden = location.hostname === 'podcast.local';
+$('downloads-nav').hidden = !downloadsAvailable;
+if (downloadsAvailable) {
+  try { refreshDownloads(); } catch { /* Keep the library available. */ }
+  scheduleDownloadRefresh();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { try { updateDownloadStatus(); } catch { /* The user can retry in Descargas. */ } }
+    scheduleDownloadRefresh();
+  });
+}
 render();

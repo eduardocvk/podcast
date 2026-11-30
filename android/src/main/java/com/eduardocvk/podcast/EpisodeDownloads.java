@@ -1,0 +1,306 @@
+package com.eduardocvk.podcast;
+
+import android.app.DownloadManager;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Environment;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+public final class EpisodeDownloads {
+    private static EpisodeDownloads instance;
+    private static final Pattern FILE_ID = Pattern.compile("[0-9a-f]{64}");
+    private static final long FREE_SPACE = 20L * 1024 * 1024;
+    private final Context context;
+    private final DownloadManager manager;
+    private final SharedPreferences metadata;
+
+    static synchronized EpisodeDownloads get(Context context) {
+        if (instance == null) instance = new EpisodeDownloads(context);
+        return instance;
+    }
+
+    private EpisodeDownloads(Context context) {
+        this.context = context.getApplicationContext();
+        manager = this.context.getSystemService(DownloadManager.class);
+        metadata = this.context.getSharedPreferences("podcast-downloads", Context.MODE_PRIVATE);
+    }
+
+    @JavascriptInterface public synchronized String enqueue(String details) {
+        try {
+            if (details == null || details.length() > 20000 || manager == null) return result(false, "Descargas no disponibles.");
+            JSONObject raw = new JSONObject(details);
+            String key = raw.getString("key");
+            String url = raw.getString("audio");
+            URI remote = new URI(url);
+            if (key.isEmpty() || key.length() > 12000 || url.length() > 4000 || !"https".equalsIgnoreCase(remote.getScheme()) ||
+                    remote.getRawUserInfo() != null || remote.getHost() == null) return result(false, "El editor debe ofrecer el audio por HTTPS.");
+            if (remote.getPath() != null && remote.getPath().toLowerCase(Locale.ROOT).endsWith(".m3u8")) {
+                return result(false, "Esta emisión no se puede guardar como un archivo de audio.");
+            }
+            String id = sha256(key);
+            File local = file(id, ".audio");
+            if (local == null || local.getParentFile().getUsableSpace() < FREE_SPACE) return result(false, "No hay espacio disponible para la descarga.");
+            JSONObject previous = record(id);
+            if (previous != null) {
+                Job old = job(previous.getLong("job"));
+                promote(previous, old);
+                if (local.length() > 0 || old != null && old.status != DownloadManager.STATUS_FAILED && old.status != DownloadManager.STATUS_SUCCESSFUL) return result(true, null);
+                manager.remove(previous.getLong("job"));
+            }
+            File partial = file(id, ".transfer");
+            if (partial != null && partial.exists() && !partial.delete()) return result(false, "No se pudo sustituir la descarga anterior.");
+            String title = bounded(raw, "title", 300);
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url))
+                    .setTitle(title)
+                    .setDescription("Podcast")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_PODCASTS, id + ".transfer");
+            JSONObject entry = new JSONObject().put("id", id).put("key", key).put("audio", url)
+                    .put("title", title).put("podcast", bounded(raw, "podcast", 300))
+                    .put("date", bounded(raw, "date", 40)).put("mime", bounded(raw, "mime", 80))
+                    .put("created", System.currentTimeMillis());
+            long job = manager.enqueue(request);
+            entry.put("job", job);
+            if (!metadata.edit().putString(id, entry.toString()).commit()) {
+                manager.remove(job);
+                return result(false, "No se pudo guardar la descarga.");
+            }
+            return result(true, null);
+        } catch (Exception exception) { return result(false, "No se pudo iniciar la descarga."); }
+    }
+
+    @JavascriptInterface public synchronized String list() {
+        List<JSONObject> entries = new ArrayList<>();
+        for (String id : metadata.getAll().keySet()) {
+            JSONObject value = record(id);
+            if (value != null) entries.add(value);
+        }
+        entries.sort(Comparator.comparingLong((JSONObject entry) -> entry.optLong("created")).reversed());
+        Map<Long, Job> jobs = new HashMap<>();
+        if (!entries.isEmpty() && manager != null) {
+            long[] ids = new long[entries.size()];
+            for (int i = 0; i < entries.size(); i++) ids[i] = entries.get(i).optLong("job");
+            try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(ids))) {
+                while (cursor != null && cursor.moveToNext()) jobs.put(number(cursor, DownloadManager.COLUMN_ID), read(cursor));
+            } catch (RuntimeException ignored) { /* A missing job is shown as retryable. */ }
+        }
+        JSONArray out = new JSONArray();
+        for (JSONObject entry : entries) {
+            Job job = jobs.get(entry.optLong("job"));
+            promote(entry, job);
+            File file = file(entry.optString("id"), ".audio");
+            try {
+                String state = state(job, file);
+                entry.remove("job");
+                long downloaded = "ready".equals(state) ? file.length() : job == null ? 0 : job.bytes;
+                entry.put("state", state).put("bytes", downloaded)
+                        .put("total", "ready".equals(state) ? downloaded : job == null ? -1 : job.total);
+                if ("error".equals(state)) entry.put("error", errorText(job));
+                out.put(entry);
+            } catch (JSONException ignored) { /* Ignore corrupt metadata. */ }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface public synchronized String remove(String id) {
+        JSONObject entry = record(id);
+        if (entry == null) return result(true, null);
+        try {
+            if (manager != null) manager.remove(entry.getLong("job"));
+            for (String extension : new String[]{ ".audio", ".transfer" }) {
+                File local = file(id, extension);
+                if (local != null && local.exists() && !local.delete()) return result(false, "No se pudo borrar el archivo.");
+            }
+            if (!metadata.edit().remove(id).commit()) return result(false, "No se pudo actualizar la lista de descargas.");
+            return result(true, null);
+        } catch (JSONException | RuntimeException exception) { return result(false, "No se pudo quitar la descarga."); }
+    }
+
+    synchronized WebResourceResponse serve(String id, WebResourceRequest request) {
+        JSONObject entry = record(id);
+        File local = entry == null ? null : file(id, ".audio");
+        Job job = entry == null ? null : job(entry.optLong("job"));
+        if (entry != null) promote(entry, job);
+        if (!"ready".equals(state(job, local))) return status(404, "Not Found", new HashMap<>());
+        boolean head = "HEAD".equals(request.getMethod());
+        if (!head && !"GET".equals(request.getMethod())) return status(405, "Method Not Allowed", new HashMap<>());
+        String range = null;
+        for (Map.Entry<String, String> header : request.getRequestHeaders().entrySet()) {
+            if ("Range".equalsIgnoreCase(header.getKey())) { range = header.getValue(); break; }
+        }
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Accept-Ranges", "bytes");
+        headers.put("Cache-Control", "no-store");
+        long length = local.length();
+        MediaByteRange slice = MediaByteRange.parse(range, length);
+        if (slice == null) {
+            headers.put("Content-Range", "bytes */" + length);
+            return status(416, "Range Not Satisfiable", headers);
+        }
+        headers.put("Content-Length", Long.toString(slice.length));
+        if (slice.partial) headers.put("Content-Range", "bytes " + slice.start + "-" + (slice.start + slice.length - 1) + "/" + length);
+        try {
+            InputStream data = head ? new ByteArrayInputStream(new byte[0]) : open(local, slice);
+            return new WebResourceResponse(audioType(entry, job != null ? job.mime : null), null, slice.partial ? 206 : 200,
+                    slice.partial ? "Partial Content" : "OK", headers, data);
+        } catch (IOException exception) { return status(404, "Not Found", new HashMap<>()); }
+    }
+
+    private Job job(long id) {
+        if (manager == null) return null;
+        try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(id))) {
+            return cursor != null && cursor.moveToFirst() ? read(cursor) : null;
+        } catch (RuntimeException exception) { return null; }
+    }
+
+    private JSONObject record(String id) {
+        if (id == null || !FILE_ID.matcher(id).matches()) return null;
+        try {
+            String stored = metadata.getString(id, null);
+            return stored == null ? null : new JSONObject(stored);
+        } catch (JSONException | ClassCastException exception) { return null; }
+    }
+
+    synchronized void complete(long completedId) {
+        Job job = job(completedId);
+        if (job == null || job.status != DownloadManager.STATUS_SUCCESSFUL) return;
+        for (String id : metadata.getAll().keySet()) {
+            JSONObject entry = record(id);
+            if (entry != null && entry.optLong("job") == completedId) { promote(entry, job); return; }
+        }
+    }
+
+    private void promote(JSONObject entry, Job job) {
+        if (job == null || job.status != DownloadManager.STATUS_SUCCESSFUL) return;
+        String id = entry.optString("id");
+        File source = file(id, ".transfer");
+        File target = file(id, ".audio");
+        // Android can purge DownloadManager's non-public destinations. Keep the final file at a different path.
+        if (source != null && target != null && !target.exists() && source.length() > 0 && source.renameTo(target)) {
+            if (job.mime != null && job.mime.startsWith("audio/")) {
+                try { entry.put("mime", job.mime); metadata.edit().putString(id, entry.toString()).commit(); }
+                catch (JSONException ignored) { /* The original feed or file extension can still supply the MIME type. */ }
+            }
+        }
+    }
+
+    private File file(String id, String extension) {
+        File directory = context.getExternalFilesDir(Environment.DIRECTORY_PODCASTS);
+        return directory == null ? null : new File(directory, id + extension);
+    }
+
+    private static String state(Job job, File file) {
+        if (file != null && file.length() > 0) return "ready";
+        if (job == null || job.status == DownloadManager.STATUS_FAILED) return "error";
+        if (job.status == DownloadManager.STATUS_SUCCESSFUL) return "error";
+        if (job.status == DownloadManager.STATUS_RUNNING) return "running";
+        return "waiting";
+    }
+
+    private static String errorText(Job job) {
+        if (job != null && job.reason == DownloadManager.ERROR_INSUFFICIENT_SPACE) return "No hay espacio suficiente.";
+        if (job != null && job.reason >= 400 && job.reason < 600) return "El servidor devolvió un error " + job.reason + ".";
+        return "La descarga no está disponible. Puedes reintentarlo.";
+    }
+
+    private static Job read(Cursor cursor) {
+        return new Job(number(cursor, DownloadManager.COLUMN_STATUS), number(cursor, DownloadManager.COLUMN_REASON),
+                number(cursor, DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR), number(cursor, DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
+                cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_MEDIA_TYPE)));
+    }
+
+    private static long number(Cursor cursor, String name) { return cursor.getLong(cursor.getColumnIndexOrThrow(name)); }
+
+    private static final class Job {
+        final long status, reason, bytes, total;
+        final String mime;
+        Job(long status, long reason, long bytes, long total, String mime) {
+            this.status = status; this.reason = reason; this.bytes = bytes; this.total = total; this.mime = mime;
+        }
+    }
+
+    private static WebResourceResponse status(int code, String label, Map<String, String> headers) {
+        return new WebResourceResponse("text/plain", "UTF-8", code, label, headers, new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static InputStream open(File local, MediaByteRange slice) throws IOException {
+        FileInputStream input = new FileInputStream(local);
+        try { input.getChannel().position(slice.start); }
+        catch (IOException exception) { input.close(); throw exception; }
+        return new FilterInputStream(input) {
+            private long remaining = slice.length;
+            @Override public int read() throws IOException {
+                if (remaining == 0) return -1;
+                int value = super.read();
+                if (value >= 0) remaining--;
+                return value;
+            }
+            @Override public int read(byte[] buffer, int start, int count) throws IOException {
+                if (count == 0) return 0;
+                if (remaining == 0) return -1;
+                int read = in.read(buffer, start, (int) Math.min(count, remaining));
+                if (read > 0) remaining -= read;
+                return read;
+            }
+            @Override public long skip(long count) throws IOException {
+                long skipped = in.skip(Math.max(0, Math.min(count, remaining)));
+                remaining -= skipped;
+                return skipped;
+            }
+            @Override public int available() throws IOException { return (int) Math.min(in.available(), remaining); }
+        };
+    }
+
+    private static String audioType(JSONObject entry, String downloaded) {
+        String source = downloaded != null && downloaded.startsWith("audio/") ? downloaded : entry.optString("mime");
+        if (source.startsWith("audio/")) return source.split(";", 2)[0].trim();
+        String path = Uri.parse(entry.optString("audio")).getPath();
+        path = path == null ? "" : path.toLowerCase(Locale.ROOT);
+        if (path.endsWith(".m4a") || path.endsWith(".mp4")) return "audio/mp4";
+        if (path.endsWith(".aac")) return "audio/aac";
+        if (path.endsWith(".ogg") || path.endsWith(".opus")) return "audio/ogg";
+        if (path.endsWith(".wav")) return "audio/wav";
+        return "audio/mpeg";
+    }
+
+    private static String bounded(JSONObject object, String field, int max) {
+        String value = object.optString(field, "");
+        return value.substring(0, Math.min(value.length(), max));
+    }
+
+    private static String sha256(String value) throws NoSuchAlgorithmException {
+        byte[] source = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        StringBuilder id = new StringBuilder(64);
+        for (byte item : source) id.append(Character.forDigit((item & 255) >>> 4, 16)).append(Character.forDigit(item & 15, 16));
+        return id.toString();
+    }
+
+    private static String result(boolean ok, String error) {
+        try { return new JSONObject().put("ok", ok).put("error", error).toString(); }
+        catch (JSONException impossible) { return "{\"ok\":false}"; }
+    }
+}

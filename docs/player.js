@@ -21,7 +21,7 @@ export function feedEpisode(podcast, episode) {
   return { ...episode, key: JSON.stringify([podcast.feed, episode.id]), podcast: podcast.title };
 }
 
-export function createPlayer(onListeningChange) {
+export function createPlayer(onListeningChange, offlineAudio = () => null) {
   const get = id => document.getElementById(id);
   const panel = get('player');
   const audio = get('player-audio');
@@ -71,13 +71,15 @@ export function createPlayer(onListeningChange) {
     panel.hidden = false;
     document.body.classList.add('is-playing');
     showError();
-    if (!episode.audio.startsWith('https:')) {
+    const offline = offlineAudio(episode);
+    if (!offline && !episode.audio.startsWith('https:')) {
       audio.removeAttribute('src');
       audio.load();
       showError('Este episodio solo ofrece audio por HTTP. Para reproducirlo, el editor debe ofrecer una URL HTTPS.');
       return;
     }
-    audio.src = episode.audio;
+    if (offline) get('player-show').textContent += ' · Sin conexión';
+    audio.src = offline || episode.audio;
     audio.playbackRate = Number(speed.value);
     audio.play().catch(problem => {
       if (activeGeneration !== generation || problem.name === 'AbortError') return;
@@ -142,5 +144,5 @@ export function createPlayer(onListeningChange) {
   });
   window.addEventListener('pagehide', () => store(true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) store(true); });
-  return { play, mark };
+  return { play, mark, closeIf: key => { if (current?.key === key) close(); } };
 }

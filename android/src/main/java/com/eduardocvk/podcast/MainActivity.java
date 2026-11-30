@@ -32,12 +32,14 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_LIBRARY = 22;
     private static final int MAX_FEED_BYTES = 30 * 1024 * 1024;
     private WebView web;
+    private EpisodeDownloads downloads;
     private ValueCallback<Uri[]> pendingFiles;
     private String pendingExport;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         web = new WebView(this);
+        downloads = EpisodeDownloads.get(this);
         web.setBackgroundColor(Color.rgb(238, 244, 243));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -46,6 +48,7 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new LibraryFiles(), "PodcastFiles");
+        web.addJavascriptInterface(downloads, "PodcastDownloads");
         web.setWebViewClient(new LocalClient());
         web.setWebChromeClient(new FileChooser());
         setContentView(web);
@@ -68,6 +71,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (pendingFiles != null) pendingFiles.onReceiveValue(null);
         web.removeJavascriptInterface("PodcastFiles");
+        web.removeJavascriptInterface("PodcastDownloads");
         ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();
         super.onDestroy();
@@ -84,10 +88,11 @@ public final class MainActivity extends Activity {
             if (!APP_HOST.equals(uri.getHost())) return null;
             String path = uri.getPath();
             if ("/native-feed".equals(path)) return openFeed(uri.getQueryParameter("url"));
+            if (path != null && path.startsWith("/offline-audio/")) return downloads.serve(path.substring("/offline-audio/".length()), request);
             String mime;
             if ("/index.html".equals(path)) mime = "text/html";
             else if ("/style.css".equals(path)) mime = "text/css";
-            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path)) mime = "text/javascript";
+            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/downloads.js".equals(path)) mime = "text/javascript";
             else return error(404, "Not found");
             try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }
             catch (IOException exception) { return error(404, "Not found"); }
