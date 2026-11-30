@@ -1,0 +1,79 @@
+# Continuar Podcast desde otro equipo
+
+## Punto de partida
+
+La entrega de 30 de noviembre de 2026 añade la biblioteca compartida a Android **0.4.0** y a la [web](https://eduardocvk.github.io/podcast/). La beta de Garmin **0.2.0** permite enviar selecciones desde la web al Forerunner 970. Se envió la actualización en Connect IQ Developer. Al comprobar la ficha, Garmin indicaba **App pending** y aún mostraba **0.1.0**. Comprueba el estado allí antes de volver a enviar el paquete.
+
+```text
+git clone https://github.com/eduardocvk/podcast.git
+cd podcast
+git switch main
+git pull --ff-only
+```
+
+| Ruta | Contenido |
+| --- | --- |
+| `docs/` | Interfaz compartida por GitHub Pages y la WebView de Android. |
+| `android/` | Aplicación, puente de descargas, compilación del APK y prueba de rangos de audio. |
+| `garmin/` | Proveedor de audio Connect IQ para `fr970`. |
+| `backend/watch-sync/` | Función y esquema para vinculación y envío al reloj. |
+| `backend/library-sync/` | Función y tabla para sincronizar Android y web. |
+| `tests/` | Pruebas que se pueden ejecutar desde un checkout limpio. |
+
+Consulta [el estado de las funciones](FUNCIONES.md) para elegir el próximo bloque. El Excel de preferencias puede tener decisiones del usuario. Mantén ese archivo fuera del repositorio público si contiene matices personales.
+
+## Preparar el equipo
+
+- **Web y pruebas JavaScript**. Instala Node.js 20 o posterior. Sirve `docs/` por HTTP local, por ejemplo `python -m http.server 8080 --directory docs`, y abre `http://localhost:8080/` para probar la interfaz. Para probar la vinculación real usa el origen publicado o despliega una función de pruebas que permita tu origen local. Las pruebas de fusión se ejecutan sin servidor con `node --test tests/library-sync.test.mjs`.
+- **Android**. Instala JDK 17, Android SDK Platform 35 y Build Tools 35.0.0. Usa el mismo almacén de claves de la versión anterior si quieres actualizar la app instalada. Transfiere el almacén por un canal privado y define `PODCAST_SIGNING_PASSWORD` en la sesión. [Android SDK](https://developer.android.com/tools/sdkmanager)
+- **Garmin**. Instala Connect IQ SDK y el perfil `fr970`. Usa la misma clave DER que firmó la beta anterior y conserva el ID de `garmin/manifest.xml` al actualizar esa ficha. Transfiere la clave DER por un canal privado. [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/)
+- **Otra cuenta**. Para leer el repositorio basta la URL pública. Para subir cambios, comprueba los permisos de escritura en GitHub. Para publicar funciones o modificar tablas, necesitas acceso al proyecto Supabase autorizado. Para actualizar la ficha de Garmin, usa la cuenta que tiene acceso a esa ficha en el portal de desarrolladores.
+
+## Compilar y publicar
+
+Android en PowerShell, desde la raíz. Sustituye la ruta del almacén de firma por la de tu equipo. Conserva el alias de la clave usada para las betas.
+
+```powershell
+./android/build.ps1 -Platform "$env:ANDROID_SDK_ROOT/platforms/android-35" `
+  -BuildTools "$env:ANDROID_SDK_ROOT/build-tools/35.0.0" `
+  -SigningKey 'C:/ruta/privada/podcast-android.keystore' `
+  -Output "$PWD/Podcast-Android-0.4.0.apk"
+```
+
+El script empaqueta el mismo contenido de `docs/`, firma el APK y verifica su firma. Para la siguiente versión aumenta `versionCode` y ajusta `versionName` en `android/src/main/AndroidManifest.xml`.
+
+Web. GitHub Pages publica `main:/docs`. Después de subir el commit, comprueba **Actions → pages build and deployment** y abre la URL pública. Cambia la versión de consulta de los recursos modificados en `docs/index.html` y `docs/app.js` para que el navegador los vuelva a solicitar.
+
+Garmin, desde la raíz con `monkeyc` disponible en el PATH.
+
+```text
+monkeyc -e -f garmin/monkey.jungle -y developer_key.der -o PodcastSync-fr970.iq -l 2
+```
+
+Verifica el paquete con `tar -tf PodcastSync-fr970.iq`. En el portal, abre **Podcast sync → Upload New Version** y conserva el canal beta. El botón de envío indica que también acepta las condiciones de Garmin. Confirma la autorización para esa acción antes de enviarla y verifica la versión que muestra la ficha. [Portal de Garmin](https://apps.garmin.com/developer/dashboard)
+
+## Servicio compartido
+
+El proyecto Supabase autorizado es `rastro-entrenos` (`odbvjlvjgudvjklnnaym`), con tablas y funciones de Podcast diferenciadas de las de entrenamientos. El código de la web usa estas dos funciones públicas con autenticación propia. Las credenciales de servicio se leen en Edge Functions y quedan fuera del cliente.
+
+- `podcast-watch-sync` sirve la selección y el estado del reloj. El cliente web se configura en `docs/watch-sync.js` y el reloj en `garmin/source/PodcastApp.mc`.
+- `podcast-library-sync` guarda suscripciones, listas y posiciones. El cliente se configura en `docs/library-sync.js`. El código compartido se envía en `X-Podcast-Library` y el servidor guarda su huella. Las escrituras con una revisión antigua devuelven 409 y el cliente vuelve a combinar los cambios.
+
+Para recuperar el backend en un proyecto nuevo, instala primero `backend/watch-sync/install.sql` y después `backend/library-sync/install.sql`. La segunda función reutiliza el limitador de altas de la primera. Despliega cada `index.ts` con JWT del gateway desactivado porque ambas funciones validan sus propias credenciales. Ajusta las URL cliente y los orígenes permitidos solo si cambia el destino. En el proyecto actual, ambos esquemas y funciones ya están desplegados.
+
+## Qué verificar en la siguiente sesión
+
+- **Web y Android sincronizados**. Crea una biblioteca compartida en un equipo, vincula el otro con el código privado y comprueba que llegan las listas y el punto de escucha. Cambia una lista mientras el segundo está sin red y verifica al reconectar que conserva los cambios de ambos. Las pruebas del navegador con dos perfiles y las pruebas de la API publicada cubren este intercambio. Falta repetirlo con un Android físico.
+- **Descargas Android**. Descarga un episodio, cierra la app, activa el modo avión y vuelve a abrirla. Reproduce el episodio desde **Descargas**, prueba un salto y quita el archivo. La lista y el progreso deben conservarse. Rango de bytes y flujo de navegador simulado probados. Falta la comprobación en el móvil físico.
+- **Garmin**. Una vez instalada la beta 0.2.0, vincula el 970 desde **Garmin** en la web. Envía un episodio, pulsa **Sincronizar**, comprueba el estado en la web y escucha sin el móvil. El servicio de vinculación y envío está probado. Falta verificar descarga y reproducción en el reloj físico.
+- **Siguiente bloque de producto**. Sincronizar la posición de escucha con Garmin y añadir controles del sistema y reproducción en segundo plano en Android. La biblioteca compartida actual cubre web y Android.
+
+## Registro de entregas
+
+| Entrega | Alcance |
+| --- | --- |
+| Android 0.1.0 y web inicial | Búsqueda, suscripciones, listas e importación y exportación JSON. |
+| Android 0.2.0 y web | Novedades, reproductor, velocidad, saltos y progreso local. |
+| Garmin beta 0.2.0 | Envío de selecciones desde la web y descarga por Wi-Fi prevista en el 970. |
+| Android 0.3.0 | Descargas, reproducción local, progreso de descarga y retirada de archivos. |
+| Android 0.4.0 y web | Biblioteca compartida y progreso entre dispositivos, combinación de cambios y exportación del historial. |

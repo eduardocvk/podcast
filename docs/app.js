@@ -1,7 +1,8 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=3';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=3';
-import { createPlayer, feedEpisode, listeningHistory } from './player.js?v=4';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=5';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
+import { createLibrarySync, displayCode, librarySnapshot } from './library-sync.js?v=5';
 
 const $ = id => document.getElementById(id);
 const ui = { view: 'discover', selected: null, query: '', results: null, searching: false };
@@ -15,6 +16,30 @@ const refreshKey = 'podcast-last-daily-refresh-v1';
 const day = 24 * 60 * 60 * 1000;
 let downloadPoll;
 const player = createPlayer(() => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); }, offlineAudio);
+const sync = createLibrarySync({
+  getSnapshot: () => librarySnapshot(library, listeningHistory()),
+  applySnapshot: applySharedLibrary,
+  onState: state => {
+    $('connection').textContent = state.code ? 'Biblioteca compartida' : 'Biblioteca local';
+    const text = $('library-sync-status');
+    if (text) text.textContent = syncStatus(state);
+  },
+});
+
+function applySharedLibrary(snapshot) {
+  const cached = new Map(library.podcasts.map(podcast => [podcast.feed, podcast.episodes]));
+  const next = validateLibrary({
+    podcasts: snapshot.podcasts.map(podcast => ({ ...podcast, episodes: cached.get(podcast.feed) || [] })),
+    playlists: snapshot.playlists,
+  });
+  saveLibrary(next);
+  try { replaceListeningHistory(snapshot.history); }
+  catch (error) { saveLibrary(library); throw error; }
+  library = next;
+  if (ui.view === 'playlist' && !library.playlists.some(list => list.id === ui.selected)) ui.view = 'playlists';
+  if (ui.view === 'podcast' && !library.podcasts.some(podcast => podcast.feed === ui.selected)) ui.view = 'library';
+  if (ui.view !== 'discover' || !document.activeElement?.matches('input[type="search"]')) render();
+}
 
 function element(tag, content, className) {
   const node = document.createElement(tag);
@@ -45,6 +70,7 @@ function persist(change) {
   const result = change(next);
   saveLibrary(next);
   library = next;
+  sync.schedule();
   return result;
 }
 
@@ -58,6 +84,12 @@ function changeView(view, selected = null) {
   $('title').focus({ preventScroll: true });
   if (view === 'watch' && linkedWatch()) refreshWatchStatus().catch(error => notice(message(error, 'No se pudo consultar el reloj.'), true));
   if (view === 'news') refreshNews().catch(error => notice(message(error, 'No se pudieron consultar las novedades.'), true));
+  if (view === 'podcast') {
+    const podcast = library.podcasts.find(item => item.feed === selected);
+    if (podcast && !podcast.episodes.length) refreshFeed(podcast).then(() => {
+      if (ui.view === 'podcast' && ui.selected === selected) render();
+    }).catch(error => { if (ui.view === 'podcast' && ui.selected === selected) notice(message(error, 'No se pudieron cargar los episodios.'), true); });
+  }
   if (view === 'downloads') scheduleDownloadRefresh();
 }
 
@@ -267,7 +299,7 @@ async function refreshNews(manual = false) {
   try { saved = JSON.parse(localStorage.getItem(refreshKey)) || {}; } catch { /* Refresh the available subscriptions. */ }
   const now = Date.now();
   const subscribed = [...library.podcasts];
-  const due = subscribed.filter(podcast => manual || now - Math.max(saved[podcast.feed] || 0, lastChecked.get(podcast.feed) || 0) >= day);
+  const due = subscribed.filter(podcast => manual || !podcast.episodes.length || now - Math.max(saved[podcast.feed] || 0, lastChecked.get(podcast.feed) || 0) >= day);
   if (!due.length) return;
   refreshingNews = true;
   if (ui.view === 'news') { render(); notice('Buscando episodios nuevos…'); }
@@ -628,7 +660,7 @@ function render() {
 }
 
 function exportLibrary() {
-  const data = JSON.stringify(library, null, 2);
+  const data = JSON.stringify({ ...library, history: listeningHistory() }, null, 2);
   if (window.PodcastFiles) {
     window.PodcastFiles.exportLibrary(data);
     return;
@@ -641,18 +673,79 @@ function exportLibrary() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-$('connection').onclick = () => {
+function syncStatus(state) {
+  if (state.running) return 'Sincronizando…';
+  if (state.message) return state.message;
+  if (!state.at) return 'Todavía no se ha sincronizado.';
+  return `Última sincronización: ${new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(state.at))}.`;
+}
+
+function libraryBackup() {
   const file = input('file', 'Archivo JSON', { type: 'file', accept: 'application/json,.json', required: true });
-  openDialog('Biblioteca local', [element('p', 'Exporta tu biblioteca para llevar podcasts, playlists y el orden de escucha a otro dispositivo. Importar sustituye la biblioteca de este dispositivo.'), button('Exportar biblioteca', exportLibrary), file], async data => {
+  const effect = sync.status().code ? ' La próxima sincronización enviará esos cambios a la biblioteca compartida.' : '';
+  openDialog('Importar o exportar JSON', [element('p', `El JSON incluye suscripciones, playlists e historial. Importar sustituye las suscripciones y playlists de este dispositivo.${effect}`), button('Exportar biblioteca', exportLibrary), file], async data => {
     const selected = data.get('file');
     if (selected.size > 8_000_000) throw new Error('Ese archivo es demasiado grande.');
-    const imported = validateLibrary(JSON.parse(await selected.text()));
+    const backup = JSON.parse(await selected.text());
+    const imported = validateLibrary(backup);
+    const records = Array.isArray(backup.history) ? backup.history.slice(0, 250).flatMap(item => {
+      if (typeof item?.id !== 'string' || typeof item.key !== 'string' || typeof item.title !== 'string' ||
+          !Number.isSafeInteger(item.updatedAt) || !Number.isFinite(item.position) || item.position < 0 || typeof item.complete !== 'boolean') return [];
+      try { return [{ ...item, audio: httpUrl(item.audio) }]; } catch { return []; }
+    }) : null;
     saveLibrary(imported);
+    try { if (records) replaceListeningHistory(records); }
+    catch (error) { saveLibrary(library); throw error; }
     library = imported;
     changeView('library');
     notice('Biblioteca importada.');
+    sync.schedule();
   }, 'Importar biblioteca');
-};
+}
+
+function libraryOptions() {
+  const state = sync.status();
+  const controls = element('div', undefined, 'tools');
+  const intro = element('p', state.code ? 'Las suscripciones, las playlists y el progreso se sincronizan con los dispositivos vinculados. Las descargas se quedan en cada móvil.' : 'Vincula Android y la web para compartir las suscripciones, las playlists y el progreso de escucha.');
+  const status = element('p', state.code ? syncStatus(state) : '', 'muted');
+  status.id = 'library-sync-status';
+  if (state.code) {
+    controls.append(button('Sincronizar ahora', async () => { try { await sync.sync(); } catch { /* The status already describes the issue. */ } }));
+    controls.append(button('Ver código privado', () => {
+      const code = input('libraryCode', 'Código privado', { readOnly: true, value: displayCode(state.code), spellcheck: false });
+      const explanation = element('p', 'En el otro dispositivo, abre Biblioteca local y elige Usar un código. Quien tenga este código puede acceder y editar esta biblioteca.');
+      const feedback = element('p', '', 'muted');
+      const copy = button('Copiar código', async () => {
+        try { await navigator.clipboard.writeText(state.code); feedback.textContent = 'Código copiado.'; }
+        catch { const control = code.querySelector('input'); control.focus(); control.select(); feedback.textContent = 'Copia el código del campo seleccionado.'; }
+      });
+      openDialog('Vincular otro dispositivo', [explanation, code, copy, feedback]);
+    }));
+    controls.append(button('Desvincular este dispositivo', () => openDialog('Desvincular este dispositivo', [element('p', 'Conservarás la biblioteca local y los archivos descargados.')], async () => {
+      await sync.unlink();
+      notice('Dispositivo desvinculado.');
+    }, 'Desvincular')));
+    controls.append(button('Eliminar biblioteca compartida', () => openDialog('Eliminar biblioteca compartida', [element('p', 'Se borrará la copia compartida y el código dejará de funcionar. Los dispositivos conservarán sus bibliotecas locales.')], async () => {
+      await sync.unlink(true);
+      notice('Biblioteca compartida eliminada.');
+    }, 'Eliminar copia compartida'), 'danger'));
+  } else {
+    controls.append(button('Crear biblioteca compartida', () => openDialog('Crear biblioteca compartida', [element('p', 'Se enviarán al servicio de sincronización tus suscripciones, playlists e historial de este dispositivo. Podrás vincular otro dispositivo con un código privado.')], async () => {
+      await sync.create();
+      notice('Biblioteca compartida creada. Vuelve a abrir el menú para ver tu código privado.');
+    }, 'Crear')));
+    controls.append(button('Usar un código', () => openDialog('Usar un código privado', [element('p', 'Las suscripciones y playlists de los dos dispositivos se combinarán.'), input('code', 'Código privado', { required: true, maxLength: 40, spellcheck: false, autocomplete: 'off' })], async data => {
+      await sync.join(String(data.get('code')));
+      notice('Dispositivo vinculado.');
+    }, 'Vincular')));
+  }
+  controls.append(button('Importar o exportar JSON', libraryBackup));
+  openDialog(state.code ? 'Biblioteca compartida' : 'Biblioteca local', [intro, status, controls]);
+}
+
+$('connection').onclick = libraryOptions;
+window.addEventListener('podcast-listening-change', event => sync.schedule(event.detail.immediate ? 1000 : 15000));
+$('connection').textContent = sync.status().code ? 'Biblioteca compartida' : 'Biblioteca local';
 
 document.querySelectorAll('[data-view]').forEach(control => control.onclick = () => changeView(control.dataset.view));
 $('watch-nav').hidden = location.hostname === 'podcast.local';
@@ -666,3 +759,4 @@ if (downloadsAvailable) {
   });
 }
 render();
+sync.start();

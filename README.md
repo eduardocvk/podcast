@@ -2,6 +2,8 @@
 
 El objetivo es preparar varias listas de podcasts en Android o la web, elegir cuáles llevar a Garmin y retomar un episodio después de una salida sin el móvil.
 
+Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de continuidad](CONTINUIDAD.md) y el [estado de las funciones](FUNCIONES.md).
+
 ## Biblioteca y playlists
 
 La [web](https://eduardocvk.github.io/podcast/) se publica desde `main:/docs` en GitHub Pages. El proyecto de Android en `android/` incluye esa misma interfaz dentro del APK, con acceso directo a feeds RSS públicos por HTTPS desde el móvil.
@@ -10,7 +12,11 @@ Desde la versión 0.2.0 de Android y de la web, **Novedades** reúne los episodi
 
 En Android 0.3.0, pulsa **Descargar** en un episodio y espera a que **Descargas** lo muestre como disponible sin conexión. Puedes reproducirlo desde allí, desde una playlist o desde la ficha del podcast. Para liberar espacio, usa **Quitar descarga**. La aplicación conserva el episodio, las playlists y el punto de escucha. Los archivos los gestiona Android y solo se guardan en el móvil.
 
-Usa **Explorar** para buscar por nombre o pegar una URL RSS. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Biblioteca local** permite exportar un JSON con tus suscripciones y playlists e importarlo en el otro dispositivo. La importación sustituye la biblioteca del destino. Cada dispositivo guarda su copia por separado en esta versión. La sincronización automática necesita un servicio compartido fuera de GitHub Pages.
+Desde Android 0.4.0 y en la web, abre **Biblioteca local → Crear biblioteca compartida**. Luego, en **Biblioteca compartida → Ver código privado**, copia el código y pégalo en el otro dispositivo mediante **Biblioteca local → Usar un código**. Las suscripciones, listas y posiciones se sincronizan mientras la app está abierta y hay conexión. El menú incluye **Sincronizar ahora** para forzar una consulta. Guarda el código en privado: quien lo tenga puede leer y editar la biblioteca compartida.
+
+Las dos bibliotecas se combinan la primera vez. Si ambos dispositivos cambian una misma playlist, se conservan las adiciones de ambos. Si ambos modifican el orden a la vez, se usa el orden que llegó primero al servicio para los episodios comunes. Los archivos descargados siguen en cada móvil. Puedes desvincular un dispositivo sin borrar sus datos locales. El código de la API está en `backend/library-sync/`.
+
+Usa **Explorar** para buscar por nombre o pegar una URL RSS. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Importar o exportar JSON** permite guardar una copia con suscripciones, playlists e historial. Los archivos JSON anteriores también se pueden importar.
 
 En web, la lectura directa de un RSS depende de que el editor permita peticiones desde otros orígenes. En la búsqueda por nombre, el sitio puede consultar los episodios disponibles en el catálogo como alternativa. Android puede leer feeds públicos HTTPS directamente.
 

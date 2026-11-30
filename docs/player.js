@@ -9,11 +9,16 @@ export function listeningHistory() {
   } catch { return []; }
 }
 
-function saveProgress(episode, position, complete) {
+export function replaceListeningHistory(records) {
+  localStorage.setItem(progressKey, JSON.stringify(records));
+}
+
+function saveProgress(episode, position, complete, immediate = true) {
   const record = { ...episode, position, complete, updatedAt: Date.now() };
   try {
     const records = listeningHistory().filter(item => item.key !== record.key);
-    localStorage.setItem(progressKey, JSON.stringify([record, ...records].slice(0, 250)));
+    replaceListeningHistory([record, ...records].slice(0, 250));
+    window.dispatchEvent(new CustomEvent('podcast-listening-change', { detail: { immediate } }));
   } catch { /* Playback is available even when browser storage is full. */ }
 }
 
@@ -44,7 +49,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null) {
     if (!force && Date.now() - lastSaved < 5000) return;
     if (audio.currentTime <= 0 && !listeningHistory().some(item => item.key === current.key && item.position > 0)) return;
     lastSaved = Date.now();
-    saveProgress(current, audio.currentTime, false);
+    saveProgress(current, audio.currentTime, false, force);
   }
 
   function applyStart() {

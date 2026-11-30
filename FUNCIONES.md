@@ -1,0 +1,121 @@
+# Funciones de Podcast
+
+Estado de desarrollo de la entrega Android 0.4.0, web y Garmin beta 0.2.0. Las prioridades son orientativas. Usa el checklist personal para tus decisiones y matices.
+
+**Verificado en web** indica una prueba de navegador o servicio. **Parcial** indica que queda alguna parte del alcance. Los estados de Android y Garmin pendientes requieren un dispositivo físico.
+
+## Listas y cola
+
+| Función | Prioridad | Estado | Detalle |
+| --- | --- | --- | --- |
+| Playlist sincronizada | Primera versión | Parcial | Android y web comparten playlists y orden. La web envía selecciones al Garmin. Beta 0.2.0 enviada, con la ficha aún pendiente. |
+| Varias playlists | Primera versión | Verificado en web | Crear, renombrar y eliminar. Android usa la misma interfaz. |
+| Reordenar a mano | Primera versión | Verificado en web | Botones Subir y Bajar. El servidor conserva el orden al enviar a Garmin. |
+| Episodio en varias listas | Primera versión | Verificado en web | Se puede añadir a varias listas. El servidor deduplica el envío a Garmin. |
+| Añadir a una lista desde un episodio | Primera versión | Verificado en web | Puedes escoger una playlist existente o crear una en el momento. |
+| Cola «A continuación» | Después | Parcial | Se reproduce la playlist en orden. Falta una cola temporal editable. |
+| Reproducir después o al final | Después | Pendiente | Insertar al principio o al final de la cola con un toque. |
+| Acciones en bloque | Después | Pendiente | Seleccionar episodios para mover, descargar o marcar como escuchados. |
+| Orden automático | Después | Pendiente | Ordenar por fecha, duración, programa o estado de escucha. |
+| Listas inteligentes | Después | Pendiente | Ejemplo: episodios sin escuchar de hasta 40 minutos de tres programas. |
+| Añadir novedades automáticamente | Después | Pendiente | Por programa, elige la lista de destino y cuántos episodios conservar. |
+| Quitar escuchados de una lista | Después | Pendiente | Mantenerlos, ocultarlos o quitarlos según la lista. |
+| Aleatorio y repetición | Prescindible | Pendiente | Decide si alguno de estos modos te resulta útil para episodios. |
+
+## Suscripciones
+
+| Función | Prioridad | Estado | Detalle |
+| --- | --- | --- | --- |
+| Seguir y dejar de seguir podcasts | Primera versión | Verificado en web | Las suscripciones se comparten al vincular la biblioteca. |
+| Añadir un podcast por RSS | Primera versión | Verificado en web | RSS público por HTTPS. En web depende de que el editor permita la consulta. |
+| Buscar podcasts por nombre | Primera versión | Verificado en web | Búsqueda en el catálogo, con comprobación en GitHub Pages. |
+| Novedades diarias | Primera versión | Parcial | Actualización automática al abrir Novedades si han pasado 24 h. También se puede actualizar a mano. |
+| Ficha de programa y episodios | Primera versión | Parcial | Título, autor, fecha y listado de episodios. |
+| Filtros de episodios | Primera versión | Por probar en Android | Filtros de escucha probados en web. Android 0.3.0 incluye el filtro Descargados. |
+| Buscar dentro de tus podcasts | Después | Pendiente | Buscar títulos y descripciones de episodios en tu biblioteca. |
+| Avisos de episodios nuevos | Después | Pendiente | Resumen diario o avisos por programa. ¿Qué podcasts merecen un aviso? |
+| Importar y exportar OPML | Después | Pendiente | Traer las suscripciones de Podcast Addict y exportarlas para conservar una copia. |
+| Etiquetas y carpetas | Después | Pendiente | Organizar podcasts por temas. ¿Prefieres una etiqueta o varias por programa? |
+| RSS privados o de pago | Después | Pendiente | Añadir feeds privados; decidir si sus episodios podrán pasar al reloj. |
+| Descubrimiento y recomendaciones | Prescindible | Pendiente | Explorar por país, idioma, género o popularidad. |
+
+## Android
+
+| Función | Prioridad | Estado | Detalle |
+| --- | --- | --- | --- |
+| Reproducir en streaming | Primera versión | Verificado en web | Audio HTTPS verificado en navegador. Incluido en el APK 0.2.0 para probar en móvil. |
+| Reproducir en segundo plano | Primera versión | Pendiente | Seguir escuchando con la pantalla apagada o al cambiar de aplicación. |
+| Controles del sistema y auriculares | Primera versión | Pendiente | Pausa y reanudación desde la pantalla bloqueada, la notificación y auriculares compatibles. |
+| Saltar segundos | Primera versión | Verificado en web | −15 s y +30 s verificados en navegador e incluidos en el APK. |
+| Velocidad variable | Primera versión | Verificado en web | De 0,75× a 2×, con preferencia local. Incluida en el APK. |
+| Seguir con el siguiente episodio | Primera versión | Verificado en web | Probado el paso automático al siguiente de la playlist. Incluido en el APK. |
+| Temporizador de apagado | Después | Pendiente | Parar tras N minutos o al terminar el episodio. |
+| Saltar silencios | Después | Pendiente | Activarlo globalmente o solo en determinados podcasts. |
+| Ajustar volumen de voces | Después | Pendiente | Nivelar el volumen o realzar la voz, según lo que necesites. |
+| Saltar introducción y cierre | Después | Pendiente | Guardar segundos que se saltan al inicio y al final de cada programa. |
+| Capítulos | Después | Pendiente | Ver y saltar capítulos cuando el episodio los publique. |
+| Marcadores y notas | Después | Pendiente | Guardar un minuto exacto con una nota o un título. |
+| Transcripciones | Después | Pendiente | Mostrar y buscar en las transcripciones que publique el podcast. |
+| Android Auto | Después | Pendiente | Control sencillo desde el coche con tus listas y podcasts recientes. |
+| Chromecast | Prescindible | Pendiente | Enviar un episodio a un altavoz o televisor compatible. |
+| Widget y accesos directos | Prescindible | Pendiente | Mostrar un reproductor o un acceso a una lista en la pantalla de inicio. |
+
+## Escucha y sincronización
+
+| Función | Prioridad | Estado | Detalle |
+| --- | --- | --- | --- |
+| Retomar Android → Garmin | Probar en Garmin | Pendiente | Empezar en el móvil y arrancar el reloj en el último punto recibido. |
+| Retomar Garmin → Android | Probar en Garmin | Pendiente | Guardar el minuto del reloj durante una salida y recibirlo en el móvil tras sincronizar. |
+| Estado de episodio escuchado | Primera versión | Parcial | Web y Android guardan y comparten el estado de escucha. Falta sincronizarlo con Garmin. |
+| Marcar o desmarcar manualmente | Primera versión | Verificado en web | Puedes marcar un episodio como escuchado o pendiente y sincronizar el cambio. |
+| Indicador de sincronización | Primera versión | Parcial | La biblioteca muestra última sincronización. La web muestra el estado del envío al reloj. |
+| Historial y «Continuar escuchando» | Después | Verificado en web | Posición y episodios recientes compartidos entre perfiles vinculados. |
+| Retroceso al retomar | Después | Pendiente | Volver unos segundos si ha pasado tiempo desde la última pausa. |
+| Más de un reloj o móvil | Después | Parcial | La biblioteca admite varios navegadores y móviles con el mismo código. La selección de Garmin sigue vinculada a un reloj. |
+| Estadísticas de escucha | Prescindible | Pendiente | Minutos por día, episodios completados y programas más escuchados. |
+
+## Descargas en Android
+
+| Función | Prioridad | Estado | Detalle |
+| --- | --- | --- | --- |
+| Descarga manual de episodios | Primera versión | Por probar en Android | APK 0.3.0. Descarga desde podcast o playlist y reproducción del archivo local. Falta prueba en modo avión. |
+| Vista de descargas | Primera versión | Por probar en Android | APK 0.3.0. Muestra progreso y permite abrir, reintentar, cancelar y quitar archivos. Probada con puente simulado. |
+| Descarga automática por podcast | Después | Pendiente | Descargar los episodios nuevos solo de los programas que elijas. |
+| Descargar una lista completa | Después | Pendiente | Descargar todos los episodios actuales con una sola acción. |
+| Solo Wi‑Fi o también datos | Después | Pendiente | Elegir una regla para descargas automáticas y manuales. |
+| Límite de almacenamiento | Después | Pendiente | Fijar un máximo en GB o en número de episodios y elegir qué conservar. |
+| Borrado tras escuchar | Después | Pendiente | Borrar la copia del móvil al terminar o tras unos días. |
+| Proteger descargas | Después | Pendiente | Conservar episodios concretos aunque se aplique la limpieza automática. |
+| Guardar audio en tarjeta SD | Prescindible | Pendiente | Elegir almacenamiento externo cuando el móvil lo admita. |
+
+## Garmin
+
+| Función | Prioridad | Estado | Detalle |
+| --- | --- | --- | --- |
+| Vincular el reloj a tu cuenta | Probar en Garmin | Por probar en reloj | Código temporal y servicio comprobados. Falta validar en el 970 físico. |
+| Elegir qué listas van al reloj | Primera versión | Verificado en web | Selección de hasta tres podcasts o playlists y doce episodios. Verificados web y servicio. |
+| Descargar al reloj por Wi‑Fi | Probar en Garmin | Por probar en reloj | Incluido en el IQ 0.2.0. Falta descargar en el 970 físico. |
+| Escuchar offline sin el móvil | Probar en Garmin | Por probar en reloj | Reproductor nativo preparado. Falta prueba en el 970 físico. |
+| Ver listas y episodios en el reloj | Primera versión | Por probar en reloj | Menú implementado y compilado. Falta prueba en el 970 físico. |
+| Actualizar las listas manualmente | Primera versión | Por probar en reloj | Botón Sincronizar en el reloj. El servicio acepta y confirma la selección. |
+| Aviso de episodios pendientes | Probar en Garmin | Parcial | La web indica si hay una selección pendiente. Falta un aviso automático en Garmin. |
+| Descarga automática en Garmin | Probar en Garmin | Pendiente | Comprobar cuándo permite el reloj iniciar una descarga y qué interacción exige. |
+| Enviar un solo episodio al reloj | Después | Verificado en web | La selección de la web permite enviar un solo episodio. |
+| Elegir episodios en el reloj | Después | Parcial | Se puede elegir qué episodio descargado reproducir. La selección de descarga se hace en la web. |
+| Liberar espacio en el reloj | Primera versión | Por probar en reloj | Tras una descarga completa, se retiran los audios que salen de la selección. Falta probar en el 970. |
+| Controles y saltos durante la actividad | Probar en Garmin | Por probar en reloj | Usa el reproductor nativo. Falta verificar los controles durante una actividad. |
+| Velocidad o capítulos en el reloj | Probar en Garmin | Pendiente | Comprobar qué controles ofrece Garmin en el modelo elegido. |
+
+## Web y cuenta
+
+| Función | Prioridad | Estado | Detalle |
+| --- | --- | --- | --- |
+| Entrar desde el ordenador | Primera versión | Verificado en web | Desde la web se puede vincular la biblioteca de Android con un código privado. |
+| Añadir podcasts desde la web | Primera versión | Verificado en web | Búsqueda por nombre y alta por RSS desde el navegador. |
+| Gestionar playlists desde la web | Primera versión | Verificado en web | Crear, editar, ordenar y quitar episodios desde el ordenador. |
+| Elegir listas para Garmin desde la web | Primera versión | Verificado en web | La pestaña Garmin permite seleccionar episodios y consultar el estado. |
+| Novedades también en la web | Después | Verificado en web | Bandeja de publicaciones recientes, actualización manual y al abrir si vence el plazo. |
+| Escuchar desde el navegador | Después | Verificado en web | Streaming HTTPS, saltos, velocidad y reanudación desde el punto de escucha compartido. |
+| Listas compartidas por enlace | Prescindible | Pendiente | Compartir la selección de episodios con otra persona. |
+| Exportar datos de escucha | Después | Parcial | El JSON incluye suscripciones, playlists, historial y posición. Falta probar la restauración del historial de extremo a extremo. |
+| Desvincular un reloj | Primera versión | Verificado en web | La web revoca el enlace. El servicio comprueba que la clave del reloj deja de funcionar. |
