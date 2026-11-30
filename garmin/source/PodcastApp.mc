@@ -2,22 +2,23 @@ import Toybox.Application;
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Media;
-import Toybox.System;
+import Toybox.Time;
 import Toybox.WatchUi;
 
-// Stable IDs are independent of the IDs allocated by the native media cache.
-const EPISODES = [
-    { :id => "long", :title => "Audio largo", :url => "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" },
-    { :id => "short", :title => "Audio corto", :url => "https://www.w3schools.com/html/horse.mp3" }
-];
+const SYNC_URL = "https://odbvjlvjgudvjklnnaym.supabase.co/functions/v1/podcast-watch-sync";
 
-function savedEpisode(episodeId as String) as Dictionary or Null {
-    return Storage.getValue("episode-" + episodeId) as Dictionary or Null;
+function storedArray(key as String) as Array {
+    var value = Storage.getValue(key);
+    return value instanceof Array ? value : [];
 }
 
-function cachedReference(episodeId as String) as Media.ContentRef or Null {
-    var saved = savedEpisode(episodeId);
-    if (saved == null) {
+function savedEpisode(id as String) as Dictionary or Null {
+    return Storage.getValue("episode-" + id) as Dictionary or Null;
+}
+
+function cachedReference(id as String) as Media.ContentRef or Null {
+    var saved = savedEpisode(id);
+    if (saved == null || saved["cacheId"] == null) {
         return null;
     }
     var refs = Media.getContentRefIter({ :contentType => Media.CONTENT_TYPE_AUDIO });
@@ -31,71 +32,133 @@ function cachedReference(episodeId as String) as Media.ContentRef or Null {
     return null;
 }
 
+function beginLink() as Void {
+    Storage.deleteValue("watch-key");
+    Storage.deleteValue("pair-code");
+    Storage.deleteValue("pair-expires");
+    Communications.startSync();
+}
+
 class PodcastApp extends Application.AudioContentProviderApp {
-    function initialize() {
-        AudioContentProviderApp.initialize();
-    }
+    function initialize() { AudioContentProviderApp.initialize(); }
 
     function getPlaybackConfigurationView() {
         var menu = new WatchUi.Menu2({ :title => "Podcast Prueba" });
-        menu.addItem(new WatchUi.MenuItem("Sincronizar", "Descargar por Wi-Fi", :download, {}));
-        for (var i = 0; i < EPISODES.size(); i += 1) {
-            var episode = EPISODES[i];
-            var saved = savedEpisode(episode[:id]);
-            var detail = "Pendiente de descarga";
-            if (cachedReference(episode[:id]) != null && saved != null) {
-                detail = saved["complete"] ? "Escuchado · repetir" : "Listo · " + saved["position"] + " s";
+        var key = Storage.getValue("watch-key");
+        var code = Storage.getValue("pair-code");
+        var expiry = Storage.getValue("pair-expires");
+        if (key == null) {
+            menu.addItem(new WatchUi.MenuItem("Vincular con la web", "Generar un código", :sync, {}));
+        } else if (code instanceof String) {
+            if (expiry instanceof Number && expiry >= Time.now().value()) {
+                var shown = code.substring(0, 5) + " " + code.substring(5, 10);
+                menu.addItem(new WatchUi.MenuItem(shown, "Código para la web", :info, {}));
             }
-            menu.addItem(new WatchUi.MenuItem(episode[:title], detail, i, {}));
+            menu.addItem(new WatchUi.MenuItem("Sincronizar", "Tras introducir el código", :sync, {}));
+            menu.addItem(new WatchUi.MenuItem("Nuevo código", null, :relink, {}));
+        } else {
+            menu.addItem(new WatchUi.MenuItem("Sincronizar", "Descargar por Wi-Fi", :sync, {}));
         }
-        if (cachedReference("long") != null) {
-            menu.addItem(new WatchUi.MenuItem("Probar inicio a 60 s", "Audio largo", :startAtMinute, {}));
+
+        var lists = storedArray("watch-lists");
+        for (var index = 0; index < lists.size(); index += 1) {
+            var list = lists[index];
+            var ids = list["ids"] as Array;
+            menu.addItem(new WatchUi.MenuItem(list["name"], ids.size() + " episodios", index, {}));
+        }
+        if (key != null && code == null) {
+            menu.addItem(new WatchUi.MenuItem("Volver a vincular", null, :relink, {}));
         }
         return [menu, new PodcastMenuDelegate()];
     }
 
-    function getSyncDelegate() as Communications.SyncDelegate or Null {
-        return new PodcastSync();
-    }
+    function getSyncDelegate() as Communications.SyncDelegate or Null { return new PodcastSync(); }
 
     function getContentDelegate(args as Application.PersistableType) as Media.ContentDelegate {
         var selection = args as Dictionary;
-        return new PodcastPlayback(selection["index"], selection["start"]);
+        var list = storedArray("watch-lists")[selection["list"]];
+        return new PodcastPlayback(list["ids"], selection["index"]);
     }
 }
 
 class PodcastMenuDelegate extends WatchUi.Menu2InputDelegate {
-    function initialize() {
-        Menu2InputDelegate.initialize();
-    }
+    function initialize() { Menu2InputDelegate.initialize(); }
 
     function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
-        if (id == :download) {
+        if (id == :sync) {
             Communications.startSync();
-        } else if (id == :startAtMinute) {
-            Media.startPlayback({ "index" => 0, "start" => 60 });
-        } else if (id instanceof Number && cachedReference(EPISODES[id][:id]) != null) {
-            Media.startPlayback({ "index" => id, "start" => null });
+        } else if (id == :relink) {
+            WatchUi.pushView(new WatchUi.Confirmation("¿Generar otro código?"), new RelinkDelegate(), WatchUi.SLIDE_UP);
+        } else if (id instanceof Number) {
+            var list = storedArray("watch-lists")[id];
+            var ids = list["ids"] as Array;
+            var menu = new WatchUi.Menu2({ :title => list["name"] });
+            for (var index = 0; index < ids.size(); index += 1) {
+                var saved = savedEpisode(ids[index]);
+                if (saved != null) {
+                    var status = "Pendiente de descarga";
+                    if (cachedReference(ids[index]) != null) {
+                        status = saved["complete"] ? "Escuchado · repetir" : "Listo · " + saved["position"] + " s";
+                    }
+                    menu.addItem(new WatchUi.MenuItem(saved["title"], status, index, {}));
+                }
+            }
+            WatchUi.pushView(menu, new EpisodeMenuDelegate(id, ids), WatchUi.SLIDE_LEFT);
+        }
+    }
+}
+
+class RelinkDelegate extends WatchUi.ConfirmationDelegate {
+    function initialize() { ConfirmationDelegate.initialize(); }
+
+    function onResponse(response as WatchUi.Confirm) as Boolean {
+        if (response == WatchUi.CONFIRM_YES) { beginLink(); }
+        return true;
+    }
+}
+
+class EpisodeMenuDelegate extends WatchUi.Menu2InputDelegate {
+    private var _list as Number;
+    private var _ids as Array;
+
+    function initialize(list as Number, ids as Array) {
+        Menu2InputDelegate.initialize();
+        _list = list;
+        _ids = ids;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var index = item.getId();
+        if (index instanceof Number && cachedReference(_ids[index]) != null) {
+            Media.startPlayback({ "list" => _list, "index" => index });
         }
     }
 }
 
 class PodcastSync extends Communications.SyncDelegate {
+    private var _key as String or Null;
     private var _index as Number = 0;
     private var _active as Boolean = false;
+    private var _episodes as Array = [];
+    private var _lists as Array = [];
+    private var _targetIds as Array = [];
+    private var _revision as String = "empty";
+    private var _samples as Array = ["long", "short"];
 
-    function initialize() {
-        SyncDelegate.initialize();
-    }
+    function initialize() { SyncDelegate.initialize(); }
 
-    function isSyncNeeded() as Boolean {
-        return true;
-    }
+    function isSyncNeeded() as Boolean { return true; }
 
     function onStartSync() as Void {
         _active = true;
-        downloadNext();
+        _key = Storage.getValue("watch-key") as String or Null;
+        Communications.notifySyncProgress(0);
+        if (_key == null) {
+            jsonRequest("?action=pair", Communications.HTTP_REQUEST_METHOD_POST, method(:onPair));
+        } else {
+            jsonRequest("?action=watch", Communications.HTTP_REQUEST_METHOD_GET, method(:onSelection));
+        }
     }
 
     function onStopSync() as Void {
@@ -104,119 +167,209 @@ class PodcastSync extends Communications.SyncDelegate {
         Communications.notifySyncComplete(null);
     }
 
-    private function downloadNext() as Void {
-        while (_index < EPISODES.size() && cachedReference(EPISODES[_index][:id]) != null) {
-            _index += 1;
-        }
-        if (_index == EPISODES.size()) {
-            _active = false;
-            Communications.notifySyncProgress(100);
-            Communications.notifySyncComplete(null);
-            return;
-        }
-        Communications.notifySyncProgress(100 * _index / EPISODES.size());
-        Communications.makeWebRequest(EPISODES[_index][:url], null, {
-            :method => Communications.HTTP_REQUEST_METHOD_GET,
-            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_AUDIO,
-            :mediaEncoding => Media.ENCODING_MP3
-        }, method(:onDownloaded));
+    private function finish(error as String or Null) as Void {
+        _active = false;
+        if (error == null) { Communications.notifySyncProgress(100); }
+        Communications.notifySyncComplete(error);
     }
 
-    function onDownloaded(code as Number, data as Communications.ContentType or Null) as Void {
-        if (!_active) {
+    private function jsonRequest(query as String, verb as Communications.HttpRequestMethod, callback as Method) as Void {
+        var headers = { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON };
+        if (_key != null) { headers["X-Podcast-Key"] = _key; }
+        try {
+            Communications.makeWebRequest(SYNC_URL + query, null, {
+                :method => verb, :headers => headers, :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+            }, callback);
+        } catch (error) {
+            finish("No se pudo iniciar la conexión");
+        }
+    }
+
+    function onPair(code as Number, body as Communications.ContentType or Null) as Void {
+        if (!_active) { return; }
+        if (code != 200 || !(body instanceof Dictionary) || !(body["key"] instanceof String) || !(body["code"] instanceof String)) {
+            finish("No se pudo generar el código · " + code);
             return;
         }
-        if (code != 200 || !(data instanceof Media.ContentRef)) {
-            _active = false;
-            Communications.notifySyncComplete(EPISODES[_index][:title] + " · error " + code);
+        Storage.setValue("pair-code", body["code"]);
+        Storage.setValue("pair-expires", Time.now().value() + 900);
+        Storage.setValue("watch-key", body["key"]);
+        finish(null);
+    }
+
+    function onSelection(code as Number, body as Communications.ContentType or Null) as Void {
+        if (!_active) { return; }
+        if (code == 401) {
+            Storage.deleteValue("watch-key");
+            Storage.deleteValue("pair-code");
+            Storage.deleteValue("pair-expires");
+            finish("Vuelve a vincular con la web");
             return;
         }
-        var id = EPISODES[_index][:id];
+        if (code != 200 || !(body instanceof Dictionary)) {
+            finish("No se pudo consultar la selección · " + code);
+            return;
+        }
+        if (body["paired"] != true) {
+            finish("Introduce el código en la web");
+            return;
+        }
+        Storage.deleteValue("pair-code");
+        Storage.deleteValue("pair-expires");
+        _episodes = body["episodes"] as Array;
+        _lists = body["lists"] as Array;
+        _revision = body["revision"] as String;
+        for (var index = 0; index < _episodes.size(); index += 1) {
+            _targetIds.add(_episodes[index]["id"]);
+        }
+        // Free abandoned partial downloads while keeping the previous playable selection.
+        var keepIds = _targetIds.slice(0, null);
+        var oldLists = storedArray("watch-lists");
+        for (var index = 0; index < oldLists.size(); index += 1) {
+            var ids = oldLists[index]["ids"] as Array;
+            for (var i = 0; i < ids.size(); i += 1) { keepIds.add(ids[i]); }
+        }
+        pruneCache(keepIds);
+        downloadNext();
+    }
+
+    private function pruneCache(keepIds as Array) as Void {
+        var known = storedArray("watch-cache-ids");
+        var retained = [];
+        for (var index = 0; index < known.size(); index += 1) {
+            var id = known[index];
+            if (keepIds.indexOf(id) != -1) { retained.add(id); continue; }
+            try {
+                var ref = cachedReference(id);
+                if (ref != null) { Media.deleteCachedItem(ref); }
+                Storage.deleteValue("episode-" + id);
+            } catch (error) { retained.add(id); }
+        }
+        Storage.setValue("watch-cache-ids", retained);
+    }
+
+    private function downloadNext() as Void {
+        while (_index < _episodes.size() && cachedReference(_episodes[_index]["id"]) != null) {
+            saveDownloaded(_episodes[_index], null);
+            _index += 1;
+        }
+        if (_index == _episodes.size()) {
+            Storage.setValue("watch-lists", _lists);
+            var known = storedArray("watch-cache-ids");
+            for (var index = 0; index < _samples.size(); index += 1) {
+                if (savedEpisode(_samples[index]) != null && known.indexOf(_samples[index]) == -1) { known.add(_samples[index]); }
+            }
+            Storage.setValue("watch-cache-ids", known);
+            pruneCache(_targetIds);
+            Communications.notifySyncProgress(99);
+            jsonRequest("?action=watch&revision=" + _revision, Communications.HTTP_REQUEST_METHOD_POST, method(:onAcknowledged));
+            return;
+        }
+        var episode = _episodes[_index];
+        var fileFormat = episode["format"];
+        var encoding = Media.ENCODING_MP3;
+        if (fileFormat.equals("m4a")) { encoding = Media.ENCODING_M4A; }
+        else if (fileFormat.equals("wav")) { encoding = Media.ENCODING_WAV; }
+        Communications.notifySyncProgress(5 + (90 * _index / _episodes.size()));
+        try {
+            Communications.makeWebRequest(episode["url"], null, {
+                :method => Communications.HTTP_REQUEST_METHOD_GET,
+                :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_AUDIO,
+                :mediaEncoding => encoding
+            }, method(:onDownloaded));
+        } catch (error) { finish("No se pudo iniciar el audio"); }
+    }
+
+    private function saveDownloaded(episode as Dictionary, ref as Media.ContentRef or Null) as Void {
+        var id = episode["id"] as String;
         var saved = savedEpisode(id);
-        if (saved == null) {
-            saved = { "position" => 0, "complete" => false };
+        if (saved == null) { saved = { "position" => 0, "complete" => false }; }
+        saved["title"] = episode["title"];
+        saved["podcast"] = episode["podcast"];
+        if (ref != null) { saved["cacheId"] = ref.getId(); }
+        var known = storedArray("watch-cache-ids");
+        if (known.indexOf(id) == -1) {
+            known.add(id);
+            Storage.setValue("watch-cache-ids", known);
         }
-        saved["cacheId"] = data.getId();
         Storage.setValue("episode-" + id, saved);
+    }
+
+    function onDownloaded(code as Number, body as Communications.ContentType or Null) as Void {
+        if (!_active) { return; }
+        if (code != 200 || !(body instanceof Media.ContentRef)) {
+            finish("Error de audio " + (_index + 1) + " · " + code);
+            return;
+        }
+        saveDownloaded(_episodes[_index], body);
         _index += 1;
         downloadNext();
+    }
+
+    function onAcknowledged(code as Number, body as Communications.ContentType or Null) as Void {
+        if (!_active) { return; }
+        if (code == 409) { finish("Hay otra selección pendiente"); }
+        else if (code != 200) { finish("Audio listo. Vuelve a sincronizar"); }
+        else { finish(null); }
     }
 }
 
 class PodcastPlayback extends Media.ContentDelegate {
+    private var _ids as Array;
     private var _index as Number;
-    private var _start as Number or Null;
 
-    function initialize(index as Number, start as Number or Null) {
+    function initialize(ids as Array, index as Number) {
         ContentDelegate.initialize();
+        _ids = ids;
         _index = index;
-        _start = start;
     }
 
-    function getContentIterator() as Media.ContentIterator or Null {
-        return new EpisodeIterator(_index, _start);
-    }
+    function getContentIterator() as Media.ContentIterator or Null { return new EpisodeIterator(_ids, _index); }
 
     function onSong(cacheId as Object, event as Media.SongEvent, position as Number or Media.PlaybackPosition) as Void {
-        System.println("Podcast · evento " + event + " · posicion " + position);
         if (event != Media.SONG_EVENT_PAUSE && event != Media.SONG_EVENT_STOP &&
-            event != Media.SONG_EVENT_COMPLETE && event != Media.SONG_EVENT_PLAYBACK_NOTIFY) {
-            return;
-        }
-        for (var i = 0; i < EPISODES.size(); i += 1) {
-            var id = EPISODES[i][:id];
+            event != Media.SONG_EVENT_COMPLETE && event != Media.SONG_EVENT_PLAYBACK_NOTIFY) { return; }
+        for (var index = 0; index < _ids.size(); index += 1) {
+            var id = _ids[index];
             var saved = savedEpisode(id);
-            if (saved != null && cacheId.equals(saved["cacheId"])) {
-                // A delayed stop after a completion must not clear the completed state.
-                if (event == Media.SONG_EVENT_COMPLETE) {
-                    saved["complete"] = true;
-                    saved["position"] = 0;
-                } else if (position > 0) {
-                    if (saved["complete"] && event == Media.SONG_EVENT_STOP) {
-                        return;
-                    }
-                    saved["complete"] = false;
-                    saved["position"] = position;
-                }
-                Storage.setValue("episode-" + id, saved);
-                return;
+            if (saved == null || !cacheId.equals(saved["cacheId"])) { continue; }
+            if (event == Media.SONG_EVENT_COMPLETE) {
+                saved["complete"] = true;
+                saved["position"] = 0;
+            } else if (position > 0) {
+                // A late stop notification cannot undo a completed episode.
+                if (saved["complete"] && event == Media.SONG_EVENT_STOP) { return; }
+                saved["complete"] = false;
+                saved["position"] = position;
             }
+            Storage.setValue("episode-" + id, saved);
+            return;
         }
     }
 }
 
 class EpisodeIterator extends Media.ContentIterator {
+    private var _ids as Array;
     private var _index as Number;
-    private var _initialIndex as Number;
-    private var _start as Number or Null;
 
-    function initialize(index as Number, start as Number or Null) {
+    function initialize(ids as Array, index as Number) {
         ContentIterator.initialize();
+        _ids = ids;
         _index = index;
-        _initialIndex = index;
-        _start = start;
     }
 
-    function get() as Media.Content or Null {
-        return episodeAt(_index);
-    }
-
-    function peekNext() as Media.Content or Null {
-        return episodeAt(_index + 1);
-    }
-
-    function peekPrevious() as Media.Content or Null {
-        return episodeAt(_index - 1);
-    }
+    function get() as Media.Content or Null { return episodeAt(_index); }
+    function peekNext() as Media.Content or Null { return episodeAt(_index + 1); }
+    function peekPrevious() as Media.Content or Null { return episodeAt(_index - 1); }
 
     function next() as Media.Content or Null {
-        _index += 1;
-        return get();
+        if (_index < _ids.size() - 1) { _index += 1; return get(); }
+        return null;
     }
 
     function previous() as Media.Content or Null {
-        _index -= 1;
-        return get();
+        if (_index > 0) { _index -= 1; return get(); }
+        return null;
     }
 
     function getPlaybackProfile() as Media.PlaybackProfile or Null {
@@ -227,19 +380,14 @@ class EpisodeIterator extends Media.ContentIterator {
     }
 
     private function episodeAt(index as Number) as Media.Content or Null {
-        if (index < 0 || index >= EPISODES.size()) {
-            return null;
-        }
-        var episode = EPISODES[index];
-        var ref = cachedReference(episode[:id]);
-        var saved = savedEpisode(episode[:id]);
-        if (ref == null || saved == null) {
-            return null;
-        }
+        if (index < 0 || index >= _ids.size()) { return null; }
+        var id = _ids[index];
+        var ref = cachedReference(id);
+        var saved = savedEpisode(id);
+        if (ref == null || saved == null) { return null; }
         var metadata = new Media.ContentMetadata();
-        metadata.title = episode[:title];
-        metadata.artist = "Podcast Prueba";
-        var position = index == _initialIndex && _start != null ? _start : saved["position"];
-        return new Media.ActiveContent(ref, metadata, position);
+        metadata.title = saved["title"];
+        metadata.artist = saved["podcast"];
+        return new Media.ActiveContent(ref, metadata, saved["position"]);
     }
 }

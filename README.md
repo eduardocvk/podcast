@@ -12,7 +12,17 @@ En web, la lectura directa de un RSS depende de que el editor permita peticiones
 
 Para compilar el APK en Windows hacen falta JDK 17, Android SDK Platform 35, Build Tools 35.0.0 y un almacén de claves. Define `PODCAST_SIGNING_PASSWORD` en la sesión y usa `android/build.ps1 -Platform <carpeta-android-35> -BuildTools <carpeta-build-tools> -SigningKey <archivo-keystore> -Output <archivo-apk>`. Conserva el mismo almacén para actualizar el APK de prueba instalado.
 
-## Prototipo para Forerunner 970
+## Enviar episodios al Forerunner 970
+
+Con la versión 0.2.0, abre **Podcast Prueba** en el reloj y selecciona **Vincular con la web** con el Wi-Fi configurado. Vuelve a abrir el proveedor y copia el código que aparece. El código caduca en 15 minutos y se usa una sola vez.
+
+En la [web](https://eduardocvk.github.io/podcast/), entra en **Garmin → Introducir código**. Elige hasta doce episodios de un máximo de tres podcasts o playlists y pulsa **Enviar al reloj**. Después pulsa **Sincronizar** en el 970. Al acabar puedes abrir una lista en el reloj y escuchar sus episodios sin conexión. Si un episodio aparece en dos listas, el reloj guarda el audio una sola vez. Desde la web, **Actualizar estado** indica si el reloj ha confirmado la descarga.
+
+El envío sustituye la selección anterior. Si falla una descarga, el reloj conserva la selección anterior y puede reaprovechar archivos al reintentar. El progreso de escucha se guarda en el reloj. El envío lleva la selección de la web a Garmin y devuelve el estado de descarga a la web.
+
+El código del servicio está en `backend/watch-sync/`. Separa la clave del navegador de la del reloj y guarda sus huellas en tablas de acceso restringido. Los archivos de audio se descargan directamente desde el editor del podcast.
+
+## Prototipo 0.1.0 para Forerunner 970
 
 `garmin/` contiene un proveedor de audio de Connect IQ para el Forerunner 970. El prototipo descarga dos audios de prueba por Wi‑Fi con el reproductor nativo de Garmin, guarda el punto de escucha en el reloj e incluye una opción de inicio a 60 segundos para probar cómo responde el reproductor a una posición externa. Los audios de prueba provienen de [SoundHelix](https://www.soundhelix.com/) y de un [ejemplo de audio de W3Schools](https://www.w3schools.com/html/html5_audio.asp).
 
