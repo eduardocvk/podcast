@@ -1,6 +1,6 @@
 # Funciones de Podcast
 
-Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.2.0. Las prioridades son orientativas. Usa el checklist personal para tus decisiones y matices.
+Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las prioridades son orientativas. Usa el checklist personal para tus decisiones y matices.
 
 **Verificado en web** indica una prueba de navegador o servicio. **Parcial** indica que queda alguna parte del alcance. Los estados de Android y Garmin pendientes requieren un dispositivo físico.
 
@@ -8,7 +8,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.2.0. Las p
 
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
-| Playlist sincronizada | Primera versión | Parcial | Android y web comparten playlists y orden. La web envía selecciones al Garmin. Beta 0.2.0 enviada, con la ficha aún pendiente. |
+| Playlist sincronizada | Primera versión | Parcial | Android y web comparten playlists y orden. Garmin recibe una selección y comparte el progreso al sincronizar. API probada, falta el 970 físico. |
 | Varias playlists | Primera versión | Verificado en web | Crear, renombrar y eliminar. Android usa la misma interfaz. |
 | Reordenar a mano | Primera versión | Verificado en web | Botones Subir y Bajar. El servidor conserva el orden al enviar a Garmin. |
 | Episodio en varias listas | Primera versión | Verificado en web | Se puede añadir a varias listas. El servidor deduplica el envío a Garmin. |
@@ -66,9 +66,9 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.2.0. Las p
 | --- | --- | --- | --- |
 | Retomar Android → Garmin | Probar en Garmin | Pendiente | Empezar en el móvil y arrancar el reloj en el último punto recibido. |
 | Retomar Garmin → Android | Probar en Garmin | Pendiente | Guardar el minuto del reloj durante una salida y recibirlo en el móvil tras sincronizar. |
-| Estado de episodio escuchado | Primera versión | Parcial | Web y Android guardan y comparten el estado de escucha. Falta sincronizarlo con Garmin. |
+| Estado de episodio escuchado | Primera versión | Por probar en reloj | La beta 0.3.0 intercambia posición y estado al sincronizar. API probada, falta el 970 físico. |
 | Marcar o desmarcar manualmente | Primera versión | Verificado en web | Puedes marcar un episodio como escuchado o pendiente y sincronizar el cambio. |
-| Indicador de sincronización | Primera versión | Parcial | La biblioteca muestra última sincronización. La web muestra el estado del envío al reloj. |
+| Indicador de sincronización | Primera versión | Parcial | La biblioteca muestra última sincronización y la web confirma el envío al reloj e indica el vínculo de progreso. |
 | Historial y «Continuar escuchando» | Después | Verificado en web | Posición y episodios recientes compartidos entre perfiles vinculados. |
 | Retroceso al retomar | Después | Pendiente | Volver unos segundos si ha pasado tiempo desde la última pausa. |
 | Más de un reloj o móvil | Después | Parcial | La biblioteca admite varios navegadores y móviles con el mismo código. La selección de Garmin sigue vinculada a un reloj. |
@@ -94,7 +94,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.2.0. Las p
 | --- | --- | --- | --- |
 | Vincular el reloj a tu cuenta | Probar en Garmin | Por probar en reloj | Código temporal y servicio comprobados. Falta validar en el 970 físico. |
 | Elegir qué listas van al reloj | Primera versión | Verificado en web | Selección de hasta tres podcasts o playlists y doce episodios. Verificados web y servicio. |
-| Descargar al reloj por Wi‑Fi | Probar en Garmin | Por probar en reloj | Incluido en el IQ 0.2.0. Falta descargar en el 970 físico. |
+| Descargar al reloj por Wi‑Fi | Probar en Garmin | Por probar en reloj | Incluido en el IQ 0.3.0. Falta descargar en el 970 físico. |
 | Escuchar offline sin el móvil | Probar en Garmin | Por probar en reloj | Reproductor nativo preparado. Falta prueba en el 970 físico. |
 | Ver listas y episodios en el reloj | Primera versión | Por probar en reloj | Menú implementado y compilado. Falta prueba en el 970 físico. |
 | Actualizar las listas manualmente | Primera versión | Por probar en reloj | Botón Sincronizar en el reloj. El servicio acepta y confirma la selección. |

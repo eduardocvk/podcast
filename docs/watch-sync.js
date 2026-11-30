@@ -4,10 +4,11 @@ const keyName = 'eduardocvk-podcast-watch-owner-v1';
 export function linkedWatch() { return localStorage.getItem(keyName); }
 export function forgetWatch() { localStorage.removeItem(keyName); }
 
-async function request(action, method = 'GET', payload, key = linkedWatch()) {
+async function request(action, method = 'GET', payload, key = linkedWatch(), libraryCode) {
   const response = await fetch(`${endpoint}?action=${action}`, {
     method,
-    headers: { ...(payload ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'X-Podcast-Key': key } : {}) },
+    headers: { ...(payload ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'X-Podcast-Key': key } : {}),
+      ...(libraryCode ? { 'X-Podcast-Library': libraryCode } : {}) },
     body: payload ? JSON.stringify(payload) : undefined,
     signal: AbortSignal.timeout(12000),
   });
@@ -45,7 +46,7 @@ async function episodeId(key) {
   return [...digest.subarray(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function sendToWatch(sources) {
+export async function sendToWatch(sources, libraryCode) {
   const episodes = new Map();
   const lists = [];
   if (sources.length > 3) throw new Error('Selecciona como máximo tres podcasts o playlists.');
@@ -57,10 +58,11 @@ export async function sendToWatch(sources) {
       if (url.protocol !== 'https:' || !format) throw new Error(`El audio de «${episode.title}» no es compatible. Elige otro episodio.`);
       const id = await episodeId(episode.key);
       ids.push(id);
-      if (!episodes.has(id)) episodes.set(id, { id, title: episode.title.slice(0, 90), podcast: episode.podcast.slice(0, 65), url: url.href, format });
+      if (!episodes.has(id)) episodes.set(id, { id, title: episode.title.slice(0, 90), podcast: episode.podcast.slice(0, 65), url: url.href, format,
+        key: episode.key, date: episode.date, mime: episode.mime });
     }
     if (ids.length) lists.push({ name: source.name.slice(0, 50), ids });
   }
   if (episodes.size > 12) throw new Error('Selecciona hasta doce episodios distintos.');
-  return request('owner', 'PUT', { lists, episodes: [...episodes.values()] });
+  return request('owner', 'PUT', { lists, episodes: [...episodes.values()] }, linkedWatch(), libraryCode);
 }

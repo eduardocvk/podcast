@@ -1,5 +1,5 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=3';
-import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=3';
+import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=7';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=6';
 import { createNativePlayer } from './native-player.js?v=6';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
@@ -576,8 +576,8 @@ function watchView() {
   card.append(element('h2', 'Reloj vinculado'), status, controls);
   const clear = button('Vaciar selección', () => {
     openDialog('Vaciar selección', [element('p', 'Al sincronizar, el reloj quitará los audios de esta selección.')], async () => {
-      await sendToWatch([]);
-      ui.watch = { lists: [], total: 0 };
+      const result = await sendToWatch([]);
+      ui.watch = { lists: [], total: 0, progressLinked: result.progressLinked };
       render();
       notice('Selección vacía. Pulsa Sincronizar en el reloj.');
     }, 'Vaciar selección');
@@ -589,6 +589,12 @@ function watchView() {
   const sources = sourceOptions();
   const picker = element('form', undefined, 'surface stack');
   picker.append(element('h2', 'Seleccionar episodios'), element('p', 'Elige hasta 12 episodios de un máximo de tres playlists o podcasts. El envío sustituye la selección anterior del reloj.', 'muted'));
+  const progressHint = sync.status().code
+    ? 'Al enviar, el reloj quedará conectado con esta biblioteca compartida. La beta 0.3.0 intercambia el progreso cuando pulsas Sincronizar en el reloj.'
+    : ui.watch?.progressLinked
+      ? 'El reloj intercambia el progreso con la biblioteca compartida vinculada.'
+      : 'Para compartir el progreso, vincula una biblioteca compartida antes de enviar episodios.';
+  picker.append(element('p', progressHint, 'muted'));
   for (const [index, source] of sources.entries()) {
     const details = element('details', undefined, 'watch-source');
     details.append(element('summary', `${source.name} · ${source.label}`));
@@ -617,8 +623,8 @@ function watchView() {
     if (!selected.length) return notice('Selecciona al menos un episodio.', true);
     submit.disabled = true;
     try {
-      const result = await sendToWatch(selected);
-      ui.watch = { lists: selected.map(source => ({ name: source.name })), total: result.total, lastSyncAt: null };
+      const result = await sendToWatch(selected, sync.status().code);
+      ui.watch = { lists: selected.map(source => ({ name: source.name })), total: result.total, lastSyncAt: null, progressLinked: result.progressLinked };
       if (ui.view === 'watch') {
         render();
         notice(`${result.total} episodios enviados. Pulsa Sincronizar en el reloj.`);

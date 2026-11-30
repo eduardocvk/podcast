@@ -26,9 +26,11 @@ Para compilar el APK en Windows hacen falta JDK 17, Android SDK Platform 35, Bui
 
 ## Enviar episodios al Forerunner 970
 
-Con la versión 0.2.0, abre **Podcast Prueba** en el reloj y selecciona **Vincular con la web** con el Wi-Fi configurado. Vuelve a abrir el proveedor y copia el código que aparece. El código caduca en 15 minutos y se usa una sola vez.
+Desde la versión 0.2.0, abre **Podcast Prueba** en el reloj y selecciona **Vincular con la web** con el Wi-Fi configurado. Vuelve a abrir el proveedor y copia el código que aparece. El código caduca en 15 minutos y se usa una sola vez.
 
 En la [web](https://eduardocvk.github.io/podcast/), entra en **Garmin → Introducir código**. Elige hasta doce episodios de un máximo de tres podcasts o playlists y pulsa **Enviar al reloj**. Después pulsa **Sincronizar** en el 970. Al acabar puedes abrir una lista en el reloj y escuchar sus episodios sin conexión. Si un episodio aparece en dos listas, el reloj guarda el audio una sola vez. Desde la web, **Actualizar estado** indica si el reloj ha confirmado la descarga.
+
+La beta 0.3.0 intercambia el punto de escucha y el estado de episodio escuchado de la selección. Vincula primero la biblioteca compartida en la web y Android. Desde esa web, envía los episodios y pulsa **Sincronizar** en el reloj antes de empezar. Cuando termines de escuchar, sincroniza de nuevo por Wi-Fi. El progreso aparece cuando la biblioteca de Android o de la web vuelve a sincronizarse. Si ya tenías una selección en la beta anterior, envíala de nuevo desde la web actualizada para habilitar el progreso.
 
 El envío sustituye la selección anterior. Si falla una descarga, el reloj conserva la selección anterior y puede reaprovechar archivos al reintentar. El progreso de escucha se guarda en el reloj. El envío lleva la selección de la web a Garmin y devuelve el estado de descarga a la web.
 

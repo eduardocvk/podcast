@@ -16,6 +16,16 @@ function savedEpisode(id as String) as Dictionary or Null {
     return Storage.getValue("episode-" + id) as Dictionary or Null;
 }
 
+function storedProgress() as Dictionary {
+    var value = Storage.getValue("watch-progress");
+    return value instanceof Dictionary ? value : {};
+}
+
+function progressLink() as String {
+    var value = Storage.getValue("watch-progress-link");
+    return value instanceof String ? value : "";
+}
+
 function cachedReference(id as String) as Media.ContentRef or Null {
     var saved = savedEpisode(id);
     if (saved == null || saved["cacheId"] == null) {
@@ -36,6 +46,8 @@ function beginLink() as Void {
     Storage.deleteValue("watch-key");
     Storage.deleteValue("pair-code");
     Storage.deleteValue("pair-expires");
+    Storage.deleteValue("watch-progress");
+    Storage.deleteValue("watch-progress-link");
     Communications.startSync();
 }
 
@@ -57,7 +69,7 @@ class PodcastApp extends Application.AudioContentProviderApp {
             menu.addItem(new WatchUi.MenuItem("Sincronizar", "Tras introducir el código", :sync, {}));
             menu.addItem(new WatchUi.MenuItem("Nuevo código", null, :relink, {}));
         } else {
-            menu.addItem(new WatchUi.MenuItem("Sincronizar", "Descargar por Wi-Fi", :sync, {}));
+            menu.addItem(new WatchUi.MenuItem("Sincronizar", "Descargas y progreso", :sync, {}));
         }
 
         var lists = storedArray("watch-lists");
@@ -145,6 +157,9 @@ class PodcastSync extends Communications.SyncDelegate {
     private var _targetIds as Array = [];
     private var _revision as String = "empty";
     private var _samples as Array = ["long", "short"];
+    private var _progress as Dictionary = {};
+    private var _submitted as Dictionary = {};
+    private var _progressLink as String = "";
 
     function initialize() { SyncDelegate.initialize(); }
 
@@ -155,9 +170,12 @@ class PodcastSync extends Communications.SyncDelegate {
         _key = Storage.getValue("watch-key") as String or Null;
         Communications.notifySyncProgress(0);
         if (_key == null) {
-            jsonRequest("?action=pair", Communications.HTTP_REQUEST_METHOD_POST, method(:onPair));
+            jsonRequest("?action=pair", Communications.HTTP_REQUEST_METHOD_POST, method(:onPair), null);
         } else {
-            jsonRequest("?action=watch", Communications.HTTP_REQUEST_METHOD_GET, method(:onSelection));
+            _submitted = storedProgress();
+            _progressLink = progressLink();
+            jsonRequest("?action=progress", Communications.HTTP_REQUEST_METHOD_POST, method(:onSelection),
+                { "link" => _progressLink, "events" => _submitted });
         }
     }
 
@@ -173,11 +191,11 @@ class PodcastSync extends Communications.SyncDelegate {
         Communications.notifySyncComplete(error);
     }
 
-    private function jsonRequest(query as String, verb as Communications.HttpRequestMethod, callback as Method) as Void {
+    private function jsonRequest(query as String, verb as Communications.HttpRequestMethod, callback as Method, params as Dictionary or Null) as Void {
         var headers = { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON };
         if (_key != null) { headers["X-Podcast-Key"] = _key; }
         try {
-            Communications.makeWebRequest(SYNC_URL + query, null, {
+            Communications.makeWebRequest(SYNC_URL + query, params, {
                 :method => verb, :headers => headers, :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
             }, callback);
         } catch (error) {
@@ -216,6 +234,7 @@ class PodcastSync extends Communications.SyncDelegate {
         }
         Storage.deleteValue("pair-code");
         Storage.deleteValue("pair-expires");
+        applyProgress(body);
         _episodes = body["episodes"] as Array;
         _lists = body["lists"] as Array;
         _revision = body["revision"] as String;
@@ -231,6 +250,30 @@ class PodcastSync extends Communications.SyncDelegate {
         }
         pruneCache(keepIds);
         downloadNext();
+    }
+
+    private function applyProgress(body as Dictionary) as Void {
+        var link = body["link"];
+        var accepted = body["accepted"];
+        var incoming = body["progress"];
+        if (!(link instanceof String) || !(accepted instanceof Array) || !(incoming instanceof Dictionary)) { return; }
+        var pending = storedProgress();
+        if (!link.equals(_progressLink)) {
+            pending = {};
+            Storage.setValue("watch-progress-link", link);
+        } else {
+            for (var index = 0; index < accepted.size(); index += 1) {
+                var id = accepted[index];
+                var sent = _submitted[id];
+                var live = pending[id];
+                if (sent != null && live != null && sent["at"] == live["at"] &&
+                    sent["position"] == live["position"] && sent["complete"] == live["complete"]) {
+                    pending.remove(id);
+                }
+            }
+        }
+        Storage.setValue("watch-progress", pending);
+        _progress = incoming;
     }
 
     private function pruneCache(keepIds as Array) as Void {
@@ -262,7 +305,7 @@ class PodcastSync extends Communications.SyncDelegate {
             Storage.setValue("watch-cache-ids", known);
             pruneCache(_targetIds);
             Communications.notifySyncProgress(99);
-            jsonRequest("?action=watch&revision=" + _revision, Communications.HTTP_REQUEST_METHOD_POST, method(:onAcknowledged));
+            jsonRequest("?action=watch&revision=" + _revision, Communications.HTTP_REQUEST_METHOD_POST, method(:onAcknowledged), null);
             return;
         }
         var episode = _episodes[_index];
@@ -286,6 +329,11 @@ class PodcastSync extends Communications.SyncDelegate {
         if (saved == null) { saved = { "position" => 0, "complete" => false }; }
         saved["title"] = episode["title"];
         saved["podcast"] = episode["podcast"];
+        var listening = _progress[id];
+        if (listening instanceof Dictionary && !storedProgress().hasKey(id)) {
+            saved["position"] = listening["position"];
+            saved["complete"] = listening["complete"];
+        }
         if (ref != null) { saved["cacheId"] = ref.getId(); }
         var known = storedArray("watch-cache-ids");
         if (known.indexOf(id) == -1) {
@@ -341,8 +389,21 @@ class PodcastPlayback extends Media.ContentDelegate {
                 if (saved["complete"] && event == Media.SONG_EVENT_STOP) { return; }
                 saved["complete"] = false;
                 saved["position"] = position;
-            }
+            } else { return; }
             Storage.setValue("episode-" + id, saved);
+            if (progressLink().length() > 0) {
+                var pending = storedProgress();
+                if (!pending.hasKey(id) && pending.size() >= 24) {
+                    var ids = pending.keys();
+                    var oldest = ids[0];
+                    for (var pendingIndex = 1; pendingIndex < ids.size(); pendingIndex += 1) {
+                        if (pending[ids[pendingIndex]]["at"] < pending[oldest]["at"]) { oldest = ids[pendingIndex]; }
+                    }
+                    pending.remove(oldest);
+                }
+                pending[id] = { "position" => saved["position"], "complete" => saved["complete"], "at" => Time.now().value() };
+                Storage.setValue("watch-progress", pending);
+            }
             return;
         }
     }

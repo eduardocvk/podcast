@@ -2,7 +2,7 @@
 
 ## Punto de partida
 
-Android **0.5.0** añade reproducción en segundo plano y controles del sistema. Android y la [web](https://eduardocvk.github.io/podcast/) comparten listas, suscripciones y progreso. La beta de Garmin **0.2.0** permite enviar selecciones desde la web al Forerunner 970. Se envió la actualización en Connect IQ Developer. La última comprobación de la ficha mostraba **App pending** y **0.1.0**. Consulta el estado allí antes de volver a enviar el paquete.
+Android **0.5.0** añade reproducción en segundo plano y controles del sistema. Android y la [web](https://eduardocvk.github.io/podcast/) comparten listas, suscripciones y progreso. La beta de Garmin **0.3.0** añade intercambio de progreso al pulsar **Sincronizar**. El IQ está firmado. La última comprobación de Connect IQ Developer mostraba **0.2.0** y **App pending**. La carga de la 0.3.0 está preparada y pendiente de confirmar las condiciones que acompaña el envío.
 
 ```text
 git clone https://github.com/eduardocvk/podcast.git
@@ -58,18 +58,19 @@ Verifica el paquete con `tar -tf PodcastSync-fr970.iq`. En el portal, abre **Pod
 
 El proyecto Supabase autorizado es `rastro-entrenos` (`odbvjlvjgudvjklnnaym`), con tablas y funciones de Podcast diferenciadas de las de entrenamientos. El código de la web usa estas dos funciones públicas con autenticación propia. Las credenciales de servicio se leen en Edge Functions y quedan fuera del cliente.
 
-- `podcast-watch-sync` sirve la selección y el estado del reloj. El cliente web se configura en `docs/watch-sync.js` y el reloj en `garmin/source/PodcastApp.mc`.
+- `podcast-watch-sync` sirve la selección y el estado del reloj. La versión 2 intercambia también el progreso de los episodios autorizados en la selección, con la misma revisión de biblioteca que usan Android y web. El cliente web se configura en `docs/watch-sync.js` y el reloj en `garmin/source/PodcastApp.mc`.
 - `podcast-library-sync` guarda suscripciones, listas y posiciones. El cliente se configura en `docs/library-sync.js`. El código compartido se envía en `X-Podcast-Library` y el servidor guarda su huella. Las escrituras con una revisión antigua devuelven 409 y el cliente vuelve a combinar los cambios.
 
 Para recuperar el backend en un proyecto nuevo, instala primero `backend/watch-sync/install.sql` y después `backend/library-sync/install.sql`. La segunda función reutiliza el limitador de altas de la primera. Despliega cada `index.ts` con JWT del gateway desactivado porque ambas funciones validan sus propias credenciales. Ajusta las URL cliente y los orígenes permitidos solo si cambia el destino. En el proyecto actual, ambos esquemas y funciones ya están desplegados.
+
+La prueba `node tests/watch-progress.integration.mjs` usa `PODCAST_TEST_FUNCTIONS` como URL base de Edge Functions. Crea una biblioteca y una vinculación temporales, comprueba los dos sentidos del intercambio, la preservación de cambios recientes y la revocación, y elimina sus datos al terminar.
 
 ## Qué verificar en la siguiente sesión
 
 - **Web y Android sincronizados**. Crea una biblioteca compartida en un equipo, vincula el otro con el código privado y comprueba que llegan las listas y el punto de escucha. Cambia una lista mientras el segundo está sin red y verifica al reconectar que conserva los cambios de ambos. Las pruebas del navegador con dos perfiles y las pruebas de la API publicada cubren este intercambio. Falta repetirlo con un Android físico.
 - **Descargas Android**. Descarga un episodio, cierra la app, activa el modo avión y vuelve a abrirla. Reproduce el episodio desde **Descargas**, prueba un salto y quita el archivo. La lista y el progreso deben conservarse. Rango de bytes y flujo de navegador simulado probados. Falta la comprobación en el móvil físico.
 - **Segundo plano en Android**. Inicia una playlist en el APK 0.5.0, bloquea el móvil y comprueba el sonido y el cambio al siguiente episodio. Prueba pausa, reanudación, saltos y desconexión de auriculares. Reabre la app y comprueba el minuto de escucha. APK firmado y puente probado con un reproductor simulado. Falta ejecutar el servicio y probar los controles en un Android físico.
-- **Garmin**. Una vez instalada la beta 0.2.0, vincula el 970 desde **Garmin** en la web. Envía un episodio, pulsa **Sincronizar**, comprueba el estado en la web y escucha sin el móvil. El servicio de vinculación y envío está probado. Falta verificar descarga y reproducción en el reloj físico.
-- **Siguiente bloque de producto**. Comprobar la beta de Garmin en el 970 y sincronizar la posición de escucha entre el reloj y la biblioteca compartida.
+- **Garmin**. Instala la beta 0.3.0 y vincula el 970 desde **Garmin** en la web. Conecta una biblioteca compartida a Android y web. Pon un episodio a mitad en Android, sincroniza su biblioteca y vuelve a enviarlo desde la web. En el reloj, pulsa **Sincronizar** y comprueba la reanudación. Escucha sin el móvil y vuelve a sincronizar por Wi-Fi. Comprueba el progreso y el estado de escucha en ambos clientes. El servicio está probado. Falta validar la descarga, la reproducción y los eventos multimedia en el 970 físico.
 
 ## Registro de entregas
 
@@ -81,3 +82,4 @@ Para recuperar el backend en un proyecto nuevo, instala primero `backend/watch-s
 | Android 0.3.0 | Descargas, reproducción local, progreso de descarga y retirada de archivos. |
 | Android 0.4.0 y web | Biblioteca compartida y progreso entre dispositivos, combinación de cambios y exportación del historial. |
 | Android 0.5.0 | Servicio nativo de audio, controles multimedia y guardado de progreso en segundo plano. |
+| Garmin beta 0.3.0 y web | Progreso de escucha en los dos sentidos al sincronizar el reloj y asociar la selección a una biblioteca compartida. |
