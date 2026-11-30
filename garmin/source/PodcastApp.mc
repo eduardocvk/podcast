@@ -167,6 +167,9 @@ class PodcastSync extends Communications.SyncDelegate {
 
     function onStartSync() as Void {
         _active = true;
+        _index = 0;
+        _targetIds = [];
+        _progress = {};
         _key = Storage.getValue("watch-key") as String or Null;
         Communications.notifySyncProgress(0);
         if (_key == null) {
@@ -452,3 +455,4 @@ class EpisodeIterator extends Media.ContentIterator {
         return new Media.ActiveContent(ref, metadata, saved["position"]);
     }
 }
+
