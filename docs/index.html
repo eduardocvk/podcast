@@ -7,8 +7,8 @@
   <meta name="description" content="Encuentra podcasts y organiza tus listas de escucha.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self'; media-src 'self' https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Podcast · Biblioteca</title>
-  <link rel="stylesheet" href="./style.css?v=5">
-  <script type="module" src="./app.js?v=5"></script>
+  <link rel="stylesheet" href="./style.css?v=6">
+  <script type="module" src="./app.js?v=6"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
@@ -33,6 +33,11 @@
   <aside id="player" aria-label="Reproductor" class="player" hidden><div class="wrap player-content">
     <div class="player-heading"><div><strong id="player-title"></strong><div id="player-show" class="muted"></div></div><button id="player-close" class="quiet" type="button">Cerrar</button></div>
     <audio id="player-audio" aria-label="Controles de reproducción" controls preload="metadata"></audio>
+    <div id="native-player" class="native-player" hidden>
+      <button id="native-player-toggle" class="quiet" type="button">Reproducir</button>
+      <input id="native-player-position" type="range" min="0" max="0" step="1" value="0" aria-label="Posición de reproducción">
+      <span id="native-player-time" class="muted">0:00 / 0:00</span>
+    </div>
     <div class="player-controls"><button id="player-back" class="quiet" type="button" aria-label="Retroceder 15 segundos">−15 s</button><button id="player-forward" class="quiet" type="button" aria-label="Avanzar 30 segundos">+30 s</button><label class="speed">Velocidad <select id="player-speed"><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option></select></label></div>
     <p id="player-error" class="player-error" role="status" hidden></p>
   </div></aside>

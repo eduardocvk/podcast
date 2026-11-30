@@ -141,11 +141,36 @@ public final class EpisodeDownloads {
     }
 
     synchronized WebResourceResponse serve(String id, WebResourceRequest request) {
+        ReadyAudio audio = readyAudio(id);
+        if (audio == null) return status(404, "Not Found", new HashMap<>());
+        return serveFile(audio.file, audio.mime, request);
+    }
+
+    synchronized File readyFile(String id) {
+        ReadyAudio audio = readyAudio(id);
+        return audio == null ? null : audio.file;
+    }
+
+    private ReadyAudio readyAudio(String id) {
         JSONObject entry = record(id);
         File local = entry == null ? null : file(id, ".audio");
         Job job = entry == null ? null : job(entry.optLong("job"));
         if (entry != null) promote(entry, job);
-        if (!"ready".equals(state(job, local))) return status(404, "Not Found", new HashMap<>());
+        if (!"ready".equals(state(job, local))) return null;
+        return new ReadyAudio(local, audioType(entry, job == null ? null : job.mime));
+    }
+
+    private static final class ReadyAudio {
+        final File file;
+        final String mime;
+
+        ReadyAudio(File file, String mime) {
+            this.file = file;
+            this.mime = mime;
+        }
+    }
+
+    private WebResourceResponse serveFile(File local, String mime, WebResourceRequest request) {
         boolean head = "HEAD".equals(request.getMethod());
         if (!head && !"GET".equals(request.getMethod())) return status(405, "Method Not Allowed", new HashMap<>());
         String range = null;
@@ -165,7 +190,7 @@ public final class EpisodeDownloads {
         if (slice.partial) headers.put("Content-Range", "bytes " + slice.start + "-" + (slice.start + slice.length - 1) + "/" + length);
         try {
             InputStream data = head ? new ByteArrayInputStream(new byte[0]) : open(local, slice);
-            return new WebResourceResponse(audioType(entry, job != null ? job.mime : null), null, slice.partial ? 206 : 200,
+            return new WebResourceResponse(mime, null, slice.partial ? 206 : 200,
                     slice.partial ? "Partial Content" : "OK", headers, data);
         } catch (IOException exception) { return status(404, "Not Found", new HashMap<>()); }
     }

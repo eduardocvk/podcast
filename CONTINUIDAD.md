@@ -2,7 +2,7 @@
 
 ## Punto de partida
 
-La entrega de 30 de noviembre de 2026 añade la biblioteca compartida a Android **0.4.0** y a la [web](https://eduardocvk.github.io/podcast/). La beta de Garmin **0.2.0** permite enviar selecciones desde la web al Forerunner 970. Se envió la actualización en Connect IQ Developer. Al comprobar la ficha, Garmin indicaba **App pending** y aún mostraba **0.1.0**. Comprueba el estado allí antes de volver a enviar el paquete.
+Android **0.5.0** añade reproducción en segundo plano y controles del sistema. Android y la [web](https://eduardocvk.github.io/podcast/) comparten listas, suscripciones y progreso. La beta de Garmin **0.2.0** permite enviar selecciones desde la web al Forerunner 970. Se envió la actualización en Connect IQ Developer. La última comprobación de la ficha mostraba **App pending** y **0.1.0**. Consulta el estado allí antes de volver a enviar el paquete.
 
 ```text
 git clone https://github.com/eduardocvk/podcast.git
@@ -14,7 +14,7 @@ git pull --ff-only
 | Ruta | Contenido |
 | --- | --- |
 | `docs/` | Interfaz compartida por GitHub Pages y la WebView de Android. |
-| `android/` | Aplicación, puente de descargas, compilación del APK y prueba de rangos de audio. |
+| `android/` | Aplicación, descargas, servicio de audio, compilación del APK y prueba de rangos. |
 | `garmin/` | Proveedor de audio Connect IQ para `fr970`. |
 | `backend/watch-sync/` | Función y esquema para vinculación y envío al reloj. |
 | `backend/library-sync/` | Función y tabla para sincronizar Android y web. |
@@ -24,7 +24,7 @@ Consulta [el estado de las funciones](FUNCIONES.md) para elegir el próximo bloq
 
 ## Preparar el equipo
 
-- **Web y pruebas JavaScript**. Instala Node.js 20 o posterior. Sirve `docs/` por HTTP local, por ejemplo `python -m http.server 8080 --directory docs`, y abre `http://localhost:8080/` para probar la interfaz. Para probar la vinculación real usa el origen publicado o despliega una función de pruebas que permita tu origen local. Las pruebas de fusión se ejecutan sin servidor con `node --test tests/library-sync.test.mjs`.
+- **Web y pruebas JavaScript**. Instala Node.js 22 o posterior. Sirve `docs/` por HTTP local, por ejemplo `python -m http.server 8080 --directory docs`, y abre `http://localhost:8080/` para probar la interfaz. Para probar la vinculación real usa el origen publicado o despliega una función de pruebas que permita tu origen local. Ejecuta las pruebas de fusión y del puente de audio simulado con `node --test tests/library-sync.test.mjs tests/native-player.test.mjs`.
 - **Android**. Instala JDK 17, Android SDK Platform 35 y Build Tools 35.0.0. Usa el mismo almacén de claves de la versión anterior si quieres actualizar la app instalada. Transfiere el almacén por un canal privado y define `PODCAST_SIGNING_PASSWORD` en la sesión. [Android SDK](https://developer.android.com/tools/sdkmanager)
 - **Garmin**. Instala Connect IQ SDK y el perfil `fr970`. Usa la misma clave DER que firmó la beta anterior y conserva el ID de `garmin/manifest.xml` al actualizar esa ficha. Transfiere la clave DER por un canal privado. [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/)
 - **Otra cuenta**. Para leer el repositorio basta la URL pública. Para subir cambios, comprueba los permisos de escritura en GitHub. Para publicar funciones o modificar tablas, necesitas acceso al proyecto Supabase autorizado. Para actualizar la ficha de Garmin, usa la cuenta que tiene acceso a esa ficha en el portal de desarrolladores.
@@ -37,10 +37,12 @@ Android en PowerShell, desde la raíz. Sustituye la ruta del almacén de firma p
 ./android/build.ps1 -Platform "$env:ANDROID_SDK_ROOT/platforms/android-35" `
   -BuildTools "$env:ANDROID_SDK_ROOT/build-tools/35.0.0" `
   -SigningKey 'C:/ruta/privada/podcast-android.keystore' `
-  -Output "$PWD/Podcast-Android-0.4.0.apk"
+  -Output "$PWD/Podcast-Android-0.5.0.apk"
 ```
 
 El script empaqueta el mismo contenido de `docs/`, firma el APK y verifica su firma. Para la siguiente versión aumenta `versionCode` y ajusta `versionName` en `android/src/main/AndroidManifest.xml`.
+
+`PlaybackService.java` mantiene la cola, la sesión multimedia y el reproductor Android. `PlaybackBridge.java` entrega posiciones al cliente y las conserva hasta que este confirma que las guardó. Si la interfaz se cerró, el progreso se sincroniza al reabrirla. En un navegador normal, `docs/player.js` usa el reproductor del navegador.
 
 Web. GitHub Pages publica `main:/docs`. Después de subir el commit, comprueba **Actions → pages build and deployment** y abre la URL pública. Cambia la versión de consulta de los recursos modificados en `docs/index.html` y `docs/app.js` para que el navegador los vuelva a solicitar.
 
@@ -65,8 +67,9 @@ Para recuperar el backend en un proyecto nuevo, instala primero `backend/watch-s
 
 - **Web y Android sincronizados**. Crea una biblioteca compartida en un equipo, vincula el otro con el código privado y comprueba que llegan las listas y el punto de escucha. Cambia una lista mientras el segundo está sin red y verifica al reconectar que conserva los cambios de ambos. Las pruebas del navegador con dos perfiles y las pruebas de la API publicada cubren este intercambio. Falta repetirlo con un Android físico.
 - **Descargas Android**. Descarga un episodio, cierra la app, activa el modo avión y vuelve a abrirla. Reproduce el episodio desde **Descargas**, prueba un salto y quita el archivo. La lista y el progreso deben conservarse. Rango de bytes y flujo de navegador simulado probados. Falta la comprobación en el móvil físico.
+- **Segundo plano en Android**. Inicia una playlist en el APK 0.5.0, bloquea el móvil y comprueba el sonido y el cambio al siguiente episodio. Prueba pausa, reanudación, saltos y desconexión de auriculares. Reabre la app y comprueba el minuto de escucha. APK firmado y puente probado con un reproductor simulado. Falta ejecutar el servicio y probar los controles en un Android físico.
 - **Garmin**. Una vez instalada la beta 0.2.0, vincula el 970 desde **Garmin** en la web. Envía un episodio, pulsa **Sincronizar**, comprueba el estado en la web y escucha sin el móvil. El servicio de vinculación y envío está probado. Falta verificar descarga y reproducción en el reloj físico.
-- **Siguiente bloque de producto**. Sincronizar la posición de escucha con Garmin y añadir controles del sistema y reproducción en segundo plano en Android. La biblioteca compartida actual cubre web y Android.
+- **Siguiente bloque de producto**. Comprobar la beta de Garmin en el 970 y sincronizar la posición de escucha entre el reloj y la biblioteca compartida.
 
 ## Registro de entregas
 
@@ -77,3 +80,4 @@ Para recuperar el backend en un proyecto nuevo, instala primero `backend/watch-s
 | Garmin beta 0.2.0 | Envío de selecciones desde la web y descarga por Wi-Fi prevista en el 970. |
 | Android 0.3.0 | Descargas, reproducción local, progreso de descarga y retirada de archivos. |
 | Android 0.4.0 y web | Biblioteca compartida y progreso entre dispositivos, combinación de cambios y exportación del historial. |
+| Android 0.5.0 | Servicio nativo de audio, controles multimedia y guardado de progreso en segundo plano. |

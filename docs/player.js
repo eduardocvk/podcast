@@ -13,7 +13,7 @@ export function replaceListeningHistory(records) {
   localStorage.setItem(progressKey, JSON.stringify(records));
 }
 
-function saveProgress(episode, position, complete, immediate = true) {
+export function saveProgress(episode, position, complete, immediate = true) {
   const record = { ...episode, position, complete, updatedAt: Date.now() };
   try {
     const records = listeningHistory().filter(item => item.key !== record.key);

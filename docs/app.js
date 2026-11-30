@@ -1,6 +1,7 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=3';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=3';
-import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=5';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=6';
+import { createNativePlayer } from './native-player.js?v=6';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
 import { createLibrarySync, displayCode, librarySnapshot } from './library-sync.js?v=5';
 
@@ -15,7 +16,10 @@ const inFlightFeeds = new Map();
 const refreshKey = 'podcast-last-daily-refresh-v1';
 const day = 24 * 60 * 60 * 1000;
 let downloadPoll;
-const player = createPlayer(() => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); }, offlineAudio);
+const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); };
+const player = typeof window.PodcastPlayback?.load === 'function'
+  ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio)
+  : createPlayer(onListeningChange, offlineAudio);
 const sync = createLibrarySync({
   getSnapshot: () => librarySnapshot(library, listeningHistory()),
   applySnapshot: applySharedLibrary,

@@ -8,3 +8,6 @@
 @media(max-width:850px){.is-playing{padding-bottom:235px}.player-content{grid-template-columns:minmax(0,1fr) auto}.player-heading{grid-column:1/-1}}
 @media(max-width:580px){nav{flex-wrap:wrap}nav button{font-size:.88rem;min-width:auto}.player-content{grid-template-columns:1fr;gap:.3rem}.player-controls{justify-content:space-between}.player-content .player-heading{grid-column:auto}.player button{min-height:34px}.player-heading>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
 .episode-filter{display:flex;align-items:center;gap:.45rem;margin-left:auto;font-size:.88rem}.episode-filter select{width:auto}.listening-history summary{cursor:pointer;font-weight:650}.listening-history>.surface{padding:0;border:0;margin-top:.4rem}
+.native-player{display:flex;align-items:center;gap:.6rem;min-width:0}
+.native-player input{flex:1;min-width:2rem;padding:0;accent-color:var(--teal)}
+.native-player span{white-space:nowrap;font-size:.78rem;font-variant-numeric:tabular-nums}

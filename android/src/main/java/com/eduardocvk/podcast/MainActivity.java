@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new LibraryFiles(), "PodcastFiles");
         web.addJavascriptInterface(downloads, "PodcastDownloads");
+        web.addJavascriptInterface(new PlaybackBridge(this), "PodcastPlayback");
         web.setWebViewClient(new LocalClient());
         web.setWebChromeClient(new FileChooser());
         setContentView(web);
@@ -59,8 +60,7 @@ public final class MainActivity extends Activity {
                 return insets;
             });
         }
-        if (saved == null) web.loadUrl("https://" + APP_HOST + "/index.html");
-        else web.restoreState(saved);
+        if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://" + APP_HOST + "/index.html");
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
         if (pendingFiles != null) pendingFiles.onReceiveValue(null);
         web.removeJavascriptInterface("PodcastFiles");
         web.removeJavascriptInterface("PodcastDownloads");
+        web.removeJavascriptInterface("PodcastPlayback");
         ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();
         super.onDestroy();
@@ -92,7 +93,7 @@ public final class MainActivity extends Activity {
             String mime;
             if ("/index.html".equals(path)) mime = "text/html";
             else if ("/style.css".equals(path)) mime = "text/css";
-            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/downloads.js".equals(path) || "/library-sync.js".equals(path)) mime = "text/javascript";
+            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/native-player.js".equals(path) || "/downloads.js".equals(path) || "/library-sync.js".equals(path)) mime = "text/javascript";
             else return error(404, "Not found");
             try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }
             catch (IOException exception) { return error(404, "Not found"); }

@@ -1,6 +1,6 @@
 # Funciones de Podcast
 
-Estado de desarrollo de la entrega Android 0.4.0, web y Garmin beta 0.2.0. Las prioridades son orientativas. Usa el checklist personal para tus decisiones y matices.
+Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.2.0. Las prioridades son orientativas. Usa el checklist personal para tus decisiones y matices.
 
 **Verificado en web** indica una prueba de navegador o servicio. **Parcial** indica que queda alguna parte del alcance. Los estados de Android y Garmin pendientes requieren un dispositivo físico.
 
@@ -44,8 +44,8 @@ Estado de desarrollo de la entrega Android 0.4.0, web y Garmin beta 0.2.0. Las p
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
 | Reproducir en streaming | Primera versión | Verificado en web | Audio HTTPS verificado en navegador. Incluido en el APK 0.2.0 para probar en móvil. |
-| Reproducir en segundo plano | Primera versión | Pendiente | Seguir escuchando con la pantalla apagada o al cambiar de aplicación. |
-| Controles del sistema y auriculares | Primera versión | Pendiente | Pausa y reanudación desde la pantalla bloqueada, la notificación y auriculares compatibles. |
+| Reproducir en segundo plano | Primera versión | Por probar en Android | APK 0.5.0. El servicio mantiene la cola y guarda la posición. Falta prueba con pantalla apagada. |
+| Controles del sistema y auriculares | Primera versión | Por probar en Android | APK 0.5.0. Sesión multimedia con pausa, reanudación y saltos. Falta probar en pantalla bloqueada y con auriculares. |
 | Saltar segundos | Primera versión | Verificado en web | −15 s y +30 s verificados en navegador e incluidos en el APK. |
 | Velocidad variable | Primera versión | Verificado en web | De 0,75× a 2×, con preferencia local. Incluida en el APK. |
 | Seguir con el siguiente episodio | Primera versión | Verificado en web | Probado el paso automático al siguiente de la playlist. Incluido en el APK. |
