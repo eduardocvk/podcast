@@ -2,6 +2,16 @@
 
 El objetivo es preparar varias listas de podcasts en Android o la web, elegir cuáles llevar a Garmin y retomar un episodio después de una salida sin el móvil.
 
+## Biblioteca y playlists
+
+La [web](https://eduardocvk.github.io/podcast/) se publica desde `main:/docs` en GitHub Pages. El proyecto de Android en `android/` incluye esa misma interfaz dentro del APK, con acceso directo a feeds RSS públicos por HTTPS desde el móvil.
+
+Usa **Explorar** para buscar por nombre o pegar una URL RSS. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Biblioteca local** permite exportar un JSON con tus suscripciones y playlists e importarlo en el otro dispositivo. La importación sustituye la biblioteca del destino. Cada dispositivo guarda su copia por separado en esta versión. La sincronización automática necesita un servicio compartido fuera de GitHub Pages.
+
+En web, la lectura directa de un RSS depende de que el editor permita peticiones desde otros orígenes. En la búsqueda por nombre, el sitio puede consultar los episodios disponibles en el catálogo como alternativa. Android puede leer feeds públicos HTTPS directamente.
+
+Para compilar el APK en Windows hacen falta JDK 17, Android SDK Platform 35, Build Tools 35.0.0 y un almacén de claves. Define `PODCAST_SIGNING_PASSWORD` en la sesión y usa `android/build.ps1 -Platform <carpeta-android-35> -BuildTools <carpeta-build-tools> -SigningKey <archivo-keystore> -Output <archivo-apk>`. Conserva el mismo almacén para actualizar el APK de prueba instalado.
+
 ## Prototipo para Forerunner 970
 
 `garmin/` contiene un proveedor de audio de Connect IQ para el Forerunner 970. El prototipo descarga dos audios de prueba por Wi‑Fi con el reproductor nativo de Garmin, guarda el punto de escucha en el reloj e incluye una opción de inicio a 60 segundos para probar cómo responde el reproductor a una posición externa. Los audios de prueba provienen de [SoundHelix](https://www.soundhelix.com/) y de un [ejemplo de audio de W3Schools](https://www.w3schools.com/html/html5_audio.asp).

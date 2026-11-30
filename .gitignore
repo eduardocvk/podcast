@@ -6,3 +6,7 @@ bin/
 gen/
 internal-mir/
 mir/
+android/build/
+*.jks
+*.keystore
+*.apk

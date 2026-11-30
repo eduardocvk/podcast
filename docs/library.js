@@ -1,0 +1,149 @@
+const storageKey = 'podcast-library-v1';
+const empty = () => ({ podcasts: [], playlists: [] });
+
+export function readLibrary() {
+  try { return validateLibrary(JSON.parse(localStorage.getItem(storageKey))); }
+  catch { return empty(); }
+}
+
+export function saveLibrary(library) {
+  localStorage.setItem(storageKey, JSON.stringify(library));
+}
+
+export function httpUrl(value, base) {
+  const url = new URL(value, base);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('Usa una dirección HTTP o HTTPS válida.');
+  }
+  url.hash = '';
+  return url.href;
+}
+
+const text = (value, max = 300) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+
+function validateEpisode(item) {
+  const id = text(item.id, 2048);
+  const title = text(item.title);
+  if (!id || !title) throw new Error('Hay un episodio sin identificar.');
+  return { id, title, date: text(item.date, 40), audio: httpUrl(item.audio) };
+}
+
+function unique(items, key) {
+  return [...new Map(items.map(item => [item[key], item])).values()];
+}
+
+export function validateLibrary(value) {
+  if (!Array.isArray(value?.podcasts) || !Array.isArray(value?.playlists) ||
+      value.podcasts.length > 150 || value.playlists.length > 150) throw new Error('El archivo no es una biblioteca válida.');
+  return {
+    podcasts: unique(value.podcasts.map(podcast => {
+      if (!Array.isArray(podcast.episodes) || podcast.episodes.length > 250 || !text(podcast.title)) throw new Error('Hay un podcast sin identificar.');
+      return { feed: httpUrl(podcast.feed), catalogueId: text(podcast.catalogueId, 30), title: text(podcast.title), author: text(podcast.author), episodes: unique(podcast.episodes.map(validateEpisode), 'id') };
+    }), 'feed'),
+    playlists: unique(value.playlists.map(list => {
+      if (!text(list.id, 100) || !text(list.name, 80) || !Array.isArray(list.entries) || list.entries.length > 500) throw new Error('Hay una playlist no válida.');
+      const entries = list.entries.map(item => ({ ...validateEpisode(item), key: text(item.key, 4000), podcast: text(item.podcast) }));
+      if (entries.some(item => !item.key)) throw new Error('Hay una entrada sin identificar.');
+      return { id: text(list.id, 100), name: text(list.name, 80), entries: unique(entries, 'key') };
+    }), 'id'),
+  };
+}
+
+export function newPlaylist(library, name) {
+  const trimmed = text(name, 80);
+  if (!trimmed) throw new Error('Escribe un nombre para la playlist.');
+  if (library.playlists.length >= 150) throw new Error('Has alcanzado el límite de listas.');
+  const list = { id: crypto.randomUUID(), name: trimmed, entries: [] };
+  library.playlists.push(list);
+  return list;
+}
+
+export function addEpisode(list, podcast, episode) {
+  const key = JSON.stringify([podcast.feed, episode.id]);
+  if (list.entries.some(item => item.key === key)) return false;
+  if (list.entries.length >= 500) throw new Error('La lista admite hasta 500 episodios.');
+  list.entries.push({ ...episode, key, podcast: podcast.title });
+  return true;
+}
+
+export function moveEpisode(list, key, offset) {
+  const index = list.entries.findIndex(item => item.key === key);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= list.entries.length) return;
+  const [episode] = list.entries.splice(index, 1);
+  list.entries.splice(target, 0, episode);
+}
+
+export async function searchPodcasts(query) {
+  const url = new URL('https://itunes.apple.com/search');
+  url.search = new URLSearchParams({ term: query, media: 'podcast', entity: 'podcast', country: 'es', limit: '24' });
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error('El catálogo no está disponible. Prueba a añadir la URL RSS.');
+  const { results } = await response.json();
+  return unique((results ?? []).flatMap(item => {
+    if (!item.feedUrl || !item.collectionName) return [];
+    try { return [{ feed: httpUrl(item.feedUrl), catalogueId: String(item.collectionId ?? ''), title: text(item.collectionName), author: text(item.artistName) }]; }
+    catch { return []; }
+  }), 'feed');
+}
+
+function children(node, name) {
+  return Array.from(node.children).filter(child => child.localName.toLowerCase() === name);
+}
+
+function value(node, name) { return text(children(node, name)[0]?.textContent, 2048); }
+
+export function parseFeed(xml, feed, catalogueId = '') {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('La dirección no devuelve un RSS o Atom válido.');
+  const root = doc.documentElement;
+  const isAtom = root.localName === 'feed';
+  const channel = isAtom ? root : children(root, 'channel')[0];
+  if (!channel || !value(channel, 'title')) throw new Error('No se encontró un podcast en esa dirección.');
+  const episodes = unique(children(channel, isAtom ? 'entry' : 'item').flatMap(item => {
+    const media = isAtom ? children(item, 'link').find(link => link.getAttribute('rel') === 'enclosure') : children(item, 'enclosure')[0];
+    const url = media?.getAttribute(isAtom ? 'href' : 'url');
+    const type = media?.getAttribute('type') || '';
+    const title = text(value(item, 'title'));
+    if (!url || !title || type && !type.startsWith('audio/') && type !== 'application/octet-stream') return [];
+    try {
+      const audio = httpUrl(url, feed);
+      const date = new Date(value(item, isAtom ? 'published' : 'pubdate') || value(item, 'updated'));
+      return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
+    } catch { return []; }
+  }), 'id').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 120);
+  return { feed, catalogueId, title: text(value(channel, 'title')), author: text(value(channel, 'author') || value(channel, 'managingeditor')), episodes };
+}
+
+async function catalogEpisodes(podcast) {
+  const url = new URL('https://itunes.apple.com/lookup');
+  url.search = new URLSearchParams({ id: podcast.catalogueId, entity: 'podcastEpisode', country: 'es', limit: '40' });
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error('No se pudieron consultar los episodios del catálogo.');
+  const { results } = await response.json();
+  const episodes = (results ?? []).filter(item => item.kind === 'podcast-episode' && item.episodeUrl && item.trackName).flatMap(item => {
+    try { return [validateEpisode({ id: item.episodeGuid || item.episodeUrl, title: item.trackName, date: item.releaseDate, audio: item.episodeUrl })]; }
+    catch { return []; }
+  });
+  if (!episodes.length) throw new Error('El catálogo no devolvió episodios para este podcast.');
+  return { ...podcast, episodes: unique(episodes, 'id').sort((a, b) => b.date.localeCompare(a.date)) };
+}
+
+export async function loadPodcast(podcast) {
+  const feed = httpUrl(podcast.feed);
+  try {
+    if (!feed.startsWith('https:')) throw new Error('El feed debe estar disponible por HTTPS.');
+    const endpoint = location.hostname === 'podcast.local' ? `/native-feed?url=${encodeURIComponent(feed)}` : feed;
+    const response = await fetch(endpoint, { credentials: 'omit', signal: AbortSignal.timeout(16000) });
+    if (!response.ok) throw new Error(`El servidor devolvió ${response.status}.`);
+    const parsed = parseFeed(await response.text(), feed, podcast.catalogueId);
+    if (!parsed.episodes.length) throw new Error('Este feed no tiene episodios de audio.');
+    return { ...parsed, author: parsed.author || podcast.author || '' };
+  } catch (error) {
+    if (podcast.catalogueId) {
+      try { return await catalogEpisodes({ ...podcast, feed }); } catch { /* show the primary failure */ }
+    }
+    if (error instanceof TypeError) throw new Error('El navegador no puede acceder a ese RSS. Busca el programa por nombre o añádelo desde Android y exporta tu biblioteca.');
+    throw error;
+  }
+}

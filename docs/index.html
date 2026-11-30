@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123e4d">
+  <meta name="description" content="Encuentra podcasts y organiza tus listas de escucha.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>Podcast · Biblioteca</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap top-content">
+    <strong class="brand"><span class="sound" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> Podcast</strong>
+    <button id="connection" class="subtle" type="button">Biblioteca local</button>
+  </div></header>
+  <div class="wrap shell">
+    <nav aria-label="Secciones de la biblioteca">
+      <button aria-current="page" data-view="discover">Explorar</button>
+      <button data-view="library">Biblioteca</button>
+      <button data-view="playlists">Playlists</button>
+    </nav>
+    <main id="main" aria-labelledby="title">
+      <header class="heading"><div><h1 id="title" tabindex="-1">Encuentra tu próximo podcast</h1><p id="subtitle">Busca por nombre o añade un feed RSS.</p></div><button id="primary" hidden></button></header>
+      <div id="status" class="notice" role="status" hidden></div>
+      <div id="content"></div>
+    </main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"><form id="dialog-form">
+    <h2 id="dialog-title"></h2><div id="dialog-fields"></div>
+    <p id="dialog-message" class="dialog-message" role="status" hidden></p>
+    <div class="dialog-actions"><button id="close-dialog" class="subtle" type="button">Cancelar</button><button id="confirm-dialog" type="submit">Guardar</button></div>
+  </form></dialog>
+</body>
+</html>

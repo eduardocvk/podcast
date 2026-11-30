@@ -1,0 +1,193 @@
+package com.eduardocvk.podcast;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+
+public final class MainActivity extends Activity {
+    private static final String APP_HOST = "podcast.local";
+    private static final int PICK_LIBRARY = 21;
+    private static final int EXPORT_LIBRARY = 22;
+    private static final int MAX_FEED_BYTES = 30 * 1024 * 1024;
+    private WebView web;
+    private ValueCallback<Uri[]> pendingFiles;
+    private String pendingExport;
+
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(238, 244, 243));
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        web.addJavascriptInterface(new LibraryFiles(), "PodcastFiles");
+        web.setWebViewClient(new LocalClient());
+        web.setWebChromeClient(new FileChooser());
+        setContentView(web);
+        if (Build.VERSION.SDK_INT >= 30) {
+            web.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets system = insets.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                view.setPadding(system.left, system.top, system.right, system.bottom);
+                return insets;
+            });
+        }
+        if (saved == null) web.loadUrl("https://" + APP_HOST + "/index.html");
+        else web.restoreState(saved);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        web.saveState(state);
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected void onDestroy() {
+        if (pendingFiles != null) pendingFiles.onReceiveValue(null);
+        web.removeJavascriptInterface("PodcastFiles");
+        ((ViewGroup) web.getParent()).removeView(web);
+        web.destroy();
+        super.onDestroy();
+    }
+
+    private final class LocalClient extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            return !APP_HOST.equals(uri.getHost()) || !"https".equals(uri.getScheme());
+        }
+
+        @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (!APP_HOST.equals(uri.getHost())) return null;
+            String path = uri.getPath();
+            if ("/native-feed".equals(path)) return openFeed(uri.getQueryParameter("url"));
+            String mime;
+            if ("/index.html".equals(path)) mime = "text/html";
+            else if ("/style.css".equals(path)) mime = "text/css";
+            else if ("/app.js".equals(path) || "/library.js".equals(path)) mime = "text/javascript";
+            else return error(404, "Not found");
+            try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }
+            catch (IOException exception) { return error(404, "Not found"); }
+        }
+    }
+
+    private WebResourceResponse openFeed(String address) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(address);
+            for (int redirects = 0; redirects <= 4; redirects++) {
+                if (!"https".equals(url.getProtocol()) || url.getUserInfo() != null) return error(400, "HTTPS required");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(7500);
+                connection.setReadTimeout(10000);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*");
+                int status = connection.getResponseCode();
+                if (status >= 300 && status < 400) {
+                    String location = connection.getHeaderField("Location");
+                    connection.disconnect();
+                    if (location == null) return error(502, "Feed redirect error");
+                    url = new URL(url, location);
+                    continue;
+                }
+                if (status != 200 || connection.getContentLengthLong() > MAX_FEED_BYTES) {
+                    connection.disconnect();
+                    return error(502, "Feed unavailable");
+                }
+                HttpURLConnection active = connection;
+                InputStream feed = new FilterInputStream(connection.getInputStream()) {
+                    private int count;
+                    private void add(int bytes) throws IOException {
+                        if (bytes > 0 && (count += bytes) > MAX_FEED_BYTES) throw new IOException("Feed too large");
+                    }
+                    @Override public int read() throws IOException { int result = in.read(); add(result < 0 ? 0 : 1); return result; }
+                    @Override public int read(byte[] buffer, int start, int length) throws IOException {
+                        int result = in.read(buffer, start, length); add(result); return result;
+                    }
+                    @Override public void close() throws IOException { try { super.close(); } finally { active.disconnect(); } }
+                };
+                return new WebResourceResponse("application/xml", "UTF-8", feed);
+            }
+        } catch (Exception ignored) {
+            if (connection != null) connection.disconnect();
+        }
+        return error(502, "Feed unavailable");
+    }
+
+    private static WebResourceResponse error(int status, String label) {
+        return new WebResourceResponse("text/plain", "UTF-8", status, label, Collections.emptyMap(),
+                new ByteArrayInputStream(label.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private final class FileChooser extends WebChromeClient {
+        @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (pendingFiles != null) pendingFiles.onReceiveValue(null);
+            pendingFiles = callback;
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
+            try { startActivityForResult(pick, PICK_LIBRARY); }
+            catch (ActivityNotFoundException exception) { pendingFiles = null; callback.onReceiveValue(null); }
+            return true;
+        }
+    }
+
+    private final class LibraryFiles {
+        @JavascriptInterface public void exportLibrary(String data) {
+            if (data == null || data.length() > 8_000_000) return;
+            runOnUiThread(() -> {
+                pendingExport = data;
+                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+                        .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "biblioteca-podcast.json");
+                try { startActivityForResult(save, EXPORT_LIBRARY); }
+                catch (ActivityNotFoundException exception) { pendingExport = null; tell("No hay un gestor de archivos disponible."); }
+            });
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent intent) {
+        super.onActivityResult(request, result, intent);
+        if (request == PICK_LIBRARY && pendingFiles != null) {
+            ValueCallback<Uri[]> callback = pendingFiles;
+            pendingFiles = null;
+            callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, intent));
+        }
+        if (request == EXPORT_LIBRARY) {
+            String data = pendingExport;
+            pendingExport = null;
+            if (result == RESULT_OK && intent != null && intent.getData() != null && data != null) {
+                Uri target = intent.getData();
+                new Thread(() -> {
+                    try (OutputStream stream = getContentResolver().openOutputStream(target)) {
+                        if (stream == null) throw new IOException("Target is unavailable");
+                        stream.write(data.getBytes(StandardCharsets.UTF_8));
+                        runOnUiThread(() -> tell("Biblioteca exportada."));
+                    } catch (IOException exception) {
+                        runOnUiThread(() -> tell("No se pudo guardar el archivo."));
+                    }
+                }, "podcast-export").start();
+            }
+        }
+    }
+
+    private void tell(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
+}
