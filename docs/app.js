@@ -1,11 +1,18 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=2';
-import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=2';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=3';
+import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=3';
+import { createPlayer, feedEpisode, listeningHistory } from './player.js?v=3';
 
 const $ = id => document.getElementById(id);
 const ui = { view: 'discover', selected: null, query: '', results: null, searching: false };
 let library = readLibrary();
 let dialogAction;
 let searchVersion = 0;
+let refreshingNews = false;
+const lastChecked = new Map();
+const inFlightFeeds = new Map();
+const refreshKey = 'podcast-last-daily-refresh-v1';
+const day = 24 * 60 * 60 * 1000;
+const player = createPlayer(() => { if (['news', 'playlist', 'podcast'].includes(ui.view)) render(); });
 
 function element(tag, content, className) {
   const node = document.createElement(tag);
@@ -42,10 +49,12 @@ function persist(change) {
 function changeView(view, selected = null) {
   ui.view = view;
   ui.selected = selected;
+  if (view === 'podcast') ui.episodeFilter = 'all';
   notice();
   render();
   $('title').focus({ preventScroll: true });
   if (view === 'watch' && linkedWatch()) refreshWatchStatus().catch(error => notice(message(error, 'No se pudo consultar el reloj.'), true));
+  if (view === 'news') refreshNews().catch(error => notice(message(error, 'No se pudieron consultar las novedades.'), true));
 }
 
 function run(task) {
@@ -162,6 +171,92 @@ function episodeDate(value) {
   return Number.isNaN(date.valueOf()) ? '' : new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' }).format(date);
 }
 
+function progressText(record) {
+  if (!record) return '';
+  if (record.complete) return 'Escuchado';
+  if (record.position < 1) return '';
+  const seconds = Math.floor(record.position);
+  return `En curso · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function listeningActions(episode, queue, index, record) {
+  return [
+    button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue, index)),
+    button(record?.complete ? 'Marcar pendiente' : 'Marcar escuchado', () => player.mark(episode, !record?.complete)),
+  ];
+}
+
+function refreshFeed(podcast) {
+  const pending = inFlightFeeds.get(podcast.feed);
+  if (pending) return pending;
+  const request = loadPodcast(podcast).then(updated => {
+    persist(next => { next.podcasts = next.podcasts.map(item => item.feed === podcast.feed ? updated : item); });
+    lastChecked.set(podcast.feed, Date.now());
+    return updated;
+  }).finally(() => inFlightFeeds.delete(podcast.feed));
+  inFlightFeeds.set(podcast.feed, request);
+  return request;
+}
+
+async function refreshNews(manual = false) {
+  if (refreshingNews || !library.podcasts.length) return;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(refreshKey)) || {}; } catch { /* Refresh the available subscriptions. */ }
+  const now = Date.now();
+  const subscribed = [...library.podcasts];
+  const due = subscribed.filter(podcast => manual || now - Math.max(saved[podcast.feed] || 0, lastChecked.get(podcast.feed) || 0) >= day);
+  if (!due.length) return;
+  refreshingNews = true;
+  if (ui.view === 'news') { render(); notice('Buscando episodios nuevos…'); }
+  let failed = 0;
+  let index = 0;
+  async function nextFeed() {
+    while (index < due.length) {
+      const podcast = due[index++];
+      try { await refreshFeed(podcast); } catch { failed++; }
+      // Avoid repeatedly requesting a broken feed on every visit to Novedades.
+      saved[podcast.feed] = Date.now();
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: Math.min(3, due.length) }, nextFeed));
+    const active = new Set(library.podcasts.map(podcast => podcast.feed));
+    localStorage.setItem(refreshKey, JSON.stringify(Object.fromEntries(Object.entries(saved).filter(([feed]) => active.has(feed)))));
+  } finally {
+    refreshingNews = false;
+    if (ui.view === 'news') {
+      render();
+      notice(failed ? `${failed} ${failed === 1 ? 'feed no respondió' : 'feeds no respondieron'}. Se conservan los episodios disponibles.` : 'Novedades actualizadas.', failed > 0);
+    }
+  }
+}
+
+function newsView() {
+  const history = listeningHistory();
+  const records = new Map(history.map(record => [record.key, record]));
+  const recent = history.filter(record => !record.complete && record.position > 0 && record.audio && record.title).slice(0, 6);
+  const headlines = library.podcasts.flatMap(podcast => podcast.episodes.map(episode => ({ podcast, episode, play: feedEpisode(podcast, episode) })))
+    .filter(item => item.play.date && !records.get(item.play.key)?.complete)
+    .sort((a, b) => b.play.date.localeCompare(a.play.date)).slice(0, 50);
+  const sections = [];
+  if (recent.length) sections.push(element('h2', 'Continuar escuchando'), panelRows(recent.map(episode => row(episode.title,
+    [episode.podcast, progressText(episode)].filter(Boolean).join(' · '), listeningActions(episode, [episode], 0, episode), { episode: true })), ''));
+  sections.push(element('h2', 'Episodios recientes'));
+  sections.push(panelRows(headlines.map(({ podcast, episode, play }) => {
+    const record = records.get(play.key);
+    return row(play.title, [play.podcast, episodeDate(play.date), progressText(record)].filter(Boolean).join(' · '),
+      [...listeningActions(play, [play], 0, record), button('Añadir a playlist', () => choosePlaylist(podcast, episode))], { episode: true });
+  }), library.podcasts.length ? 'No hay episodios recientes por escuchar.' : 'Sigue algún podcast desde Explorar para ver aquí sus episodios nuevos.'));
+  const recentHistory = history.filter(record => record.complete || record.position > 0).slice(0, 10);
+  if (recentHistory.length) {
+    const historyPanel = element('details', undefined, 'surface listening-history');
+    historyPanel.append(element('summary', 'Historial de escucha'), panelRows(recentHistory.map(episode => row(episode.title,
+      [episode.podcast, progressText(episode)].filter(Boolean).join(' · '), listeningActions(episode, [episode], 0, episode), { episode: true })), ''));
+    sections.push(historyPanel);
+  }
+  return sections;
+}
+
 function row(title, description, actions, { onSelect, marker, episode = false } = {}) {
   const item = element('li', undefined, episode ? 'row episode' : 'row');
   if (marker) item.append(element('span', marker, 'mark'));
@@ -252,7 +347,32 @@ function podcastView(podcast) {
       changeView('library');
     }, 'Dejar de seguir');
   }));
-  const episodes = panelRows(podcast.episodes.map(episode => row(episode.title, episodeDate(episode.date), [button('Añadir a playlist', () => choosePlaylist(podcast, episode))], { episode: true })), 'Este podcast todavía no tiene episodios de audio.');
+  const progress = new Map(listeningHistory().map(record => [record.key, record]));
+  const filter = element('label', 'Filtrar episodios', 'episode-filter');
+  const choices = element('select');
+  for (const [value, label] of [['all', 'Todos'], ['pending', 'Por escuchar'], ['started', 'En curso'], ['complete', 'Escuchados']]) {
+    const option = element('option', label);
+    option.value = value;
+    choices.append(option);
+  }
+  choices.value = ui.episodeFilter ?? 'all';
+  choices.onchange = () => { ui.episodeFilter = choices.value; render(); $('episode-filter').focus(); };
+  choices.id = 'episode-filter';
+  filter.append(choices);
+  controls.append(filter);
+  const visible = podcast.episodes.filter(episode => {
+    const state = progress.get(feedEpisode(podcast, episode).key);
+    if (choices.value === 'pending') return !state?.complete && !state?.position;
+    if (choices.value === 'started') return !state?.complete && state?.position > 0;
+    if (choices.value === 'complete') return state?.complete;
+    return true;
+  });
+  const episodes = panelRows(visible.map(episode => {
+    const entry = feedEpisode(podcast, episode);
+    const record = progress.get(entry.key);
+    return row(episode.title, [episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
+      [...listeningActions(entry, [entry], 0, record), button('Añadir a playlist', () => choosePlaylist(podcast, episode))], { episode: true });
+  }), choices.value === 'all' ? 'Este podcast todavía no tiene episodios de audio.' : 'No hay episodios con ese estado.');
   return [controls, episodes];
 }
 
@@ -264,6 +384,7 @@ function listView(list) {
       changeView('playlists');
     }, 'Eliminar');
   }, 'danger'));
+  const progress = new Map(listeningHistory().map(record => [record.key, record]));
   const items = list.entries.map((episode, index) => {
     function move(offset) {
       persist(next => moveEpisode(next.playlists.find(item => item.id === list.id), episode.key, offset));
@@ -283,7 +404,9 @@ function listView(list) {
       render();
     }));
     for (const [control, label] of [[up, 'Subir'], [down, 'Bajar'], [remove, 'Quitar']]) control.setAttribute('aria-label', `${label} ${episode.title}`);
-    return row(episode.title, [episode.podcast, episodeDate(episode.date)].filter(Boolean).join(' · '), [up, down, remove], { marker: String(index + 1), episode: true });
+    const record = progress.get(episode.key);
+    return row(episode.title, [episode.podcast, episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
+      [...listeningActions(episode, list.entries, index, record), up, down, remove], { marker: String(index + 1), episode: true });
   });
   return [controls, panelRows(items, 'Abre un podcast desde Explorar o Biblioteca y añade sus episodios a esta playlist.')];
 }
@@ -410,11 +533,11 @@ function render() {
   const podcast = library.podcasts.find(item => item.feed === ui.selected);
   const sections = {
     discover: ['Encuentra tu próximo podcast', 'Busca por nombre o añade un feed RSS.', discover],
+    news: ['Novedades', 'Episodios recientes de los podcasts que sigues.', newsView, 'Actualizar', run(() => refreshNews(true))],
     library: ['Biblioteca', 'Tus podcasts y sus episodios.', () => [collection()]],
     playlists: ['Mis playlists', 'Prepara una lista para cada momento.', () => [playlists()], 'Nueva playlist', () => playlistDialog()],
     podcast: podcast && [podcast.title, podcast.author || `${podcast.episodes.length} episodios`, () => podcastView(podcast), 'Actualizar', run(async () => {
-      const updated = await loadPodcast(podcast);
-      persist(next => { next.podcasts = next.podcasts.map(item => item.feed === podcast.feed ? updated : item); });
+      await refreshFeed(podcast);
       render();
       notice('Episodios actualizados.');
     })],
@@ -426,6 +549,7 @@ function render() {
   $('subtitle').textContent = subtitle;
   $('primary').hidden = !action;
   $('primary').textContent = action || '';
+  $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
   $('content').className = 'stack';
   $('content').replaceChildren(...contents());

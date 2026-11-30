@@ -6,6 +6,8 @@ El objetivo es preparar varias listas de podcasts en Android o la web, elegir cu
 
 La [web](https://eduardocvk.github.io/podcast/) se publica desde `main:/docs` en GitHub Pages. El proyecto de Android en `android/` incluye esa misma interfaz dentro del APK, con acceso directo a feeds RSS públicos por HTTPS desde el móvil.
 
+Desde la versión 0.2.0 de Android y de la web, **Novedades** reúne los episodios recientes de los podcasts que sigues. Al entrar, revisa los feeds que llevan más de 24 horas sin consultar. También puedes pulsar **Actualizar**. En cada episodio puedes pulsar **Escuchar**, ajustar la velocidad o marcarlo como escuchado. La app guarda el punto de reproducción en ese dispositivo. Al escuchar desde una playlist, pasa al siguiente episodio de la lista.
+
 Usa **Explorar** para buscar por nombre o pegar una URL RSS. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Biblioteca local** permite exportar un JSON con tus suscripciones y playlists e importarlo en el otro dispositivo. La importación sustituye la biblioteca del destino. Cada dispositivo guarda su copia por separado en esta versión. La sincronización automática necesita un servicio compartido fuera de GitHub Pages.
 
 En web, la lectura directa de un RSS depende de que el editor permita peticiones desde otros orígenes. En la búsqueda por nombre, el sitio puede consultar los episodios disponibles en el catálogo como alternativa. Android puede leer feeds públicos HTTPS directamente.

@@ -41,6 +41,8 @@ public final class MainActivity extends Activity {
         web.setBackgroundColor(Color.rgb(238, 244, 243));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        // The user starts the queue. Subsequent episodes can start without another tap.
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new LibraryFiles(), "PodcastFiles");
@@ -85,7 +87,7 @@ public final class MainActivity extends Activity {
             String mime;
             if ("/index.html".equals(path)) mime = "text/html";
             else if ("/style.css".equals(path)) mime = "text/css";
-            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path)) mime = "text/javascript";
+            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path)) mime = "text/javascript";
             else return error(404, "Not found");
             try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }
             catch (IOException exception) { return error(404, "Not found"); }
