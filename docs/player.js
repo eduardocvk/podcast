@@ -23,7 +23,7 @@ export function saveProgress(episode, position, complete, immediate = true) {
 }
 
 export function feedEpisode(podcast, episode) {
-  return { ...episode, key: JSON.stringify([podcast.feed, episode.id]), podcast: podcast.title };
+  return { ...episode, artwork: episode.artwork || podcast.artwork || '', key: JSON.stringify([podcast.feed, episode.id]), podcast: podcast.title };
 }
 
 export function createPlayer(onListeningChange, offlineAudio = () => null) {

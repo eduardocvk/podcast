@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+La biblioteca web muestra portadas y permite dejar de seguir cada podcast desde su fila.
+
 Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las prioridades son orientativas. Usa el checklist personal para tus decisiones y matices.
 
 **Verificado en web** indica una prueba de navegador o servicio. **Parcial** indica que queda alguna parte del alcance. Los estados de Android y Garmin pendientes requieren un dispositivo físico.

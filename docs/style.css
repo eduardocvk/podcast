@@ -11,3 +11,5 @@
 .native-player{display:flex;align-items:center;gap:.6rem;min-width:0}
 .native-player input{flex:1;min-width:2rem;padding:0;accent-color:var(--teal)}
 .native-player span{white-space:nowrap;font-size:.78rem;font-variant-numeric:tabular-nums}
+.mark{position:relative;overflow:hidden}
+.mark .cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#dbefea}

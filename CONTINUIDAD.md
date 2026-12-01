@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+La web muestra portadas del catálogo y los feeds en Explorar, Biblioteca, episodios y playlists. Cada suscripción tiene una acción **Dejar de seguir** que conserva sus episodios en las playlists. Las portadas HTTPS se guardan en la caché local de la biblioteca y pueden recuperarse al consultar los feeds.
+
 Android **0.9.0** y la web importan suscripciones OPML y playlists M3U de Podcast Addict. La beta Garmin **0.3.2** muestra el código en la pantalla final de sincronización y en el menú mientras esté vigente. La beta 0.3.2 se envió a Connect IQ Developer con autorización para aceptar las condiciones. La ficha muestra **BETA 0.3.2** y **App pending**. Queda probarla en el 970 físico. El usuario solicita subir cada nueva beta a esta ficha.
 
 Android **0.8.0** recuerda la carpeta seleccionada para cada playlist en el móvil. **Actualizar carpeta** vuelve a buscar archivos y añade los que falten. **Cambiar carpeta de audio** sustituye la ubicación guardada y conserva las pistas ya añadidas. Android y la web pueden ordenar las playlists por programa y estado de escucha.

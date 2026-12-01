@@ -23,11 +23,20 @@ export function httpUrl(value, base) {
 
 const text = (value, max = 300) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
+export function artworkUrl(value, base) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 2048) return '';
+  try {
+    const url = httpUrl(value.trim(), base);
+    return url.startsWith('https:') ? url : '';
+  } catch { return ''; }
+}
+
 function validateEpisode(item) {
   const id = text(item.id, 2048);
   const title = text(item.title);
   if (!id || !title) throw new Error('Hay un episodio sin identificar.');
-  return { id, title, date: text(item.date, 40), audio: httpUrl(item.audio), mime: text(item.mime, 80) };
+  const artwork = artworkUrl(item.artwork);
+  return { id, title, date: text(item.date, 40), audio: httpUrl(item.audio), mime: text(item.mime, 80), ...(artwork ? { artwork } : {}) };
 }
 
 function unique(items, key) {
@@ -40,7 +49,7 @@ export function validateLibrary(value) {
   return {
     podcasts: unique(value.podcasts.map(podcast => {
       if (!Array.isArray(podcast.episodes) || podcast.episodes.length > 250 || !text(podcast.title)) throw new Error('Hay un podcast sin identificar.');
-      return { feed: httpUrl(podcast.feed), catalogueId: text(podcast.catalogueId, 30), title: text(podcast.title), author: text(podcast.author), episodes: unique(podcast.episodes.map(validateEpisode), 'id') };
+      return { feed: httpUrl(podcast.feed), catalogueId: text(podcast.catalogueId, 30), title: text(podcast.title), author: text(podcast.author), artwork: artworkUrl(podcast.artwork), episodes: unique(podcast.episodes.map(validateEpisode), 'id') };
     }), 'feed'),
     playlists: unique(value.playlists.map(list => {
       if (!text(list.id, 100) || !text(list.name, 80) || !Array.isArray(list.entries) ||
@@ -65,7 +74,7 @@ export function addEpisode(list, podcast, episode) {
   const key = JSON.stringify([podcast.feed, episode.id]);
   if (list.entries.some(item => item.key === key)) return false;
   if (list.entries.length >= 500) throw new Error('La lista admite hasta 500 episodios.');
-  list.entries.push({ ...episode, key, podcast: podcast.title });
+  list.entries.push({ ...episode, artwork: episode.artwork || podcast.artwork || '', key, podcast: podcast.title });
   return true;
 }
 
@@ -129,7 +138,7 @@ export async function searchPodcasts(query) {
   const { results } = await response.json();
   return unique((results ?? []).flatMap(item => {
     if (!item.feedUrl || !item.collectionName) return [];
-    try { return [{ feed: httpUrl(item.feedUrl), catalogueId: String(item.collectionId ?? ''), title: text(item.collectionName), author: text(item.artistName) }]; }
+    try { return [{ feed: httpUrl(item.feedUrl), catalogueId: String(item.collectionId ?? ''), title: text(item.collectionName), author: text(item.artistName), artwork: artworkUrl(item.artworkUrl100 || item.artworkUrl600) }]; }
     catch { return []; }
   }), 'feed');
 }
@@ -139,6 +148,13 @@ function children(node, name) {
 }
 
 function value(node, name) { return text(children(node, name)[0]?.textContent, 2048); }
+
+function feedArtwork(node, feed) {
+  const images = children(node, 'image').map(image => image.getAttribute('href') || value(image, 'url'));
+  const media = [...children(node, 'thumbnail'), ...children(node, 'group').flatMap(group => children(group, 'thumbnail'))];
+  return [...images, ...media.map(item => item.getAttribute('url')), value(node, 'logo'), value(node, 'icon')]
+    .map(url => artworkUrl(url, feed)).find(Boolean) || '';
+}
 
 export function parseFeed(xml, feed, catalogueId = '') {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
@@ -156,10 +172,11 @@ export function parseFeed(xml, feed, catalogueId = '') {
     try {
       const audio = httpUrl(url, feed);
       const date = new Date(value(item, isAtom ? 'published' : 'pubdate') || value(item, 'updated'));
-      return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, mime: type.split(';')[0].trim().toLowerCase(), date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
+      const artwork = feedArtwork(item, feed);
+      return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, ...(artwork ? { artwork } : {}), mime: type.split(';')[0].trim().toLowerCase(), date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
     } catch { return []; }
   }), 'id').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 120);
-  return { feed, catalogueId, title: text(value(channel, 'title')), author: text(value(channel, 'author') || value(channel, 'managingeditor')), episodes };
+  return { feed, catalogueId, title: text(value(channel, 'title')), author: text(value(channel, 'author') || value(channel, 'managingeditor')), artwork: feedArtwork(channel, feed), episodes };
 }
 
 async function catalogEpisodes(podcast) {
@@ -169,11 +186,12 @@ async function catalogEpisodes(podcast) {
   if (!response.ok) throw new Error('No se pudieron consultar los episodios del catálogo.');
   const { results } = await response.json();
   const episodes = (results ?? []).filter(item => item.kind === 'podcast-episode' && item.episodeUrl && item.trackName).flatMap(item => {
-    try { return [validateEpisode({ id: item.episodeGuid || item.episodeUrl, title: item.trackName, date: item.releaseDate, audio: item.episodeUrl })]; }
+    try { return [validateEpisode({ id: item.episodeGuid || item.episodeUrl, title: item.trackName, date: item.releaseDate, audio: item.episodeUrl, artwork: item.artworkUrl160 || item.artworkUrl100 || item.artworkUrl600 })]; }
     catch { return []; }
   });
   if (!episodes.length) throw new Error('El catálogo no devolvió episodios para este podcast.');
-  return { ...podcast, episodes: unique(episodes, 'id').sort((a, b) => b.date.localeCompare(a.date)) };
+  const show = results.find(item => item.kind === 'podcast');
+  return { ...podcast, artwork: podcast.artwork || artworkUrl(show?.artworkUrl100 || show?.artworkUrl600), episodes: unique(episodes, 'id').sort((a, b) => b.date.localeCompare(a.date)) };
 }
 
 export async function loadPodcast(podcast) {
@@ -185,7 +203,7 @@ export async function loadPodcast(podcast) {
     if (!response.ok) throw new Error(`El servidor devolvió ${response.status}.`);
     const parsed = parseFeed(await response.text(), feed, podcast.catalogueId);
     if (!parsed.episodes.length) throw new Error('Este feed no tiene episodios de audio.');
-    return { ...parsed, author: parsed.author || podcast.author || '' };
+    return { ...parsed, artwork: parsed.artwork || podcast.artwork || '', author: parsed.author || podcast.author || '' };
   } catch (error) {
     if (podcast.catalogueId) {
       try { return await catalogEpisodes({ ...podcast, feed }); } catch { /* show the primary failure */ }
