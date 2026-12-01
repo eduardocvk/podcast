@@ -67,6 +67,7 @@ function button(label, onClick, className = 'quiet') {
     node.dataset.glyph = glyph;
     node.setAttribute('aria-label', label);
     node.title = label;
+    addIcon(node, glyph);
   }
   return node;
 }
@@ -78,6 +79,32 @@ const compactActions = new Map([
   ['Subir', '↑'], ['Bajar', '↓'], ['Quitar', '×'],
   ['Episodios', '☷'], ['Dejar de seguir', '−'], ['Renombrar', '✎'],
 ]);
+
+const iconPaths = {
+  '▶': 'M8 5l12 7-12 7z', '+': 'M12 5v14M5 12h14', '✓': 'M5 12l4 4L19 6',
+  '↶': 'M8 5L4 9l4 4M4 9h9a5 5 0 010 10h-2', '↓': 'M12 4v15m-5-5 5 5 5-5',
+  '↑': 'M12 20V5m-5 5 5-5 5 5', '…': 'M5 12h.01m7 0h.01m7 0h.01',
+  '↻': 'M20 5v5h-5m5 0a8 8 0 10.1 4', '×': 'm6 6 12 12M18 6 6 18',
+  '−': 'M5 12h14', '✎': 'm5 15 11-11 4 4L9 19l-5 1z',
+  '⌕': 'M20 20l-5-5M17 10a7 7 0 11-14 0 7 7 0 0114 0z',
+  '◷': 'M12 7v5l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z',
+  '▥': 'M4 5h4v14H4zm7 0h4v14h-4zm7 1 3-1 2 13-3 1z',
+  '☷': 'M8 6h12M8 12h12M8 18h8M4 6h.01M4 12h.01M4 18h.01',
+  '◉': 'M8 7V5h8v2m-8 10v2h8v-2M7 7h10v10H7zM10 12l1 1 3-3',
+};
+
+function addIcon(control, glyph) {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(namespace, 'svg');
+  svg.classList.add('control-icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(namespace, 'path');
+  path.setAttribute('d', iconPaths[glyph]);
+  svg.append(path);
+  control.prepend(svg);
+}
 
 function notice(message = '', error = false) {
   $('status').textContent = message;
@@ -978,6 +1005,10 @@ function libraryOptions() {
 }
 
 $('connection').onclick = libraryOptions;
+document.querySelectorAll('nav [data-glyph], #player-close').forEach(control => {
+  control.setAttribute('aria-label', control.textContent.trim());
+  addIcon(control, control.dataset.glyph);
+});
 window.addEventListener('podcast-listening-change', event => sync.schedule(event.detail.immediate ? 1000 : 15000));
 $('connection').textContent = sync.status().code ? 'Biblioteca compartida' : 'Biblioteca local';
 

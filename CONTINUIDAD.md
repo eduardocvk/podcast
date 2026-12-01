@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Android **0.11.2** y la web alinean los botones en pantallas estrechas y usan iconos de trazo uniforme. Se mantienen los nombres accesibles y objetivos táctiles de 44 px en las acciones de episodio.
+
 Android **0.11.1** reserva el espacio de las barras del sistema y del recorte de pantalla en el contenedor nativo de la WebView. Así la cabecera y la navegación inferior quedan dentro del área útil. Falta probar en un móvil físico con navegación por botones y por gestos. [Adaptación de la WebView a las barras del sistema](https://developer.android.com/develop/ui/views/layout/webapps/understand-window-insets)
 
 Android **0.11.0** y la web adaptan mejor la interfaz al móvil con navegación inferior, portadas grandes en Biblioteca y en la ficha, acciones de episodio con iconos y portada en el reproductor. El diseño compacto se activa hasta 720 px.
@@ -57,7 +59,7 @@ Android en PowerShell, desde la raíz. Sustituye la ruta del almacén de firma p
 ./android/build.ps1 -Platform "$env:ANDROID_SDK_ROOT/platforms/android-35" `
   -BuildTools "$env:ANDROID_SDK_ROOT/build-tools/35.0.0" `
   -SigningKey 'C:/ruta/privada/podcast-android.keystore' `
-  -Output "$PWD/Podcast-Android-0.11.1.apk"
+  -Output "$PWD/Podcast-Android-0.11.2.apk"
 ```
 
 El script empaqueta el mismo contenido de `docs/`, firma el APK y verifica su firma. Para la siguiente versión aumenta `versionCode` y ajusta `versionName` en `android/src/main/AndroidManifest.xml`.
