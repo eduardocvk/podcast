@@ -42,11 +42,14 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingFiles;
     private String pendingExport;
     private String pendingAudioList;
+    private String pendingWidgetPlaylist;
+    private boolean pageReady;
     private boolean readingAudio;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (saved != null) pendingAudioList = saved.getString("pendingAudioList");
+        pendingWidgetPlaylist = getIntent().getStringExtra("widget_playlist");
         web = new WebView(this);
         downloads = EpisodeDownloads.get(this);
         web.setBackgroundColor(Color.rgb(238, 244, 243));
@@ -59,6 +62,7 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(new LibraryFiles(), "PodcastFiles");
         web.addJavascriptInterface(downloads, "PodcastDownloads");
         web.addJavascriptInterface(new PlaybackBridge(this), "PodcastPlayback");
+        web.addJavascriptInterface(new WidgetBridge(this), "PodcastWidgets");
         web.setWebViewClient(new LocalClient());
         web.setWebChromeClient(new FileChooser());
         FrameLayout root = new FrameLayout(this);
@@ -95,12 +99,18 @@ public final class MainActivity extends Activity {
         web.removeJavascriptInterface("PodcastFiles");
         web.removeJavascriptInterface("PodcastDownloads");
         web.removeJavascriptInterface("PodcastPlayback");
+        web.removeJavascriptInterface("PodcastWidgets");
         ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();
         super.onDestroy();
     }
 
     private final class LocalClient extends WebViewClient {
+        @Override public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            pageReady = true;
+            openWidgetPlaylist();
+        }
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             return !APP_HOST.equals(uri.getHost()) || !"https".equals(uri.getScheme());
@@ -120,6 +130,20 @@ public final class MainActivity extends Activity {
             try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }
             catch (IOException exception) { return error(404, "Not found"); }
         }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        pendingWidgetPlaylist = intent.getStringExtra("widget_playlist");
+        if (pageReady) openWidgetPlaylist();
+    }
+
+    private void openWidgetPlaylist() {
+        if (pendingWidgetPlaylist == null) return;
+        String id = pendingWidgetPlaylist;
+        pendingWidgetPlaylist = null;
+        web.evaluateJavascript("if(window.podcastOpenPlaylist)window.podcastOpenPlaylist(" + org.json.JSONObject.quote(id) + ")", null);
     }
 
     private WebResourceResponse openFeed(String address) {
@@ -309,3 +333,4 @@ public final class MainActivity extends Activity {
 
     private void tell(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
 }
+

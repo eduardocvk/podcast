@@ -1,4 +1,4 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=12';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=13';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=8';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=14';
 import { createNativePlayer } from './native-player.js?v=14';
@@ -182,6 +182,11 @@ function changeView(view, selected = null) {
   }
   if (view === 'downloads') scheduleDownloadRefresh();
 }
+
+window.podcastOpenPlaylist = id => {
+  if (library.playlists.some(list => list.id === id)) changeView('playlist', id);
+  else changeView('playlists');
+};
 
 function run(task) {
   return async event => {

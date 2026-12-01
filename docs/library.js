@@ -10,6 +10,11 @@ export function readLibrary() {
 
 export function saveLibrary(library) {
   localStorage.setItem(storageKey, JSON.stringify(library));
+  if (typeof globalThis.PodcastWidgets?.savePlaylists === 'function') {
+    try { globalThis.PodcastWidgets.savePlaylists(JSON.stringify(library.playlists.map(list => ({
+      id: list.id, name: list.name, entries: list.entries.slice(0, 3).map(episode => episode.title),
+    })))); } catch { /* The library must remain usable if a launcher rejects a widget update. */ }
+  }
 }
 
 export function httpUrl(value, base) {
@@ -212,4 +217,5 @@ export async function loadPodcast(podcast) {
     throw error;
   }
 }
+
 

@@ -59,6 +59,7 @@ public final class PlaybackService extends Service {
     private boolean saveAfterSeek, finished, closing;
     private long position, duration, lastSaved, savedPosition;
     private String error = "";
+    private String widgetSignature = "";
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { pause(); }
@@ -399,6 +400,8 @@ public final class PlaybackService extends Service {
                     .put("loading", phase == PlaybackState.STATE_BUFFERING).put("offline", offline)
                     .put("speed", speed).put("error", error).toString();
         } catch (JSONException ignored) { }
+        String signature = (episode == null ? "" : episode.optString("key") + episode.optString("title") + episode.optString("podcast")) + ":" + (phase == PlaybackState.STATE_PLAYING || wantsPlay);
+        if (!signature.equals(widgetSignature)) { widgetSignature = signature; PlayerWidget.refresh(this); }
     }
 
     private PendingIntent openApp() {
@@ -437,6 +440,8 @@ public final class PlaybackService extends Service {
         stopForeground(STOP_FOREGROUND_REMOVE);
         instance = null;
         state = "{}";
+        PlayerWidget.refresh(this);
         super.onDestroy();
     }
 }
+

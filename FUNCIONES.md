@@ -64,7 +64,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Transcripciones | Después | Pendiente | Mostrar y buscar en las transcripciones que publique el podcast. |
 | Android Auto | Después | Pendiente | Control sencillo desde el coche con tus listas y podcasts recientes. |
 | Chromecast | Prescindible | Pendiente | Enviar un episodio a un altavoz o televisor compatible. |
-| Widget y accesos directos | Prescindible | Pendiente | Mostrar un reproductor o un acceso a una lista en la pantalla de inicio. |
+| Widgets de reproductor y playlist | Solicitado | Por probar en móvil | Android 0.18.0 incorpora reproductor compacto y lista con cambio de playlist. APK compilado; pendiente verificar visualización, controles y actualización en dispositivo físico. |
 
 ## Escucha y sincronización
 
