@@ -84,7 +84,7 @@ function button(label, onClick, className = 'quiet') {
 
 const compactActions = new Map([
   ['Escuchar', '▶'], ['Retomar', '▶'], ['Añadir a playlist', '+'],
-  ['Marcar escuchado', '✓'], ['Marcar pendiente', '↶'], ['Descargar', '↓'],
+  ['Marcar escuchado', '✓'], ['Marcar pendiente', '↶'], ['Descargar', '⤓'],
   ['Descargado', '✓'], ['En descarga', '…'], ['Reintentar descarga', '↻'],
   ['Subir', '↑'], ['Bajar', '↓'], ['Quitar', '×'],
   ['Episodios', '☷'], ['Dejar de seguir', '−'], ['Renombrar', '✎'],
@@ -92,6 +92,14 @@ const compactActions = new Map([
   ['Seguir', '+'], ['Ver episodios', '☷'], ['Actualizar', '↻'],
   ['Actualizar carpeta', '↻'], ['Añadir carpeta de audio', '▱'], ['Cambiar carpeta de audio', '▱'],
   ['Añadir archivos de audio', '＋'], ['Quitar descarga', '×'], ['Ordenar', '⇅'], ['Eliminar lista', '⌫'],
+  ['Añadir archivo de audio', '＋'], ['Cancelar descarga', '×'], ['Reintentar', '↻'],
+  ['Añadir por RSS', '+'], ['Crear una playlist', '+'], ['Mover a otra playlist', '⇄'],
+  ['Introducir código', '⌨'], ['Actualizar estado', '↻'], ['Desvincular', '×'], ['Vaciar selección', '⌫'],
+  ['Sincronizar ahora', '↻'], ['Ver código privado', '◉'], ['Copiar código', '▢'],
+  ['Desvincular este dispositivo', '×'], ['Eliminar biblioteca compartida', '⌫'],
+  ['Crear biblioteca compartida', '+'], ['Usar un código', '⌨'],
+  ['Exportar biblioteca', '↑'], ['Importar o exportar JSON', '⇄'], ['Importar de Podcast Addict', '⤓'],
+  ['Buscar', '⌕'], ['Enviar al reloj', '➤'],
 ]);
 
 const iconPaths = {
@@ -110,6 +118,11 @@ const iconPaths = {
   '▱': 'M3 19V6h7l2 3h9v10zM3 10h18', '＋': 'M5 5h8l5 5v9H5zm7 7v5m-2-2h4',
   '⇅': 'M8 19V5L5 8m11-3v14l3-3',
   '⌫': 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5',
+  '⤓': 'M12 3v12m-5-5 5 5 5-5M4 20h16',
+  '⇄': 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
+  '⌨': 'M3 6h18v12H3zM6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M7 12h.01M10 12h.01M13 12h.01M16 12h.01M8 15h8',
+  '▢': 'M8 8h11v12H8zM5 16H4V4h11v1',
+  '➤': 'M3 4l18 8-18 8 3-8zM6 12h15',
 };
 
 function addIcon(control, glyph) {
@@ -503,7 +516,7 @@ function discover() {
   const field = input('query', 'Nombre del podcast', { id: 'podcast-search', type: 'search', value: ui.query, placeholder: 'Por ejemplo, Radio Ambulante', required: true, minLength: 2, maxLength: 100 });
   const query = field.querySelector('input');
   const controls = element('div', undefined, 'search');
-  const submit = element('button', ui.searching ? 'Buscando…' : 'Buscar');
+  const submit = button('Buscar', () => {});
   submit.type = 'submit';
   submit.disabled = ui.searching;
   controls.append(query, submit);
@@ -518,7 +531,7 @@ function discover() {
     ui.searching = true;
     notice();
     submit.disabled = true;
-    submit.textContent = 'Buscando…';
+    submit.setAttribute('aria-label', 'Buscando…');
     try {
       const results = await searchPodcasts(term);
       if (version === searchVersion) ui.results = results;
@@ -802,7 +815,7 @@ function sourceOptions() {
 function watchView() {
   const card = element('section', undefined, 'surface stack');
   if (!linkedWatch()) {
-    card.append(element('p', 'En el reloj, abre Podcast Prueba y pulsa Vincular con la web. Tras conectar por Wi‑Fi, abre el proveedor otra vez para ver el código.', 'muted'));
+    card.append(element('p', 'En el reloj, abre Podcast y pulsa Vincular con la web. Cuando aparezca el código, introdúcelo aquí. Si ya estaba vinculado a otro navegador, generar un código nuevo cambiará esa vinculación.', 'muted'));
     card.append(button('Introducir código', () => openDialog('Vincular Garmin', [input('code', 'Código del reloj', {
       required: true, maxLength: 16, spellcheck: false, autocomplete: 'off', placeholder: 'ABCDE FGHIJ',
     })], async data => {
@@ -867,7 +880,7 @@ function watchView() {
     picker.append(element('p', 'Sigue un podcast o añade episodios a una playlist para poder enviarlos.', 'muted'));
     return [card, picker];
   }
-  const submit = element('button', 'Enviar al reloj');
+  const submit = button('Enviar al reloj', () => {});
   submit.type = 'submit';
   picker.append(submit);
   picker.addEventListener('submit', async event => {
@@ -930,6 +943,8 @@ function render() {
   $('primary').textContent = action || '';
   $('primary').classList.toggle('refresh-icon', ui.view === 'news');
   $('primary').setAttribute('aria-label', action || '');
+  $('primary').title = action || '';
+  if (action) { $('primary').dataset.glyph = '↻'; $('primary').classList.add('compact-action'); addIcon($('primary'), '↻'); }
   $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
   $('content').className = 'stack';
@@ -1148,7 +1163,6 @@ window.addEventListener('podcast-listening-change', event => sync.schedule(event
 $('connection').dataset.connected = sync.status().code ? 'true' : 'false';
 
 document.querySelectorAll('[data-view]').forEach(control => control.onclick = () => changeView(control.dataset.view));
-$('watch-nav').hidden = location.hostname === 'podcast.local';
 $('downloads-nav').hidden = !downloadsAvailable;
 if (downloadsAvailable) {
   try { refreshDownloads(); } catch { /* Keep the library available. */ }
@@ -1161,3 +1175,4 @@ if (downloadsAvailable) {
 render();
 void receiveLocalAudio();
 sync.start();
+

@@ -170,3 +170,16 @@
 }
 .refresh-icon{font-size:0!important;min-width:44px}
 .refresh-icon::before{content:'⟳';font:600 1.5rem/1 system-ui}
+/* Compact icon controls retain their accessible names and tooltips. */
+nav button,.compact-action{font-size:0!important;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;gap:0}
+nav button .control-icon,.compact-action .control-icon{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+nav button:has(.control-icon)::before,.compact-action:has(.control-icon)::before{content:none}
+nav button:not(:has(.control-icon))::before,.compact-action:not(:has(.control-icon))::before{content:attr(data-glyph);font:600 1.25rem/1 system-ui}
+.compact-action[data-glyph="▶"] .control-icon{fill:currentColor}
+.row-actions .compact-action,.tools .compact-action{width:44px;height:44px;flex:0 0 44px}
+/* Options inside a menu or dialog remain labelled for clarity. */
+.episode-menu-options button.compact-action,dialog .compact-action{font-size:.9rem!important;width:auto;height:auto;min-width:44px;padding:10px;display:inline-flex;gap:8px;justify-content:flex-start}
+.episode-menu-options button.compact-action{width:100%}
+.episode-menu-options button.compact-action .control-icon,dialog .compact-action .control-icon{display:block;width:19px;height:19px}
+@media(min-width:721px){nav button{width:52px}}
+
