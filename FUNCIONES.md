@@ -119,7 +119,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Entrar desde el ordenador | Primera versión | Verificado en web | Desde la web se puede vincular la biblioteca de Android con un código privado. |
 | Añadir podcasts desde la web | Primera versión | Verificado en web | Búsqueda por nombre y alta por RSS desde el navegador. |
 | Gestionar playlists desde la web | Primera versión | Verificado en web | Crear, editar, ordenar y quitar episodios desde el ordenador. |
-| Elegir listas para Garmin desde web y Android | Primera versión | Parcial | Garmin está disponible en Android y web y preselecciona Correr. Prueba simulada correcta; falta comprobar la vinculación y el envío en móvil y 970 físicos. |
+| Elegir listas para Garmin desde web y Android | Primera versión | Parcial | Garmin está disponible en Android y web y preselecciona Correr. La lista Garmin ya no se crea automáticamente. Prueba simulada correcta; falta comprobar la vinculación y el envío en móvil y 970 físicos. |
 | Novedades también en la web | Después | Verificado en web | Bandeja de publicaciones recientes, actualización manual y al abrir si vence el plazo. |
 | Escuchar desde el navegador | Después | Verificado en web | Streaming HTTPS, saltos, velocidad y reanudación desde el punto de escucha compartido. |
 | Listas compartidas por enlace | Prescindible | Pendiente | Compartir la selección de episodios con otra persona. |

@@ -6,10 +6,11 @@ import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloa
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=8';
 
 const $ = id => document.getElementById(id);
+document.documentElement.classList.toggle('android-app', location.hostname === 'podcast.local');
 const ui = { view: 'discover', selected: null, query: '', results: null, searching: false };
 let library = readLibrary();
 function ensureDefaultLists(value) {
-  for (const name of ['Global', 'Garmin']) {
+  for (const name of ['Global']) {
     if (!value.playlists.some(list => list.name.trim().toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) {
       value.playlists.push({ id: `podcast-default-${name.toLowerCase()}`, name, entries: [] });
     }

@@ -182,4 +182,5 @@ nav button:not(:has(.control-icon))::before,.compact-action:not(:has(.control-ic
 .episode-menu-options button.compact-action{width:100%}
 .episode-menu-options button.compact-action .control-icon,dialog .compact-action .control-icon{display:block;width:19px;height:19px}
 @media(min-width:721px){nav button{width:52px}}
+@media(min-width:721px){html:not(.android-app) nav button{width:100%;justify-content:flex-start;gap:8px;padding:.64rem 1rem;font-size:1rem!important}}
 
