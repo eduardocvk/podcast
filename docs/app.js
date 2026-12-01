@@ -841,6 +841,7 @@ function watchView() {
   const sources = sourceOptions();
   const picker = element('form', undefined, 'surface stack');
   picker.append(element('h2', 'Seleccionar episodios'), element('p', 'Elige hasta 12 episodios de un máximo de tres playlists o podcasts. El envío sustituye la selección anterior del reloj.', 'muted'));
+  picker.append(element('p', 'Los episodios de la playlist Correr se seleccionan por defecto. Pulsa Enviar al reloj y después sincroniza en el reloj.', 'muted'));
   const progressHint = sync.status().code
     ? 'Al enviar, el reloj quedará conectado con esta biblioteca compartida. La beta 0.3.0 intercambia el progreso cuando pulsas Sincronizar en el reloj.'
     : ui.watch?.progressLinked
@@ -856,7 +857,7 @@ function watchView() {
       checkbox.type = 'checkbox';
       checkbox.name = `source-${index}`;
       checkbox.value = String(episodeIndex);
-      if (source.label === 'Playlist' && source.name.toLocaleLowerCase('es') === 'garmin') checkbox.checked = true;
+      if (source.label === 'Playlist' && source.name.trim().toLocaleLowerCase('es') === 'correr') checkbox.checked = true;
       label.append(checkbox, element('span', episode.title));
       details.append(label);
     }
