@@ -36,7 +36,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Filtros de episodios | Primera versión | Por probar en Android | Filtros de escucha probados en web. Android 0.3.0 incluye el filtro Descargados. |
 | Buscar dentro de tus podcasts | Después | Pendiente | Buscar títulos y descripciones de episodios en tu biblioteca. |
 | Avisos de episodios nuevos | Después | Pendiente | Resumen diario o avisos por programa. ¿Qué podcasts merecen un aviso? |
-| Importar y exportar OPML | Después | Pendiente | Traer las suscripciones de Podcast Addict y exportarlas para conservar una copia. |
+| Importar y exportar OPML | Después | Parcial | Importa suscripciones OPML y playlists M3U con URL en Android y web. Quedan la exportación OPML y la copia integral de Podcast Addict. |
 | Etiquetas y carpetas | Después | Pendiente | Organizar podcasts por temas. ¿Prefieres una etiqueta o varias por programa? |
 | RSS privados o de pago | Después | Pendiente | Añadir feeds privados; decidir si sus episodios podrán pasar al reloj. |
 | Descubrimiento y recomendaciones | Prescindible | Pendiente | Explorar por país, idioma, género o popularidad. |
@@ -94,7 +94,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
-| Vincular el reloj a tu cuenta | Probar en Garmin | Por probar en reloj | La beta 0.3.1 muestra el fallo al generar el código. Falta validar en el 970 físico. |
+| Vincular el reloj a tu cuenta | Probar en Garmin | Por probar en reloj | La beta 0.3.2 muestra los diez caracteres en la pantalla final de sincronización. Falta validar en el 970 físico. |
 | Elegir qué listas van al reloj | Primera versión | Verificado en web | Selección de hasta tres podcasts o playlists y doce episodios. Verificados web y servicio. |
 | Descargar al reloj por Wi‑Fi | Probar en Garmin | Por probar en reloj | Incluido en el IQ 0.3.0. Falta descargar en el 970 físico. |
 | Escuchar offline sin el móvil | Probar en Garmin | Por probar en reloj | Reproductor nativo preparado. Falta prueba en el 970 físico. |

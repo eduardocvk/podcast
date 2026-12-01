@@ -1,4 +1,4 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=8';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u } from './library.js?v=11';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=7';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=6';
 import { createNativePlayer } from './native-player.js?v=6';
@@ -786,6 +786,43 @@ function libraryBackup() {
   }, 'Importar biblioteca');
 }
 
+function importPodcastAddict() {
+  const file = input('file', 'Archivo OPML o M3U', { type: 'file', accept: '.opml,.xml,.m3u,.m3u8', required: true });
+  openDialog('Importar de Podcast Addict', [
+    element('p', 'El OPML añade suscripciones. Un M3U crea una playlist con los episodios que incluyen una dirección de audio. Puedes importar varias listas una por una.'),
+    file,
+    input('name', 'Nombre de la playlist (opcional)', { maxLength: 80 }),
+  ], async data => {
+    const selected = data.get('file');
+    if (selected.size > 4_000_000) throw new Error('Ese archivo es demasiado grande.');
+    const source = await selected.text();
+    if (/\.m3u8?$/i.test(selected.name) || /^\s*#EXTM3U/i.test(source)) {
+      const episodes = library.podcasts.flatMap(podcast => podcast.episodes.map(episode => feedEpisode(podcast, episode)));
+      const known = new Map([...library.playlists.flatMap(list => list.entries), ...episodes].map(episode => [episode.audio, episode]));
+      const { entries, skipped } = readM3u(source, known);
+      if (!entries.length) throw new Error('La playlist no incluye direcciones de audio HTTP o HTTPS. Si contiene archivos locales, usa el selector de audio de Android.');
+      const list = persist(next => {
+        const item = newPlaylist(next, String(data.get('name')).trim() || selected.name.replace(/\.m3u8?$/i, '').slice(0, 80) || 'Podcast Addict');
+        item.entries = entries.slice(0, 500);
+        return item;
+      });
+      changeView('playlist', list.id);
+      const omitted = skipped + entries.length - list.entries.length;
+      notice(`${list.entries.length} episodios importados.${omitted ? ` Entradas omitidas: ${omitted}.` : ''}`);
+      return;
+    }
+    const { entries, skipped } = readOpml(source);
+    if (!entries.length) throw new Error('El OPML no contiene suscripciones válidas.');
+    const followed = new Set(library.podcasts.map(item => item.feed));
+    const fresh = entries.filter(item => !followed.has(item.feed));
+    const added = fresh.slice(0, Math.max(0, 150 - library.podcasts.length));
+    if (added.length) persist(next => next.podcasts.push(...added));
+    changeView('library');
+    const omitted = skipped + fresh.length - added.length;
+    notice(`${added.length} suscripciones añadidas. ${entries.length - fresh.length} ya estaban en tu biblioteca.${omitted ? ` Entradas omitidas: ${omitted}.` : ''}`);
+  }, 'Importar');
+}
+
 function libraryOptions() {
   const state = sync.status();
   const controls = element('div', undefined, 'tools');
@@ -823,6 +860,7 @@ function libraryOptions() {
     }, 'Vincular')));
   }
   controls.append(button('Importar o exportar JSON', libraryBackup));
+  controls.append(button('Importar de Podcast Addict', importPodcastAddict));
   openDialog(state.code ? 'Biblioteca compartida' : 'Biblioteca local', [intro, status, controls]);
 }
 

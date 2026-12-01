@@ -26,6 +26,16 @@ function progressLink() as String {
     return value instanceof String ? value : "";
 }
 
+function visiblePairCode() as String or Null {
+    var code = Storage.getValue("pair-code");
+    var expiry = Storage.getValue("pair-expires");
+    if (!(code instanceof String) || code.length() != 10 ||
+        (!(expiry instanceof Number) && !(expiry instanceof Long)) || expiry <= Time.now().value()) {
+        return null;
+    }
+    return code.substring(0, 5) + " " + code.substring(5, 10);
+}
+
 function cachedReference(id as String) as Media.ContentRef or Null {
     var saved = savedEpisode(id);
     if (saved == null || saved["cacheId"] == null) {
@@ -68,17 +78,16 @@ class PodcastApp extends Application.AudioContentProviderApp {
         var menu = new WatchUi.Menu2({ :title => "Podcast Prueba" });
         var key = Storage.getValue("watch-key");
         var code = Storage.getValue("pair-code");
-        var expiry = Storage.getValue("pair-expires");
         var error = Storage.getValue("pair-error");
-        if (key == null) {
-            menu.addItem(new WatchUi.MenuItem("Vincular con la web", error instanceof String ? error : "Generar un código", :sync, {}));
-        } else if (code instanceof String) {
-            if (expiry instanceof Number && expiry >= Time.now().value()) {
-                var shown = code.substring(0, 5) + " " + code.substring(5, 10);
-                menu.addItem(new WatchUi.MenuItem(shown, "Código para la web", :info, {}));
-            }
+        var shown = visiblePairCode();
+        if (shown != null) {
+            menu.addItem(new WatchUi.MenuItem(shown, "Código para la web", :info, {}));
             menu.addItem(new WatchUi.MenuItem("Sincronizar", "Tras introducir el código", :sync, {}));
             menu.addItem(new WatchUi.MenuItem("Nuevo código", null, :relink, {}));
+        } else if (key == null) {
+            menu.addItem(new WatchUi.MenuItem("Vincular con la web", error instanceof String ? error : "Generar un código", :sync, {}));
+        } else if (code instanceof String) {
+            menu.addItem(new WatchUi.MenuItem("Nuevo código", "El anterior ha caducado", :relink, {}));
         } else {
             menu.addItem(new WatchUi.MenuItem("Sincronizar", "Descargas y progreso", :sync, {}));
         }
@@ -220,7 +229,8 @@ class PodcastSync extends Communications.SyncDelegate {
 
     function onPair(code as Number, body as Communications.ContentType or Null) as Void {
         if (!_active) { return; }
-        if (code != 200 || !(body instanceof Dictionary) || !(body["key"] instanceof String) || !(body["code"] instanceof String)) {
+        if (code != 200 || !(body instanceof Dictionary) || !(body["key"] instanceof String) ||
+            !(body["code"] instanceof String) || body["code"].length() != 10) {
             finish("No se pudo generar el código · " + code);
             return;
         }
@@ -228,7 +238,14 @@ class PodcastSync extends Communications.SyncDelegate {
         Storage.setValue("pair-expires", Time.now().value() + 900);
         Storage.setValue("watch-key", body["key"]);
         Storage.deleteValue("pair-error");
-        finish(null);
+        var pairedCode = body["code"] as String;
+        showPairCode(pairedCode.substring(0, 5) + " " + pairedCode.substring(5, 10));
+    }
+
+    private function showPairCode(code as String) as Void {
+        _active = false;
+        // Pairing is incomplete until the code is submitted on the web.
+        Communications.notifySyncComplete("Código: " + code);
     }
 
     function onSelection(code as Number, body as Communications.ContentType or Null) as Void {
@@ -245,7 +262,12 @@ class PodcastSync extends Communications.SyncDelegate {
             return;
         }
         if (body["paired"] != true) {
-            finish("Introduce el código en la web");
+            var pendingCode = visiblePairCode();
+            if (pendingCode != null) { showPairCode(pendingCode); }
+            else {
+                _key = null;
+                jsonRequest("?action=pair", Communications.HTTP_REQUEST_METHOD_POST, method(:onPair), { "device" => "fr970" });
+            }
             return;
         }
         Storage.deleteValue("pair-code");

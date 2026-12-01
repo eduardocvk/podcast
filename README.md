@@ -6,6 +6,8 @@ Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de con
 
 ## Biblioteca y playlists
 
+En Android 0.9.0 y en la web, abre **Biblioteca local → Importar de Podcast Addict**. El OPML añade suscripciones a las que ya sigues. Exporta cada playlist como M3U desde su menú en Podcast Addict e impórtala para conservar el orden de los episodios con URL de audio. Para archivos locales, usa el selector de audio de Android. La copia integral `.backup` contiene más datos y requiere un importador propio. [Exportación M3U](https://github.com/AntennaPod/MigrationScripts) · [Copia integral de Podcast Addict](https://podcastaddict.com/faq/20)
+
 En Android 0.8.0, abre una playlist y pulsa **Añadir carpeta de audio** para cargar y recordar la carpeta. Usa **Actualizar carpeta** cuando añadas más audios directamente dentro de ella. La actualización incorpora archivos nuevos y deja las entradas anteriores en la playlist. **Cambiar carpeta de audio** permite elegir otra ubicación. El archivo, la carpeta y el progreso de escucha quedan en ese móvil. Elige archivos almacenados en el móvil para escuchar en modo avión.
 
 En Android y en la web, **Ordenar** guarda un nuevo orden de reproducción por título, fecha, programa o estado de escucha. Puedes ajustar posiciones después con **Subir** y **Bajar**.

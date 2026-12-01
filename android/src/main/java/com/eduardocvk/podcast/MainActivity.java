@@ -158,7 +158,9 @@ public final class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (pendingFiles != null) pendingFiles.onReceiveValue(null);
             pendingFiles = callback;
-            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
+            String[] accept = params.getAcceptTypes();
+            String mime = accept.length == 1 && "application/json".equals(accept[0]) ? "application/json" : "*/*";
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(mime).addCategory(Intent.CATEGORY_OPENABLE);
             try { startActivityForResult(pick, PICK_LIBRARY); }
             catch (ActivityNotFoundException exception) { pendingFiles = null; callback.onReceiveValue(null); }
             return true;

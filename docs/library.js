@@ -69,6 +69,50 @@ export function addEpisode(list, podcast, episode) {
   return true;
 }
 
+export function readOpml(source) {
+  const document = new DOMParser().parseFromString(source, 'application/xml');
+  if (document.documentElement?.localName.toLowerCase() !== 'opml' || document.querySelector('parsererror')) {
+    throw new Error('Selecciona un archivo OPML válido.');
+  }
+  const podcasts = [];
+  let skipped = 0;
+  for (const outline of document.getElementsByTagNameNS('*', 'outline')) {
+    const url = outline.getAttribute('xmlUrl');
+    if (!url) continue;
+    try {
+      const feed = httpUrl(url.trim());
+      const title = text(outline.getAttribute('title') || outline.getAttribute('text')) || feed.slice(0, 300);
+      if (feed.length > 3500) throw new Error('Dirección demasiado larga');
+      podcasts.push({ feed, title, author: '', catalogueId: '', episodes: [] });
+    } catch { skipped++; }
+  }
+  return { entries: unique(podcasts, 'feed'), skipped };
+}
+
+export function readM3u(source, known = new Map()) {
+  if (/^\s*#EXT-X-/im.test(source)) throw new Error('Este archivo contiene una emisión HLS. Elige una playlist de episodios.');
+  const entries = [];
+  let skipped = 0;
+  let title = '';
+  for (const line of source.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim())) {
+    if (!line) continue;
+    if (line.startsWith('#')) {
+      const match = /^#EXTINF:[^,]*,(.*)$/i.exec(line);
+      if (match) title = text(match[1]);
+      continue;
+    }
+    try {
+      const audio = httpUrl(line);
+      if (audio.length > 2048) throw new Error('Dirección demasiado larga');
+      const file = new URL(audio).pathname.split('/').filter(Boolean).at(-1);
+      const name = title || text(file) || 'Episodio importado';
+      entries.push(known.get(audio) || { id: audio, key: JSON.stringify(['m3u', audio]), title: name, date: '', audio, mime: '', podcast: 'Playlist importada' });
+    } catch { skipped++; }
+    title = '';
+  }
+  return { entries: unique(entries, 'key'), skipped };
+}
+
 export function moveEpisode(list, key, offset) {
   const index = list.entries.findIndex(item => item.key === key);
   const target = index + offset;
