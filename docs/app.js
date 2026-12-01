@@ -25,7 +25,7 @@ const sync = createLibrarySync({
   getSnapshot: () => librarySnapshot(library, listeningHistory()),
   applySnapshot: applySharedLibrary,
   onState: state => {
-    $('connection').textContent = state.code ? 'Biblioteca compartida' : 'Biblioteca local';
+    $('connection').dataset.connected = state.code ? 'true' : 'false';
     const text = $('library-sync-status');
     if (text) text.textContent = syncStatus(state);
   },
@@ -81,7 +81,7 @@ const compactActions = new Map([
   ['Biblioteca', '▥'], ['Mis playlists', '☷'], ['Abrir', '›'],
   ['Seguir', '+'], ['Ver episodios', '☷'], ['Actualizar', '↻'],
   ['Actualizar carpeta', '↻'], ['Añadir carpeta de audio', '▱'], ['Cambiar carpeta de audio', '▱'],
-  ['Añadir archivos de audio', '＋'], ['Quitar descarga', '×'], ['Ordenar', '⇅'],
+  ['Añadir archivos de audio', '＋'], ['Quitar descarga', '×'], ['Ordenar', '⇅'], ['Eliminar lista', '⌫'],
 ]);
 
 const iconPaths = {
@@ -99,6 +99,7 @@ const iconPaths = {
   '↷': 'm16 5 4 4-4 4m4-4h-9a5 5 0 000 10h2', '›': 'm9 6 6 6-6 6',
   '▱': 'M3 19V6h7l2 3h9v10zM3 10h18', '＋': 'M5 5h8l5 5v9H5zm7 7v5m-2-2h4',
   '⇅': 'M8 19V5L5 8m11-3v14l3-3',
+  '⌫': 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5',
 };
 
 function addIcon(control, glyph) {
@@ -456,7 +457,19 @@ function row(title, description, actions, { onSelect, marker, artwork, episode =
   copy.append(heading);
   if (description) copy.append(element('p', description, 'muted'));
   const controls = element('div', undefined, 'row-actions');
-  controls.append(...actions);
+  if (episode && actions.length > 1) {
+    controls.append(actions[0]);
+    const menu = element('details', undefined, 'episode-menu');
+    const summary = element('summary', '⋮');
+    summary.setAttribute('aria-label', `Opciones de ${title}`);
+    const options = element('div', undefined, 'episode-menu-options');
+    for (const action of actions.slice(1)) {
+      action.addEventListener('click', () => { menu.open = false; });
+      options.append(action);
+    }
+    menu.append(summary, options);
+    controls.append(menu);
+  } else controls.append(...actions);
   item.append(copy, controls);
   return item;
 }
@@ -649,8 +662,36 @@ function listView(list) {
     }));
     for (const [control, label] of [[up, 'Subir'], [down, 'Bajar'], [remove, 'Quitar']]) control.setAttribute('aria-label', `${label} ${episode.title}`);
     const record = progress.get(episode.key);
-    return row(episode.title, [episode.podcast, episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
+    const item = row(episode.title, [episode.podcast, episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
       [...listeningActions(episode, list.entries, index, record), up, down, remove], { marker: String(index + 1), episode: true, artwork: episodeArtwork(episode) });
+    const handle = button('Arrastrar para ordenar', () => {}, 'drag-handle');
+    handle.textContent = '⠿';
+    handle.setAttribute('aria-label', `Arrastrar ${episode.title} para ordenar`);
+    handle.style.touchAction = 'none';
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      item.classList.add('dragging');
+    });
+    handle.addEventListener('pointerup', event => {
+      if (!item.classList.contains('dragging')) return;
+      item.classList.remove('dragging');
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('li[data-episode-key]');
+      if (!target || target === item) return;
+      const destination = target.dataset.episodeKey;
+      persist(next => {
+        const entries = next.playlists.find(value => value.id === list.id).entries;
+        const from = entries.findIndex(value => value.key === episode.key);
+        const to = entries.findIndex(value => value.key === destination);
+        if (from >= 0 && to >= 0) entries.splice(to, 0, entries.splice(from, 1)[0]);
+      });
+      render();
+    });
+    handle.addEventListener('pointercancel', () => item.classList.remove('dragging'));
+    item.dataset.episodeKey = episode.key;
+    item.prepend(handle);
+    return item;
   });
   return [controls, panelRows(items, 'Abre un podcast desde Explorar o Biblioteca y añade sus episodios a esta playlist.')];
 }
@@ -1009,7 +1050,7 @@ function libraryOptions() {
   }
   controls.append(button('Importar o exportar JSON', libraryBackup));
   controls.append(button('Importar de Podcast Addict', importPodcastAddict));
-  openDialog(state.code ? 'Biblioteca compartida' : 'Biblioteca local', [intro, status, controls]);
+  openDialog('Configuración', [intro, status, controls]);
 }
 
 $('connection').onclick = libraryOptions;
@@ -1031,6 +1072,15 @@ function expandPlayer(expanded, focus = true) {
 }
 $('player-expand').onclick = () => expandPlayer(true);
 $('player-collapse').onclick = () => expandPlayer(false);
+const playerHandle = $('player-handle');
+let dragStart;
+playerHandle.addEventListener('pointerdown', event => { dragStart = event.clientY; playerHandle.setPointerCapture(event.pointerId); });
+playerHandle.addEventListener('pointerup', event => {
+  const delta = event.clientY - dragStart;
+  if (delta < -25) expandPlayer(true);
+  else if (delta > 25) expandPlayer(false);
+  else if (Math.abs(delta) < 10) expandPlayer(!playerPanel.classList.contains('expanded'));
+});
 playerPanel.addEventListener('keydown', event => {
   if (event.key === 'Escape' && playerPanel.classList.contains('expanded')) {
     event.preventDefault();
@@ -1044,7 +1094,7 @@ new MutationObserver(() => {
   }
 }).observe(playerPanel, { attributes: true, attributeFilter: ['hidden'] });
 window.addEventListener('podcast-listening-change', event => sync.schedule(event.detail.immediate ? 1000 : 15000));
-$('connection').textContent = sync.status().code ? 'Biblioteca compartida' : 'Biblioteca local';
+$('connection').dataset.connected = sync.status().code ? 'true' : 'false';
 
 document.querySelectorAll('[data-view]').forEach(control => control.onclick = () => changeView(control.dataset.view));
 $('watch-nav').hidden = location.hostname === 'podcast.local';
