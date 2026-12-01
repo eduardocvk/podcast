@@ -3,12 +3,24 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../docs/library-sync.js', import.meta.url));
-const { mergeSnapshots } = await import(`data:text/javascript;base64,${source.toString('base64')}`);
+const { librarySnapshot, mergeSnapshots, restoreLocalAudio } = await import(`data:text/javascript;base64,${source.toString('base64')}`);
 
 const entry = key => ({ key });
 const list = (entries, name = 'Correr') => ({ id: 'list-1', name, entries: entries.map(entry) });
 const library = (playlists = [], history = []) => ({ playlists, history, podcasts: [] });
 const keys = result => result.playlists[0].entries.map(item => item.key);
+
+test('mantiene el audio local en Android y omite sus datos de la biblioteca compartida', () => {
+  const normal = { key: 'podcast' };
+  const local = { key: 'local', audio: 'https://podcast.local/local-audio/00000000-0000-0000-0000-000000000000' };
+  const playlists = [{ id: 'list-1', name: 'Correr', entries: [normal, local] }];
+  const history = [{ ...local, position: 15, complete: false, updatedAt: 100 }];
+  const shared = librarySnapshot(library(playlists, history), history);
+  assert.deepEqual(keys(shared), ['podcast']);
+  assert.deepEqual(shared.history, []);
+  assert.deepEqual(restoreLocalAudio([{ ...playlists[0], name: 'Viaje', entries: [normal] }], playlists),
+    [{ ...playlists[0], name: 'Viaje' }]);
+});
 
 test('preserva el orden remoto y las adiciones de ambos dispositivos', () => {
   const baseline = library([list(['a', 'b', 'c'])]);

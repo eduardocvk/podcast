@@ -181,7 +181,9 @@ public final class PlaybackService extends Service {
         finished = false;
         wantsPlay = true;
         File local = EpisodeDownloads.get(this).readyFile(item.optString("download"));
-        offline = local != null;
+        String audioUrl = item.optString("audio");
+        boolean localDocument = LocalAudio.isLocal(audioUrl);
+        offline = local != null || localDocument;
         session.setMetadata(new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, item.optString("title"))
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, item.optString("podcast")).build());
@@ -191,7 +193,14 @@ public final class PlaybackService extends Service {
             player = candidate;
             candidate.setAudioAttributes(AUDIO);
             candidate.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-            if (local != null) {
+            if (localDocument) {
+                android.net.Uri uri = LocalAudio.resolve(this, audioUrl);
+                if (uri == null) {
+                    fail("Vuelve a añadir el archivo desde la playlist.");
+                    return;
+                }
+                candidate.setDataSource(this, uri);
+            } else if (local != null) {
                 try (FileInputStream input = new FileInputStream(local)) { candidate.setDataSource(input.getFD()); }
             } else {
                 URI remote = URI.create(item.getString("audio"));
@@ -211,7 +220,7 @@ public final class PlaybackService extends Service {
             candidate.prepareAsync();
             timer.postDelayed(bufferTimeout, 30_000);
         } catch (IOException | JSONException | RuntimeException exception) {
-            fail("No se pudo abrir el audio de este episodio.");
+            fail(localDocument ? "No se pudo abrir el archivo. Comprueba que sigue disponible." : "No se pudo abrir el audio de este episodio.");
         }
     }
 

@@ -1,9 +1,9 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=3';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast } from './library.js?v=8';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=7';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=6';
 import { createNativePlayer } from './native-player.js?v=6';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
-import { createLibrarySync, displayCode, librarySnapshot } from './library-sync.js?v=5';
+import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=8';
 
 const $ = id => document.getElementById(id);
 const ui = { view: 'discover', selected: null, query: '', results: null, searching: false };
@@ -34,10 +34,10 @@ function applySharedLibrary(snapshot) {
   const cached = new Map(library.podcasts.map(podcast => [podcast.feed, podcast.episodes]));
   const next = validateLibrary({
     podcasts: snapshot.podcasts.map(podcast => ({ ...podcast, episodes: cached.get(podcast.feed) || [] })),
-    playlists: snapshot.playlists,
+    playlists: restoreLocalAudio(snapshot.playlists, library.playlists),
   });
   saveLibrary(next);
-  try { replaceListeningHistory(snapshot.history); }
+  try { replaceListeningHistory([...snapshot.history, ...listeningHistory().filter(isLocalAudio)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 250)); }
   catch (error) { saveLibrary(library); throw error; }
   library = next;
   if (ui.view === 'playlist' && !library.playlists.some(list => list.id === ui.selected)) ui.view = 'playlists';
@@ -224,7 +224,7 @@ function listeningActions(episode, queue, index, record) {
     button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue, index)),
     button(record?.complete ? 'Marcar pendiente' : 'Marcar escuchado', () => player.mark(episode, !record?.complete)),
   ];
-  if (downloadsAvailable && ui.view !== 'downloads') {
+  if (downloadsAvailable && ui.view !== 'downloads' && !isLocalAudio(episode)) {
     const entry = downloadFor(episode);
     if (!entry || entry.state === 'error') actions.push(button(entry ? 'Reintentar descarga' : 'Descargar', run(() => startDownload(episode))));
     else actions.push(button(entry.state === 'ready' ? 'Descargado' : 'En descarga', () => changeView('downloads')));
@@ -486,6 +486,9 @@ function listView(list) {
       changeView('playlists');
     }, 'Eliminar');
   }, 'danger'));
+  if (typeof window.PodcastFiles?.pickAudio === 'function') {
+    controls.append(button('Añadir archivo de audio', () => window.PodcastFiles.pickAudio(list.id)));
+  }
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
   const items = list.entries.map((episode, index) => {
     function move(offset) {
@@ -538,7 +541,7 @@ function watchStatusText() {
 
 function sourceOptions() {
   return [
-    ...library.playlists.map(list => ({ name: list.name, label: 'Playlist', episodes: list.entries })),
+    ...library.playlists.map(list => ({ name: list.name, label: 'Playlist', episodes: list.entries.filter(item => !isLocalAudio(item)) })),
     ...library.podcasts.map(podcast => ({
       name: podcast.title,
       label: 'Podcast',
@@ -670,7 +673,8 @@ function render() {
 }
 
 function exportLibrary() {
-  const data = JSON.stringify({ ...library, history: listeningHistory() }, null, 2);
+  const snapshot = librarySnapshot(library, listeningHistory());
+  const data = JSON.stringify({ ...snapshot, podcasts: library.podcasts }, null, 2);
   if (window.PodcastFiles) {
     window.PodcastFiles.exportLibrary(data);
     return;
@@ -682,6 +686,23 @@ function exportLibrary() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+const receiveLocalAudio = run(() => {
+  const raw = window.PodcastFiles?.pendingAudio?.();
+  if (!raw) return;
+  const { listId, ...entry } = JSON.parse(raw);
+  try {
+    if (!isLocalAudio(entry)) return;
+    const list = library.playlists.find(item => item.id === listId);
+    if (!list) throw new Error('La playlist ya no está disponible.');
+    if (list.entries.some(item => item.key === entry.key)) return notice('El archivo ya está en esta playlist.');
+    if (list.entries.length >= 500) throw new Error('La lista admite hasta 500 episodios.');
+    persist(next => next.playlists.find(item => item.id === listId).entries.push(entry));
+    render();
+    notice('Archivo añadido a la playlist.');
+  } finally { window.PodcastFiles.acknowledgeAudio(raw); }
+});
+window.addEventListener('podcast-local-audio', receiveLocalAudio);
 
 function syncStatus(state) {
   if (state.running) return 'Sincronizando…';
@@ -769,4 +790,5 @@ if (downloadsAvailable) {
   });
 }
 render();
+void receiveLocalAudio();
 sync.start();

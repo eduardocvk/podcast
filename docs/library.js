@@ -1,3 +1,5 @@
+import { isLocalAudio } from './library-sync.js?v=8';
+
 const storageKey = 'podcast-library-v1';
 const empty = () => ({ podcasts: [], playlists: [] });
 
@@ -41,7 +43,8 @@ export function validateLibrary(value) {
       return { feed: httpUrl(podcast.feed), catalogueId: text(podcast.catalogueId, 30), title: text(podcast.title), author: text(podcast.author), episodes: unique(podcast.episodes.map(validateEpisode), 'id') };
     }), 'feed'),
     playlists: unique(value.playlists.map(list => {
-      if (!text(list.id, 100) || !text(list.name, 80) || !Array.isArray(list.entries) || list.entries.length > 500) throw new Error('Hay una playlist no válida.');
+      if (!text(list.id, 100) || !text(list.name, 80) || !Array.isArray(list.entries) ||
+          list.entries.length > 1000 || list.entries.filter(item => !isLocalAudio(item)).length > 500) throw new Error('Hay una playlist no válida.');
       const entries = list.entries.map(item => ({ ...validateEpisode(item), key: text(item.key, 4000), podcast: text(item.podcast) }));
       if (entries.some(item => !item.key)) throw new Error('Hay una entrada sin identificar.');
       return { id: text(list.id, 100), name: text(list.name, 80), entries: unique(entries, 'key') };
@@ -147,3 +150,4 @@ export async function loadPodcast(podcast) {
     throw error;
   }
 }
+

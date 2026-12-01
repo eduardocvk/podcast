@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Android **0.6.0** añade archivos de audio del móvil a las playlists. El selector usa `ACTION_OPEN_DOCUMENT`, `LocalAudio.java` guarda la referencia con acceso persistente y el reproductor Android la abre sin copiar el archivo.
+
 La beta Garmin **0.3.1** envía una solicitud JSON explícita al generar el código y muestra el último fallo al volver al menú. IQ compilado y firmado. Enviada a Connect IQ Developer con autorización para aceptar las condiciones. La ficha muestra **BETA 0.3.1** y **App pending**. Queda probarla en el 970 físico.
 
 Android **0.5.0** añade reproducción en segundo plano y controles del sistema. Android y la [web](https://eduardocvk.github.io/podcast/) comparten listas, suscripciones y progreso. La beta de Garmin **0.3.0** añade intercambio de progreso al pulsar **Sincronizar**. La beta 0.3.0 se envió el 1 de diciembre de 2026 con autorización para aceptar las condiciones de Garmin. Connect IQ Developer muestra **0.3.0**, **BETA** y el estado **App pending**. [Ficha de Garmin](https://apps.garmin.com/apps/d3dd7bef-c29a-436b-8f83-a84e23a9d56f)
@@ -39,7 +41,7 @@ Android en PowerShell, desde la raíz. Sustituye la ruta del almacén de firma p
 ./android/build.ps1 -Platform "$env:ANDROID_SDK_ROOT/platforms/android-35" `
   -BuildTools "$env:ANDROID_SDK_ROOT/build-tools/35.0.0" `
   -SigningKey 'C:/ruta/privada/podcast-android.keystore' `
-  -Output "$PWD/Podcast-Android-0.5.0.apk"
+  -Output "$PWD/Podcast-Android-0.6.0.apk"
 ```
 
 El script empaqueta el mismo contenido de `docs/`, firma el APK y verifica su firma. Para la siguiente versión aumenta `versionCode` y ajusta `versionName` en `android/src/main/AndroidManifest.xml`.
@@ -69,6 +71,8 @@ La prueba `node tests/watch-progress.integration.mjs` usa `PODCAST_TEST_FUNCTION
 
 ## Qué verificar en la siguiente sesión
 
+- **Archivos locales en Android**. Añade un MP3 a una playlist con episodios, cambia el orden y activa el modo avión. Reproduce el MP3, reinicia la app y comprueba la posición. Vincula la biblioteca y confirma que la playlist conserva el audio en ese móvil mientras la web recibe los episodios. Falta ejecutar el selector y reproducir un archivo en un Android físico.
+
 - **Web y Android sincronizados**. Crea una biblioteca compartida en un equipo, vincula el otro con el código privado y comprueba que llegan las listas y el punto de escucha. Cambia una lista mientras el segundo está sin red y verifica al reconectar que conserva los cambios de ambos. Las pruebas del navegador con dos perfiles y las pruebas de la API publicada cubren este intercambio. Falta repetirlo con un Android físico.
 - **Descargas Android**. Descarga un episodio, cierra la app, activa el modo avión y vuelve a abrirla. Reproduce el episodio desde **Descargas**, prueba un salto y quita el archivo. La lista y el progreso deben conservarse. Rango de bytes y flujo de navegador simulado probados. Falta la comprobación en el móvil físico.
 - **Segundo plano en Android**. Inicia una playlist en el APK 0.5.0, bloquea el móvil y comprueba el sonido y el cambio al siguiente episodio. Prueba pausa, reanudación, saltos y desconexión de auriculares. Reabre la app y comprueba el minuto de escucha. APK firmado y puente probado con un reproductor simulado. Falta ejecutar el servicio y probar los controles en un Android físico.
@@ -84,4 +88,5 @@ La prueba `node tests/watch-progress.integration.mjs` usa `PODCAST_TEST_FUNCTION
 | Android 0.3.0 | Descargas, reproducción local, progreso de descarga y retirada de archivos. |
 | Android 0.4.0 y web | Biblioteca compartida y progreso entre dispositivos, combinación de cambios y exportación del historial. |
 | Android 0.5.0 | Servicio nativo de audio, controles multimedia y guardado de progreso en segundo plano. |
+| Android 0.6.0 | Archivos de audio del móvil en playlists, con selección de documentos y reproducción nativa. |
 | Garmin beta 0.3.0 y web | Progreso de escucha en los dos sentidos al sincronizar el reloj y asociar la selección a una biblioteca compartida. |

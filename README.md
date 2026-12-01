@@ -6,6 +6,8 @@ Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de con
 
 ## Biblioteca y playlists
 
+En Android 0.6.0, abre una playlist y pulsa **Añadir archivo de audio** para elegir un archivo con el selector de Android. Puedes mezclarlo con episodios, cambiar el orden y retomar la escucha. El archivo, su título y su progreso quedan en ese móvil. Si el archivo se mueve, se borra o pierde el permiso de lectura, vuelve a añadirlo. Elige un archivo que ya esté en el móvil para escucharlo en modo avión.
+
 La [web](https://eduardocvk.github.io/podcast/) se publica desde `main:/docs` en GitHub Pages. El proyecto de Android en `android/` incluye esa misma interfaz dentro del APK, con acceso directo a feeds RSS públicos por HTTPS desde el móvil.
 
 Desde la versión 0.2.0 de Android y de la web, **Novedades** reúne los episodios recientes de los podcasts que sigues. Al entrar, revisa los feeds que llevan más de 24 horas sin consultar. También puedes pulsar **Actualizar**. En cada episodio puedes pulsar **Escuchar**, ajustar la velocidad o marcarlo como escuchado. La app guarda el punto de reproducción en ese dispositivo. Al escuchar desde una playlist, pasa al siguiente episodio de la lista.

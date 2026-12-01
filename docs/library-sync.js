@@ -12,8 +12,8 @@ function normalizedEpisode(item) {
 export function librarySnapshot(library, history) {
   return {
     podcasts: library.podcasts.map(({ feed, catalogueId, title, author }) => ({ feed, catalogueId: catalogueId || '', title, author: author || '' })),
-    playlists: library.playlists.map(({ id, name, entries }) => ({ id, name, entries: entries.map(normalizedEpisode) })),
-    history: history.filter(item => Number.isSafeInteger(item.updatedAt) && Number.isFinite(item.position) && typeof item.complete === 'boolean')
+    playlists: library.playlists.map(({ id, name, entries }) => ({ id, name, entries: entries.filter(item => !isLocalAudio(item)).map(normalizedEpisode) })),
+    history: history.filter(item => !isLocalAudio(item) && Number.isSafeInteger(item.updatedAt) && Number.isFinite(item.position) && typeof item.complete === 'boolean')
       .map(item => ({ ...normalizedEpisode(item), position: item.position, complete: item.complete, updatedAt: item.updatedAt })),
   };
 }
@@ -195,3 +195,18 @@ export function createLibrarySync({ getSnapshot, applySnapshot, onState }) {
 
   return { status, start, schedule, sync, create, join, unlink };
 }
+export function isLocalAudio(episode) {
+  return /^https:\/\/podcast\.local\/local-audio\/[a-f0-9-]{36}$/.test(episode?.audio);
+}
+
+export function restoreLocalAudio(playlists, previous) {
+  const saved = new Map(previous.map(list => [list.id, list.entries]));
+  return playlists.map(list => {
+    const entries = [...list.entries];
+    (saved.get(list.id) || []).forEach((item, index) => {
+      if (isLocalAudio(item)) entries.splice(index, 0, item);
+    });
+    return { ...list, entries };
+  });
+}
+

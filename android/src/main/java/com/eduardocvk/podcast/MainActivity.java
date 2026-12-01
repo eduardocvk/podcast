@@ -30,14 +30,17 @@ public final class MainActivity extends Activity {
     private static final String APP_HOST = "podcast.local";
     private static final int PICK_LIBRARY = 21;
     private static final int EXPORT_LIBRARY = 22;
+    private static final int PICK_AUDIO = 23;
     private static final int MAX_FEED_BYTES = 30 * 1024 * 1024;
     private WebView web;
     private EpisodeDownloads downloads;
     private ValueCallback<Uri[]> pendingFiles;
     private String pendingExport;
+    private String pendingAudioList;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (saved != null) pendingAudioList = saved.getString("pendingAudioList");
         web = new WebView(this);
         downloads = EpisodeDownloads.get(this);
         web.setBackgroundColor(Color.rgb(238, 244, 243));
@@ -64,6 +67,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("pendingAudioList", pendingAudioList);
         web.saveState(state);
         super.onSaveInstanceState(state);
     }
@@ -160,6 +164,29 @@ public final class MainActivity extends Activity {
     }
 
     private final class LibraryFiles {
+        @JavascriptInterface public String pendingAudio() {
+            return getPreferences(MODE_PRIVATE).getString("pendingAudio", "");
+        }
+
+        @JavascriptInterface public void acknowledgeAudio(String payload) {
+            if (pendingAudio().equals(payload)) getPreferences(MODE_PRIVATE).edit().remove("pendingAudio").apply();
+        }
+
+        @JavascriptInterface public void pickAudio(String listId) {
+            runOnUiThread(() -> {
+                if (pendingAudioList != null || listId == null || listId.length() > 100) return;
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try {
+                    pendingAudioList = listId;
+                    startActivityForResult(pick, PICK_AUDIO);
+                } catch (ActivityNotFoundException exception) {
+                    pendingAudioList = null;
+                    tell("No hay un selector de archivos disponible.");
+                }
+            });
+        }
         @JavascriptInterface public void exportLibrary(String data) {
             if (data == null || data.length() > 8_000_000) return;
             runOnUiThread(() -> {
@@ -174,6 +201,20 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request, result, intent);
+        if (request == PICK_AUDIO) {
+            String listId = pendingAudioList;
+            pendingAudioList = null;
+            if (result == RESULT_OK && listId != null && intent != null && intent.getData() != null) {
+                try {
+                    org.json.JSONObject entry = LocalAudio.register(this, intent.getData());
+                    entry.put("listId", listId);
+                    getPreferences(MODE_PRIVATE).edit().putString("pendingAudio", entry.toString()).apply();
+                    web.evaluateJavascript("window.dispatchEvent(new Event('podcast-local-audio'))", null);
+                } catch (org.json.JSONException | RuntimeException exception) {
+                    tell("No se pudo conservar el acceso al archivo.");
+                }
+            }
+        }
         if (request == PICK_LIBRARY && pendingFiles != null) {
             ValueCallback<Uri[]> callback = pendingFiles;
             pendingFiles = null;

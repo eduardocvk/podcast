@@ -10,6 +10,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | --- | --- | --- | --- |
 | Playlist sincronizada | Primera versión | Parcial | Android y web comparten playlists y orden. Garmin recibe una selección y comparte el progreso al sincronizar. API probada, falta el 970 físico. |
 | Varias playlists | Primera versión | Verificado en web | Crear, renombrar y eliminar. Android usa la misma interfaz. |
+| Añadir archivos de audio del móvil a una playlist | Primera versión | Por probar en Android | APK 0.6.0. Selector de audio, orden y progreso local. Falta probar en modo avión en un móvil físico. |
 | Reordenar a mano | Primera versión | Verificado en web | Botones Subir y Bajar. El servidor conserva el orden al enviar a Garmin. |
 | Episodio en varias listas | Primera versión | Verificado en web | Se puede añadir a varias listas. El servidor deduplica el envío a Garmin. |
 | Añadir a una lista desde un episodio | Primera versión | Verificado en web | Puedes escoger una playlist existente o crear una en el momento. |
