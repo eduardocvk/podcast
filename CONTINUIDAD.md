@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Android **0.13.0** compacta el reproductor, añade un tirador para ampliarlo y agrupa las acciones de episodios en un menú. Las playlists admiten arrastrar las filas y conservan Subir y Bajar en el menú para accesibilidad. La rueda abre Configuración.
+
 Android **0.12.0** y la web incluyen un reproductor ampliable con portada grande. Ampliar y minimizar conserva la reproducción en curso. Los mismos estilos e iconos se aplican a Biblioteca, playlists, descargas y navegación. Sigue pendiente el selector de tema.
 
 Android **0.11.2** y la web alinean los botones en pantallas estrechas y usan iconos de trazo uniforme. Se mantienen los nombres accesibles y objetivos táctiles de 44 px en las acciones de episodio.
