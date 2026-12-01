@@ -26,6 +26,21 @@ export function feedEpisode(podcast, episode) {
   return { ...episode, artwork: episode.artwork || podcast.artwork || '', key: JSON.stringify([podcast.feed, episode.id]), podcast: podcast.title };
 }
 
+export function updatePlayerCover(episode) {
+  const image = document.getElementById('player-cover');
+  let url;
+  try { url = new URL(episode.artwork); } catch { /* No publisher artwork. */ }
+  if (url?.protocol !== 'https:' || url.username || url.password) {
+    image.hidden = true;
+    if (image.src) image.removeAttribute('src');
+    return;
+  }
+  if (image.src === url.href) return;
+  image.onerror = () => { image.hidden = true; };
+  image.hidden = false;
+  image.src = url.href;
+}
+
 export function createPlayer(onListeningChange, offlineAudio = () => null) {
   const get = id => document.getElementById(id);
   const panel = get('player');
@@ -72,6 +87,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null) {
     const history = listeningHistory().find(item => item.key === episode.key);
     startAt = history && !history.complete && Number.isFinite(history.position) ? Math.max(history.position, 0) : 0;
     get('player-title').textContent = episode.title;
+    updatePlayerCover(episode);
     get('player-show').textContent = episode.podcast;
     panel.hidden = false;
     document.body.classList.add('is-playing');

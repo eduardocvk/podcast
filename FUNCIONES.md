@@ -35,7 +35,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Añadir un podcast por RSS | Primera versión | Verificado en web | RSS público por HTTPS. En web depende de que el editor permita la consulta. |
 | Buscar podcasts por nombre | Primera versión | Verificado en web | Búsqueda en el catálogo, con comprobación en GitHub Pages. |
 | Novedades diarias | Primera versión | Parcial | Actualización automática al abrir Novedades si han pasado 24 h. También se puede actualizar a mano. |
-| Ficha de programa y episodios | Primera versión | Parcial | Título, autor, fecha y listado de episodios. |
+| Ficha de programa y episodios | Primera versión | Parcial | Portada grande, título, autor, fecha y listado con acciones compactas en móvil. |
 | Filtros de episodios | Primera versión | Por probar en Android | Filtros de escucha probados en web. Android 0.3.0 incluye el filtro Descargados. |
 | Buscar dentro de tus podcasts | Después | Pendiente | Buscar títulos y descripciones de episodios en tu biblioteca. |
 | Avisos de episodios nuevos | Después | Pendiente | Resumen diario o avisos por programa. ¿Qué podcasts merecen un aviso? |

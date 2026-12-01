@@ -1,7 +1,7 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=12';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=7';
-import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=12';
-import { createNativePlayer } from './native-player.js?v=6';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=14';
+import { createNativePlayer } from './native-player.js?v=14';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=8';
 
@@ -61,8 +61,23 @@ function button(label, onClick, className = 'quiet') {
   const node = element('button', label, className);
   node.type = 'button';
   node.addEventListener('click', onClick);
+  const glyph = compactActions.get(label);
+  if (glyph) {
+    node.classList.add('compact-action');
+    node.dataset.glyph = glyph;
+    node.setAttribute('aria-label', label);
+    node.title = label;
+  }
   return node;
 }
+
+const compactActions = new Map([
+  ['Escuchar', '▶'], ['Retomar', '▶'], ['Añadir a playlist', '+'],
+  ['Marcar escuchado', '✓'], ['Marcar pendiente', '↶'], ['Descargar', '↓'],
+  ['Descargado', '✓'], ['En descarga', '…'], ['Reintentar descarga', '↻'],
+  ['Subir', '↑'], ['Bajar', '↓'], ['Quitar', '×'],
+  ['Episodios', '☷'], ['Dejar de seguir', '−'], ['Renombrar', '✎'],
+]);
 
 function notice(message = '', error = false) {
   $('status').textContent = message;
@@ -507,6 +522,7 @@ function collection() {
       [button('Episodios', open), unfollowButton(podcast)],
       { marker: podcast.title[0]?.toUpperCase(), artwork: podcast.artwork, onSelect: open });
   }), 'Sigue un podcast desde Explorar para ver aquí sus episodios.');
+  if (podcasts.length) rows.classList.add('library-covers');
   if (!podcasts.length) return [rows];
   const controls = element('div', undefined, 'row-actions back');
   controls.append(label);
@@ -778,6 +794,22 @@ function render() {
     downloads: ['Descargas', 'Episodios guardados en este móvil.', downloadsView, 'Actualizar', run(updateDownloadStatus)],
   };
   const [title, subtitle, contents, action, callback] = sections[ui.view] || sections.discover;
+  const cover = $('heading-cover');
+  cover.hidden = ui.view !== 'podcast' || !podcast;
+  cover.replaceChildren();
+  if (!cover.hidden) {
+    const url = artworkUrl(podcast.artwork);
+    cover.textContent = podcast.title[0]?.toUpperCase() || '';
+    cover.setAttribute('aria-hidden', 'true');
+    if (url) {
+      const image = element('img');
+      image.alt = '';
+      image.referrerPolicy = 'no-referrer';
+      image.onerror = () => image.remove();
+      image.src = url;
+      cover.append(image);
+    }
+  }
   $('title').textContent = title;
   $('subtitle').textContent = subtitle;
   $('primary').hidden = !action;

@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Android **0.11.0** y la web adaptan mejor la interfaz al móvil con navegación inferior, portadas grandes en Biblioteca y en la ficha, acciones de episodio con iconos y portada en el reproductor. El diseño compacto se activa hasta 720 px.
+
 Garmin **0.3.3** agrupa las listas en **Playlists**. El texto «0 s» del menú anterior correspondía al punto de inicio. La beta nueva vuelve a descargar una vez los audios guardados por versiones anteriores, comprueba los bytes cuando Garmin informa del total y usa el objeto de audio de la caché para iniciar la reproducción. El IQ está firmado. Queda enviar esta beta y probar en el 970 los dos episodios afectados.
 
 Web y Android **0.10.0** permiten ordenar Biblioteca por nombre o por la fecha del último episodio. La preferencia se guarda en cada navegador o móvil. Biblioteca consulta los feeds con el intervalo diario existente y deja al final los podcasts cuya fecha se desconoce.
@@ -53,7 +55,7 @@ Android en PowerShell, desde la raíz. Sustituye la ruta del almacén de firma p
 ./android/build.ps1 -Platform "$env:ANDROID_SDK_ROOT/platforms/android-35" `
   -BuildTools "$env:ANDROID_SDK_ROOT/build-tools/35.0.0" `
   -SigningKey 'C:/ruta/privada/podcast-android.keystore' `
-  -Output "$PWD/Podcast-Android-0.10.0.apk"
+  -Output "$PWD/Podcast-Android-0.11.0.apk"
 ```
 
 El script empaqueta el mismo contenido de `docs/`, firma el APK y verifica su firma. Para la siguiente versión aumenta `versionCode` y ajusta `versionName` en `android/src/main/AndroidManifest.xml`.
