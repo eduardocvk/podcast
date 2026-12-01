@@ -901,7 +901,12 @@ function render() {
   $('primary').classList.toggle('refresh-icon', ui.view === 'news');
   $('primary').setAttribute('aria-label', action || '');
   $('primary').title = action || '';
-  if (action) { $('primary').dataset.glyph = '↻'; $('primary').classList.add('compact-action'); addIcon($('primary'), '↻'); }
+  if (action) {
+    const glyph = ui.view === 'playlists' ? '+' : '↻';
+    $('primary').dataset.glyph = glyph;
+    $('primary').classList.add('compact-action');
+    addIcon($('primary'), glyph);
+  }
   $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
   $('content').className = 'stack';
