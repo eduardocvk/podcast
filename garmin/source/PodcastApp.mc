@@ -75,7 +75,7 @@ class PodcastApp extends Application.AudioContentProviderApp {
     function initialize() { AudioContentProviderApp.initialize(); }
 
     function getPlaybackConfigurationView() {
-        var menu = new WatchUi.Menu2({ :title => "Podcast Prueba" });
+        var menu = new WatchUi.Menu2({ :title => "Podcast" });
         var key = Storage.getValue("watch-key");
         var code = Storage.getValue("pair-code");
         var error = Storage.getValue("pair-error");
@@ -89,7 +89,7 @@ class PodcastApp extends Application.AudioContentProviderApp {
         } else if (code instanceof String) {
             menu.addItem(new WatchUi.MenuItem("Nuevo código", "El anterior ha caducado", :relink, {}));
         } else {
-            menu.addItem(new WatchUi.MenuItem("Sincronizar", "Descargas y progreso", :sync, {}));
+            menu.addItem(new WatchUi.MenuItem("Sincronizar", "Actualizar por Wi-Fi", :sync, {}));
         }
 
         var lists = storedArray("watch-lists");
@@ -125,7 +125,11 @@ class PodcastMenuDelegate extends WatchUi.Menu2InputDelegate {
             for (var index = 0; index < lists.size(); index += 1) {
                 var list = lists[index];
                 var ids = list["ids"] as Array;
-                menu.addItem(new WatchUi.MenuItem(list["name"], ids.size() + " episodios", index, {}));
+                var ready = 0;
+                for (var itemIndex = 0; itemIndex < ids.size(); itemIndex += 1) {
+                    if (cachedReference(ids[itemIndex]) != null) { ready += 1; }
+                }
+                menu.addItem(new WatchUi.MenuItem(list["name"], ready + "/" + ids.size() + " descargados", index, {}));
             }
             WatchUi.pushView(menu, new PlaylistMenuDelegate(), WatchUi.SLIDE_LEFT);
         }
