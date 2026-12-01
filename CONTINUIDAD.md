@@ -2,7 +2,7 @@
 
 ## Punto de partida
 
-Android **0.5.0** añade reproducción en segundo plano y controles del sistema. Android y la [web](https://eduardocvk.github.io/podcast/) comparten listas, suscripciones y progreso. La beta de Garmin **0.3.0** añade intercambio de progreso al pulsar **Sincronizar**. El IQ está firmado. La última comprobación de Connect IQ Developer mostraba **0.2.0** y **App pending**. La carga de la 0.3.0 está preparada y pendiente de confirmar las condiciones que acompaña el envío.
+Android **0.5.0** añade reproducción en segundo plano y controles del sistema. Android y la [web](https://eduardocvk.github.io/podcast/) comparten listas, suscripciones y progreso. La beta de Garmin **0.3.0** añade intercambio de progreso al pulsar **Sincronizar**. La beta 0.3.0 se envió el 1 de diciembre de 2026 con autorización para aceptar las condiciones de Garmin. Connect IQ Developer muestra **0.3.0**, **BETA** y el estado **App pending**. [Ficha de Garmin](https://apps.garmin.com/apps/d3dd7bef-c29a-436b-8f83-a84e23a9d56f)
 
 ```text
 git clone https://github.com/eduardocvk/podcast.git
