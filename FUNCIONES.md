@@ -11,14 +11,14 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Playlist sincronizada | Primera versión | Parcial | Android y web comparten playlists y orden. Garmin recibe una selección y comparte el progreso al sincronizar. API probada, falta el 970 físico. |
 | Varias playlists | Primera versión | Verificado en web | Crear, renombrar y eliminar. Android usa la misma interfaz. |
 | Añadir archivos de audio del móvil a una playlist | Primera versión | Por probar en Android | APK 0.7.0 con selección múltiple, orden y progreso local. Falta probar en móvil físico. |
-| Añadir una carpeta de audio a una playlist | Primera versión | Por probar en Android | Escanea los audios directos de la carpeta. Se puede volver a elegir para añadir los nuevos. |
+| Añadir una carpeta de audio a una playlist | Primera versión | Por probar en Android | Android 0.8.0 recuerda la carpeta de cada lista y permite actualizar sus audios sin volver al selector. |
 | Reordenar a mano | Primera versión | Verificado en web | Botones Subir y Bajar. El servidor conserva el orden al enviar a Garmin. |
 | Episodio en varias listas | Primera versión | Verificado en web | Se puede añadir a varias listas. El servidor deduplica el envío a Garmin. |
 | Añadir a una lista desde un episodio | Primera versión | Verificado en web | Puedes escoger una playlist existente o crear una en el momento. |
 | Cola «A continuación» | Después | Parcial | Se reproduce la playlist en orden. Falta una cola temporal editable. |
 | Reproducir después o al final | Después | Pendiente | Insertar al principio o al final de la cola con un toque. |
 | Acciones en bloque | Después | Pendiente | Seleccionar episodios para mover, descargar o marcar como escuchados. |
-| Orden automático | Después | Parcial | Orden guardado por fecha o título desde Android y web. Quedan duración, programa y estado. |
+| Orden automático | Después | Parcial | Orden guardado por título, fecha, programa o estado de escucha. Queda duración. |
 | Listas inteligentes | Después | Pendiente | Ejemplo: episodios sin escuchar de hasta 40 minutos de tres programas. |
 | Añadir novedades automáticamente | Después | Pendiente | Por programa, elige la lista de destino y cuántos episodios conservar. |
 | Quitar escuchados de una lista | Después | Pendiente | Mantenerlos, ocultarlos o quitarlos según la lista. |

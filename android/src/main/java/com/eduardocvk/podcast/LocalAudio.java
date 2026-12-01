@@ -39,7 +39,9 @@ final class LocalAudio {
 
     static JSONArray registerFolder(Context context, Uri tree) throws JSONException {
         if (!DocumentsContract.isTreeUri(tree)) throw new IllegalArgumentException("Expected a document tree");
-        context.getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        boolean hasAccess = context.getContentResolver().getPersistedUriPermissions().stream()
+                .anyMatch(permission -> permission.isReadPermission() && tree.equals(permission.getUri()));
+        if (!hasAccess) context.getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         List<JSONObject> entries = new ArrayList<>();
         SharedPreferences.Editor changes = files(context).edit();

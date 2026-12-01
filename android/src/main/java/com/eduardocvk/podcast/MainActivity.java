@@ -182,6 +182,19 @@ public final class MainActivity extends Activity {
             openAudioPicker(listId, true);
         }
 
+        @JavascriptInterface public boolean hasAudioFolder(String listId) {
+            return listId != null && getPreferences(MODE_PRIVATE).contains("audio-folder:" + listId);
+        }
+
+        @JavascriptInterface public void refreshAudioFolder(String listId) {
+            runOnUiThread(() -> {
+                if (listId == null || pendingAudioList != null || readingAudio) return;
+                String folder = getPreferences(MODE_PRIVATE).getString("audio-folder:" + listId, null);
+                if (folder == null) return;
+                readAudioSelection(listId, new Intent().setData(Uri.parse(folder)), true);
+            });
+        }
+
         private void openAudioPicker(String listId, boolean folder) {
             runOnUiThread(() -> {
                 if (pendingAudioList != null || readingAudio || listId == null || listId.length() > 100) return;
@@ -263,12 +276,15 @@ public final class MainActivity extends Activity {
                     }
                 }
                 String payload = new org.json.JSONObject().put("listId", listId).put("entries", entries).put("skipped", skipped).toString();
-                getPreferences(MODE_PRIVATE).edit().putString("pendingAudio", payload).apply();
+                android.content.SharedPreferences.Editor changes = getPreferences(MODE_PRIVATE).edit()
+                        .putString("pendingAudio", payload);
+                if (folder) changes.putString("audio-folder:" + listId, intent.getData().toString());
+                changes.apply();
                 runOnUiThread(() -> {
                     if (!isDestroyed()) web.evaluateJavascript("window.dispatchEvent(new Event('podcast-local-audio'))", null);
                 });
             } catch (org.json.JSONException | RuntimeException exception) {
-                runOnUiThread(() -> tell(folder ? "No se pudo leer la carpeta." : "No se pudo abrir la selección de audio."));
+                runOnUiThread(() -> tell(folder ? "No se pudo leer la carpeta. Vuelve a elegirla." : "No se pudo abrir la selección de audio."));
             } finally { runOnUiThread(() -> readingAudio = false); }
         }, "podcast-audio-selection").start();
     }

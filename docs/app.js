@@ -491,7 +491,9 @@ function listView(list) {
       () => window.PodcastFiles.pickAudio(list.id)));
   }
   if (typeof window.PodcastFiles?.pickAudioFolder === 'function') {
-    controls.append(button('Añadir carpeta de audio', () => window.PodcastFiles.pickAudioFolder(list.id)));
+    const linked = window.PodcastFiles.hasAudioFolder?.(list.id);
+    controls.append(button(linked ? 'Cambiar carpeta de audio' : 'Añadir carpeta de audio', () => window.PodcastFiles.pickAudioFolder(list.id)));
+    if (linked) controls.append(button('Actualizar carpeta', () => window.PodcastFiles.refreshAudioFolder(list.id)));
   }
   if (list.entries.length > 1) controls.append(button('Ordenar', () => sortPlaylistDialog(list.id)));
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
@@ -526,11 +528,20 @@ function sortPlaylistDialog(listId) {
   const choices = element('select');
   choices.name = 'order';
   const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
-  const time = entry => Date.parse(entry.date);
+  const time = entry => entry.date ? Date.parse(entry.date) : NaN;
+  const dateOrder = (entry, fallback) => Number.isFinite(time(entry)) ? time(entry) : fallback;
+  const byTitle = (a, b) => collator.compare(a.title, b.title);
+  const listening = new Map(listeningHistory().map(record => [record.key, record]));
+  const listeningOrder = entry => {
+    const record = listening.get(entry.key);
+    return record?.complete ? 2 : record?.position > 0 ? 1 : 0;
+  };
   const orders = new Map([
-    ['title', ['Título (A–Z)', (a, b) => collator.compare(a.title, b.title)]],
-    ['recent', ['Fecha (más recientes primero)', (a, b) => (time(b) || -Infinity) - (time(a) || -Infinity)]],
-    ['old', ['Fecha (más antiguos primero)', (a, b) => (time(a) || Infinity) - (time(b) || Infinity)]],
+    ['title', ['Título (A–Z)', byTitle]],
+    ['recent', ['Fecha (más recientes primero)', (a, b) => dateOrder(b, -Infinity) - dateOrder(a, -Infinity)]],
+    ['old', ['Fecha (más antiguos primero)', (a, b) => dateOrder(a, Infinity) - dateOrder(b, Infinity)]],
+    ['show', ['Programa (A–Z)', (a, b) => collator.compare(a.podcast, b.podcast) || byTitle(a, b)]],
+    ['listening', ['Estado (pendientes primero)', (a, b) => listeningOrder(a) - listeningOrder(b)]],
   ]);
   for (const [key, [title]] of orders) {
     const option = element('option', title);
@@ -724,10 +735,16 @@ const receiveLocalAudio = run(() => {
     const list = library.playlists.find(item => item.id === listId);
     if (!list) throw new Error('La playlist ya no está disponible.');
     const incoming = (entries || [legacyEntry]).filter(isLocalAudio);
-    if (!incoming.length) return notice(skipped ? 'No se pudo acceder al audio seleccionado.' : 'La carpeta no contiene archivos de audio.', Boolean(skipped));
+    if (!incoming.length) {
+      render();
+      return notice(skipped ? 'No se pudo acceder al audio seleccionado.' : 'La carpeta no contiene archivos de audio.', Boolean(skipped));
+    }
     const known = new Set(list.entries.map(item => item.key));
     const unique = [...new Map(incoming.filter(item => !known.has(item.key)).map(item => [item.key, item])).values()];
-    if (!unique.length) return notice('Los archivos seleccionados ya están en esta playlist.');
+    if (!unique.length) {
+      render();
+      return notice('Los archivos seleccionados ya están en esta playlist.');
+    }
     const available = Math.max(0, 500 - list.entries.length);
     if (!available) throw new Error('La lista admite hasta 500 episodios.');
     const added = unique.slice(0, available);
