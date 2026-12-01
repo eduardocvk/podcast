@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+La maqueta editable detallada está en `mockups/android-detallado.html`: se abre sin servidor y permite mover individualmente botones, textos y portadas, cambiar sus dimensiones, añadir notas y exportar o importar el diseño JSON. Es una propuesta visual, no modifica la app. Verificada con Chrome: edición, arrastre, persistencia, ocultar/mostrar y exportación. La maqueta anterior tiene un formato de exportación distinto.
+
 La web selecciona por defecto los episodios de la playlist **Correr** para el envío al reloj. El usuario debe pulsar «Enviar al reloj» y sincronizar el reloj; el cambio no actualiza automáticamente una selección anterior. Se mantiene el límite de 12 episodios y se excluyen archivos locales. El código compartido de Android también incluye el cambio, pendiente de empaquetar en un APK nuevo. Se ejecutaron node --check y las ocho pruebas de library-sync y native-player; falta comprobar el flujo con la biblioteca real.
 
 Garmin **0.3.4** simplifica el nombre de la pantalla principal y muestra cuántos episodios de cada playlist están descargados. IQ compilado y firmado; enviado a Connect IQ Developer con autorización el 1 de diciembre de 2026. Garmin verificó el paquete y la firma, pero la ficha seguía mostrando 0.3.3 tras el envío. Falta verificar la versión visible y probar en el 970 físico.
