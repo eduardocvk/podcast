@@ -7,13 +7,13 @@
   <meta name="description" content="Encuentra podcasts y organiza tus listas de escucha.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Podcast · Biblioteca</title>
-  <link rel="stylesheet" href="./style.css?v=17">
-  <script type="module" src="./app.js?v=16"></script>
+  <link rel="stylesheet" href="./style.css?v=18">
+  <script type="module" src="./app.js?v=18"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
     <strong class="brand"><span class="sound" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> Podcast</strong>
-    <button id="connection" class="subtle" type="button">Biblioteca local</button>
+    <button id="connection" class="subtle settings-button" aria-label="Configuración" title="Configuración" type="button">⚙</button>
   </div></header>
   <div class="wrap shell">
     <nav aria-label="Secciones de la biblioteca">
@@ -31,6 +31,7 @@
     </main>
   </div>
   <aside id="player" aria-label="Reproductor" class="player" hidden><div class="wrap player-content">
+    <button id="player-handle" type="button" aria-label="Ampliar reproductor" title="Ampliar reproductor"></button>
     <div class="player-heading"><img id="player-cover" alt="" referrerpolicy="no-referrer" hidden><div class="player-track"><strong id="player-title"></strong><div id="player-show" class="muted"></div></div><div class="player-toolbar">
       <button id="player-expand" class="quiet compact-action" data-glyph="⌃" type="button" aria-expanded="false">Ampliar reproductor</button>
       <button id="player-collapse" class="quiet compact-action" data-glyph="⌄" type="button" hidden>Minimizar reproductor</button>
