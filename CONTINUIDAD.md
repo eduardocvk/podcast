@@ -2,9 +2,11 @@
 
 ## Punto de partida
 
-Garmin **0.3.4** simplifica el nombre de la pantalla principal y muestra cuántos episodios de cada playlist están descargados. IQ compilado y firmado. Falta validar en el 970 físico y enviar la beta a Connect IQ Developer.
+La web selecciona por defecto los episodios de la playlist **Correr** para el envío al reloj. El usuario debe pulsar «Enviar al reloj» y sincronizar el reloj; el cambio no actualiza automáticamente una selección anterior. Se mantiene el límite de 12 episodios y se excluyen archivos locales. El código compartido de Android también incluye el cambio, pendiente de empaquetar en un APK nuevo. Se ejecutaron node --check y las ocho pruebas de library-sync y native-player; falta comprobar el flujo con la biblioteca real.
 
-Android **0.14.0** añade las playlists Global y Garmin si aún no existen. Global se selecciona al añadir episodios y Garmin aparece preseleccionada al preparar el envío al reloj. Las playlists admiten mover episodios entre ellas. Novedades admite actualizar deslizando hacia abajo y muestra hasta 50 episodios recientes.
+Garmin **0.3.4** simplifica el nombre de la pantalla principal y muestra cuántos episodios de cada playlist están descargados. IQ compilado y firmado; enviado a Connect IQ Developer con autorización el 1 de diciembre de 2026. Garmin verificó el paquete y la firma, pero la ficha seguía mostrando 0.3.3 tras el envío. Falta verificar la versión visible y probar en el 970 físico.
+
+Android **0.14.0** añade las playlists Global y Garmin si aún no existen. Global se selecciona al añadir episodios y Garmin se preseleccionaba al preparar el envío al reloj. Las playlists admiten mover episodios entre ellas. Novedades admite actualizar deslizando hacia abajo y muestra hasta 50 episodios recientes.
 
 Android **0.13.0** compacta el reproductor, añade un tirador para ampliarlo y agrupa las acciones de episodios en un menú. Las playlists admiten arrastrar las filas y conservan Subir y Bajar en el menú para accesibilidad. La rueda abre Configuración.
 
