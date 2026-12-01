@@ -31,12 +31,14 @@ public final class MainActivity extends Activity {
     private static final int PICK_LIBRARY = 21;
     private static final int EXPORT_LIBRARY = 22;
     private static final int PICK_AUDIO = 23;
+    private static final int PICK_AUDIO_FOLDER = 24;
     private static final int MAX_FEED_BYTES = 30 * 1024 * 1024;
     private WebView web;
     private EpisodeDownloads downloads;
     private ValueCallback<Uri[]> pendingFiles;
     private String pendingExport;
     private String pendingAudioList;
+    private boolean readingAudio;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -173,14 +175,22 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void pickAudio(String listId) {
+            openAudioPicker(listId, false);
+        }
+
+        @JavascriptInterface public void pickAudioFolder(String listId) {
+            openAudioPicker(listId, true);
+        }
+
+        private void openAudioPicker(String listId, boolean folder) {
             runOnUiThread(() -> {
-                if (pendingAudioList != null || listId == null || listId.length() > 100) return;
-                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*")
-                        .addCategory(Intent.CATEGORY_OPENABLE)
+                if (pendingAudioList != null || readingAudio || listId == null || listId.length() > 100) return;
+                Intent pick = new Intent(folder ? Intent.ACTION_OPEN_DOCUMENT_TREE : Intent.ACTION_OPEN_DOCUMENT)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                if (!folder) pick.setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     pendingAudioList = listId;
-                    startActivityForResult(pick, PICK_AUDIO);
+                    startActivityForResult(pick, folder ? PICK_AUDIO_FOLDER : PICK_AUDIO);
                 } catch (ActivityNotFoundException exception) {
                     pendingAudioList = null;
                     tell("No hay un selector de archivos disponible.");
@@ -201,18 +211,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request, result, intent);
-        if (request == PICK_AUDIO) {
+        if (request == PICK_AUDIO || request == PICK_AUDIO_FOLDER) {
             String listId = pendingAudioList;
             pendingAudioList = null;
-            if (result == RESULT_OK && listId != null && intent != null && intent.getData() != null) {
-                try {
-                    org.json.JSONObject entry = LocalAudio.register(this, intent.getData());
-                    entry.put("listId", listId);
-                    getPreferences(MODE_PRIVATE).edit().putString("pendingAudio", entry.toString()).apply();
-                    web.evaluateJavascript("window.dispatchEvent(new Event('podcast-local-audio'))", null);
-                } catch (org.json.JSONException | RuntimeException exception) {
-                    tell("No se pudo conservar el acceso al archivo.");
-                }
+            if (result == RESULT_OK && listId != null && intent != null) {
+                readAudioSelection(listId, intent, request == PICK_AUDIO_FOLDER);
             }
         }
         if (request == PICK_LIBRARY && pendingFiles != null) {
@@ -236,6 +239,38 @@ public final class MainActivity extends Activity {
                 }, "podcast-export").start();
             }
         }
+    }
+
+    private void readAudioSelection(String listId, Intent intent, boolean folder) {
+        readingAudio = true;
+        if (folder) tell("Buscando audios en la carpeta…");
+        new Thread(() -> {
+            try {
+                org.json.JSONArray entries;
+                int skipped = 0;
+                if (folder) {
+                    entries = LocalAudio.registerFolder(this, intent.getData());
+                } else {
+                    entries = new org.json.JSONArray();
+                    android.content.ClipData clips = intent.getClipData();
+                    int count = clips == null ? 1 : clips.getItemCount();
+                    for (int i = 0; i < count; i++) {
+                        Uri uri = clips == null ? intent.getData() : clips.getItemAt(i).getUri();
+                        try {
+                            if (uri == null) throw new IllegalArgumentException("Expected a document URI");
+                            entries.put(LocalAudio.register(this, uri));
+                        } catch (org.json.JSONException | RuntimeException exception) { skipped++; }
+                    }
+                }
+                String payload = new org.json.JSONObject().put("listId", listId).put("entries", entries).put("skipped", skipped).toString();
+                getPreferences(MODE_PRIVATE).edit().putString("pendingAudio", payload).apply();
+                runOnUiThread(() -> {
+                    if (!isDestroyed()) web.evaluateJavascript("window.dispatchEvent(new Event('podcast-local-audio'))", null);
+                });
+            } catch (org.json.JSONException | RuntimeException exception) {
+                runOnUiThread(() -> tell(folder ? "No se pudo leer la carpeta." : "No se pudo abrir la selección de audio."));
+            } finally { runOnUiThread(() -> readingAudio = false); }
+        }, "podcast-audio-selection").start();
     }
 
     private void tell(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }

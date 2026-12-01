@@ -6,7 +6,9 @@ Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de con
 
 ## Biblioteca y playlists
 
-En Android 0.6.0, abre una playlist y pulsa **Añadir archivo de audio** para elegir un archivo con el selector de Android. Puedes mezclarlo con episodios, cambiar el orden y retomar la escucha. El archivo, su título y su progreso quedan en ese móvil. Si el archivo se mueve, se borra o pierde el permiso de lectura, vuelve a añadirlo. Elige un archivo que ya esté en el móvil para escucharlo en modo avión.
+En Android 0.7.0, abre una playlist y pulsa **Añadir carpeta de audio** para cargar los audios que estén directamente dentro de esa carpeta. Puedes elegirla de nuevo cuando añadas más audios para incorporar los nuevos. **Añadir archivos de audio** permite seleccionar varios archivos sueltos. El archivo, su título y su progreso quedan en ese móvil. Si el archivo se mueve, se borra o pierde el permiso de lectura, vuelve a añadirlo. Elige archivos almacenados en el móvil para escuchar en modo avión.
+
+En Android y en la web, **Ordenar** guarda un nuevo orden de reproducción por título o fecha. Si quisieras ajustar alguna posición después, usa **Subir** o **Bajar**.
 
 La [web](https://eduardocvk.github.io/podcast/) se publica desde `main:/docs` en GitHub Pages. El proyecto de Android en `android/` incluye esa misma interfaz dentro del APK, con acceso directo a feeds RSS públicos por HTTPS desde el móvil.
 

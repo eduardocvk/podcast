@@ -487,8 +487,13 @@ function listView(list) {
     }, 'Eliminar');
   }, 'danger'));
   if (typeof window.PodcastFiles?.pickAudio === 'function') {
-    controls.append(button('Añadir archivo de audio', () => window.PodcastFiles.pickAudio(list.id)));
+    controls.append(button(typeof window.PodcastFiles.pickAudioFolder === 'function' ? 'Añadir archivos de audio' : 'Añadir archivo de audio',
+      () => window.PodcastFiles.pickAudio(list.id)));
   }
+  if (typeof window.PodcastFiles?.pickAudioFolder === 'function') {
+    controls.append(button('Añadir carpeta de audio', () => window.PodcastFiles.pickAudioFolder(list.id)));
+  }
+  if (list.entries.length > 1) controls.append(button('Ordenar', () => sortPlaylistDialog(list.id)));
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
   const items = list.entries.map((episode, index) => {
     function move(offset) {
@@ -514,6 +519,30 @@ function listView(list) {
       [...listeningActions(episode, list.entries, index, record), up, down, remove], { marker: String(index + 1), episode: true });
   });
   return [controls, panelRows(items, 'Abre un podcast desde Explorar o Biblioteca y añade sus episodios a esta playlist.')];
+}
+
+function sortPlaylistDialog(listId) {
+  const label = element('label', 'Orden de la playlist');
+  const choices = element('select');
+  choices.name = 'order';
+  const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+  const time = entry => Date.parse(entry.date);
+  const orders = new Map([
+    ['title', ['Título (A–Z)', (a, b) => collator.compare(a.title, b.title)]],
+    ['recent', ['Fecha (más recientes primero)', (a, b) => (time(b) || -Infinity) - (time(a) || -Infinity)]],
+    ['old', ['Fecha (más antiguos primero)', (a, b) => (time(a) || Infinity) - (time(b) || Infinity)]],
+  ]);
+  for (const [key, [title]] of orders) {
+    const option = element('option', title);
+    option.value = key;
+    choices.append(option);
+  }
+  label.append(choices);
+  openDialog('Ordenar playlist', [label], data => {
+    const [, compare] = orders.get(data.get('order'));
+    persist(next => next.playlists.find(item => item.id === listId)?.entries.sort(compare));
+    render();
+  }, 'Aplicar orden');
 }
 
 async function refreshWatchStatus() {
@@ -690,16 +719,22 @@ function exportLibrary() {
 const receiveLocalAudio = run(() => {
   const raw = window.PodcastFiles?.pendingAudio?.();
   if (!raw) return;
-  const { listId, ...entry } = JSON.parse(raw);
+  const { listId, entries, skipped = 0, ...legacyEntry } = JSON.parse(raw);
   try {
-    if (!isLocalAudio(entry)) return;
     const list = library.playlists.find(item => item.id === listId);
     if (!list) throw new Error('La playlist ya no está disponible.');
-    if (list.entries.some(item => item.key === entry.key)) return notice('El archivo ya está en esta playlist.');
-    if (list.entries.length >= 500) throw new Error('La lista admite hasta 500 episodios.');
-    persist(next => next.playlists.find(item => item.id === listId).entries.push(entry));
+    const incoming = (entries || [legacyEntry]).filter(isLocalAudio);
+    if (!incoming.length) return notice(skipped ? 'No se pudo acceder al audio seleccionado.' : 'La carpeta no contiene archivos de audio.', Boolean(skipped));
+    const known = new Set(list.entries.map(item => item.key));
+    const unique = [...new Map(incoming.filter(item => !known.has(item.key)).map(item => [item.key, item])).values()];
+    if (!unique.length) return notice('Los archivos seleccionados ya están en esta playlist.');
+    const available = Math.max(0, 500 - list.entries.length);
+    if (!available) throw new Error('La lista admite hasta 500 episodios.');
+    const added = unique.slice(0, available);
+    persist(next => next.playlists.find(item => item.id === listId).entries.push(...added));
     render();
-    notice('Archivo añadido a la playlist.');
+    const notAdded = skipped + unique.length - added.length;
+    notice(`${added.length === 1 ? '1 archivo añadido' : `${added.length} archivos añadidos`} a la playlist.${notAdded ? ` No se pudieron añadir ${notAdded} archivos por falta de acceso o espacio en la lista.` : ''}`);
   } finally { window.PodcastFiles.acknowledgeAudio(raw); }
 });
 window.addEventListener('podcast-local-audio', receiveLocalAudio);
