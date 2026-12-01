@@ -2,7 +2,9 @@
 
 ## Punto de partida
 
-Android **0.13.0** compacta el reproductor, añade un tirador para ampliarlo y agrupa las acciones de episodios en un menú. Las playlists admiten arrastrar las filas y conservan Subir y Bajar en el menú para accesibilidad. La rueda abre Configuración. Quedan pendientes los widgets nativos de reproducción y playlist y las pruebas táctiles en un Android físico.
+Android **0.14.0** añade las playlists Global y Garmin si aún no existen. Global se selecciona al añadir episodios y Garmin aparece preseleccionada al preparar el envío al reloj. Las playlists admiten mover episodios entre ellas. Novedades admite actualizar deslizando hacia abajo y muestra hasta 50 episodios recientes.
+
+Android **0.13.0** compacta el reproductor, añade un tirador para ampliarlo y agrupa las acciones de episodios en un menú. Las playlists admiten arrastrar las filas y conservan Subir y Bajar en el menú para accesibilidad. La rueda abre Configuración.
 
 Android **0.12.0** y la web incluyen un reproductor ampliable con portada grande. Ampliar y minimizar conserva la reproducción en curso. Los mismos estilos e iconos se aplican a Biblioteca, playlists, descargas y navegación. Sigue pendiente el selector de tema.
 
