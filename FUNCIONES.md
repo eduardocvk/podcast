@@ -92,7 +92,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
-| Vincular el reloj a tu cuenta | Probar en Garmin | Por probar en reloj | Código temporal y servicio comprobados. Falta validar en el 970 físico. |
+| Vincular el reloj a tu cuenta | Probar en Garmin | Por probar en reloj | La beta 0.3.1 muestra el fallo al generar el código. Falta validar en el 970 físico. |
 | Elegir qué listas van al reloj | Primera versión | Verificado en web | Selección de hasta tres podcasts o playlists y doce episodios. Verificados web y servicio. |
 | Descargar al reloj por Wi‑Fi | Probar en Garmin | Por probar en reloj | Incluido en el IQ 0.3.0. Falta descargar en el 970 físico. |
 | Escuchar offline sin el móvil | Probar en Garmin | Por probar en reloj | Reproductor nativo preparado. Falta prueba en el 970 físico. |
