@@ -48,7 +48,17 @@ function beginLink() as Void {
     Storage.deleteValue("pair-expires");
     Storage.deleteValue("watch-progress");
     Storage.deleteValue("watch-progress-link");
-    Communications.startSync();
+    startPodcastSync();
+}
+
+function startPodcastSync() as Void {
+    Storage.deleteValue("pair-error");
+    try {
+        Communications.startSync();
+    } catch (error) {
+        Storage.setValue("pair-error", "No se pudo iniciar Wi-Fi");
+        WatchUi.pushView(new WatchUi.Confirmation("Revisa el Wi-Fi"), new WatchUi.ConfirmationDelegate(), WatchUi.SLIDE_UP);
+    }
 }
 
 class PodcastApp extends Application.AudioContentProviderApp {
@@ -59,8 +69,9 @@ class PodcastApp extends Application.AudioContentProviderApp {
         var key = Storage.getValue("watch-key");
         var code = Storage.getValue("pair-code");
         var expiry = Storage.getValue("pair-expires");
+        var error = Storage.getValue("pair-error");
         if (key == null) {
-            menu.addItem(new WatchUi.MenuItem("Vincular con la web", "Generar un código", :sync, {}));
+            menu.addItem(new WatchUi.MenuItem("Vincular con la web", error instanceof String ? error : "Generar un código", :sync, {}));
         } else if (code instanceof String) {
             if (expiry instanceof Number && expiry >= Time.now().value()) {
                 var shown = code.substring(0, 5) + " " + code.substring(5, 10);
@@ -99,7 +110,7 @@ class PodcastMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
         if (id == :sync) {
-            Communications.startSync();
+            startPodcastSync();
         } else if (id == :relink) {
             WatchUi.pushView(new WatchUi.Confirmation("¿Generar otro código?"), new RelinkDelegate(), WatchUi.SLIDE_UP);
         } else if (id instanceof Number) {
@@ -173,7 +184,7 @@ class PodcastSync extends Communications.SyncDelegate {
         _key = Storage.getValue("watch-key") as String or Null;
         Communications.notifySyncProgress(0);
         if (_key == null) {
-            jsonRequest("?action=pair", Communications.HTTP_REQUEST_METHOD_POST, method(:onPair), null);
+            jsonRequest("?action=pair", Communications.HTTP_REQUEST_METHOD_POST, method(:onPair), { "device" => "fr970" });
         } else {
             _submitted = storedProgress();
             _progressLink = progressLink();
@@ -190,6 +201,7 @@ class PodcastSync extends Communications.SyncDelegate {
 
     private function finish(error as String or Null) as Void {
         _active = false;
+        if (_key == null && error != null) { Storage.setValue("pair-error", error); }
         if (error == null) { Communications.notifySyncProgress(100); }
         Communications.notifySyncComplete(error);
     }
@@ -215,6 +227,7 @@ class PodcastSync extends Communications.SyncDelegate {
         Storage.setValue("pair-code", body["code"]);
         Storage.setValue("pair-expires", Time.now().value() + 900);
         Storage.setValue("watch-key", body["key"]);
+        Storage.deleteValue("pair-error");
         finish(null);
     }
 
@@ -455,4 +468,3 @@ class EpisodeIterator extends Media.ContentIterator {
         return new Media.ActiveContent(ref, metadata, saved["position"]);
     }
 }
-
