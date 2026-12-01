@@ -2,7 +2,7 @@
 
 ## Punto de partida
 
-Android **0.9.0** y la web importan suscripciones OPML y playlists M3U de Podcast Addict. La beta Garmin **0.3.2** muestra el código en la pantalla final de sincronización y en el menú mientras esté vigente. El IQ está firmado y queda probarlo en el 970 físico y enviar esta versión a Connect IQ Developer.
+Android **0.9.0** y la web importan suscripciones OPML y playlists M3U de Podcast Addict. La beta Garmin **0.3.2** muestra el código en la pantalla final de sincronización y en el menú mientras esté vigente. La beta 0.3.2 se envió a Connect IQ Developer con autorización para aceptar las condiciones. La ficha muestra **BETA 0.3.2** y **App pending**. Queda probarla en el 970 físico. El usuario solicita subir cada nueva beta a esta ficha.
 
 Android **0.8.0** recuerda la carpeta seleccionada para cada playlist en el móvil. **Actualizar carpeta** vuelve a buscar archivos y añade los que falten. **Cambiar carpeta de audio** sustituye la ubicación guardada y conserva las pistas ya añadidas. Android y la web pueden ordenar las playlists por programa y estado de escucha.
 
