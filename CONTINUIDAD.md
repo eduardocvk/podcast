@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Garmin **0.3.3** agrupa las listas en **Playlists**. El texto «0 s» del menú anterior correspondía al punto de inicio. La beta nueva vuelve a descargar una vez los audios guardados por versiones anteriores, comprueba los bytes cuando Garmin informa del total y usa el objeto de audio de la caché para iniciar la reproducción. El IQ está firmado. Queda enviar esta beta y probar en el 970 los dos episodios afectados.
+
 Web y Android **0.10.0** permiten ordenar Biblioteca por nombre o por la fecha del último episodio. La preferencia se guarda en cada navegador o móvil. Biblioteca consulta los feeds con el intervalo diario existente y deja al final los podcasts cuya fecha se desconoce.
 
 La web muestra portadas del catálogo y los feeds en Explorar, Biblioteca, episodios y playlists. Cada suscripción tiene una acción **Dejar de seguir** que conserva sus episodios en las playlists. Las portadas HTTPS se guardan en la caché local de la biblioteca y pueden recuperarse al consultar los feeds.
