@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Garmin **0.3.4** simplifica el nombre de la pantalla principal y muestra cuántos episodios de cada playlist están descargados. IQ compilado y firmado. Falta validar en el 970 físico y enviar la beta a Connect IQ Developer.
+
 Android **0.14.0** añade las playlists Global y Garmin si aún no existen. Global se selecciona al añadir episodios y Garmin aparece preseleccionada al preparar el envío al reloj. Las playlists admiten mover episodios entre ellas. Novedades admite actualizar deslizando hacia abajo y muestra hasta 50 episodios recientes.
 
 Android **0.13.0** compacta el reproductor, añade un tirador para ampliarlo y agrupa las acciones de episodios en un menú. Las playlists admiten arrastrar las filas y conservan Subir y Bajar en el menú para accesibilidad. La rueda abre Configuración.
