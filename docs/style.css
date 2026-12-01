@@ -139,3 +139,33 @@
   .row-actions.back .compact-action{flex-grow:0}
   .library-covers .mark{background:#dcece3;border:1px solid #cfe0d7}
 }
+.settings-button{font-size:1.45rem!important;line-height:1;width:44px;height:44px;padding:0!important}
+.settings-button[data-connected="true"]::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#a5e8c5;vertical-align:top}
+.episode .row-copy h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.episode-menu{position:relative}
+.episode-menu summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px;font-size:1.6rem;border-radius:12px;background:#edf5f2}
+.episode-menu summary::-webkit-details-marker{display:none}
+.episode-menu-options{position:absolute;z-index:8;right:0;top:100%;min-width:190px;padding:6px;background:white;border:1px solid #d6e5e1;border-radius:12px;box-shadow:0 6px 24px #123e4d33}
+.episode-menu-options button.compact-action{display:block;width:100%;height:auto;text-align:left;font-size:.9rem;padding:10px;background:transparent;color:#225355;border:0}
+.episode-menu-options .control-icon{display:none}
+.drag-handle{min-width:32px;min-height:44px;padding:0;background:transparent;color:#65807c;font-size:1.4rem;cursor:grab}
+.dragging{opacity:.55}
+#player-handle{display:block;width:48px;height:18px;min-height:18px;margin:auto;padding:0;background:transparent;touch-action:none}
+#player-handle::after{content:'';display:block;width:36px;height:4px;margin:auto;border-radius:4px;background:#8fa9a2}
+@media(max-width:720px){
+  .episode{grid-template-columns:auto auto minmax(0,1fr);align-items:center}
+  .episode .row-copy{grid-column:auto}
+  .episode .row-actions{grid-column:1/-1;justify-content:flex-end}
+  .player:not(.expanded) .player-content{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;padding-block:0 5px}
+  .player:not(.expanded) #player-handle{grid-column:1/-1}
+  .player:not(.expanded) .player-heading{grid-column:1}
+  .player:not(.expanded) .player-toolbar{display:none}
+  .player:not(.expanded) #native-player{grid-column:2}
+  .player:not(.expanded) #native-player-position,.player:not(.expanded) #native-player-time{display:none}
+  .player:not(.expanded) .player-controls{grid-column:1/-1;justify-content:flex-end}
+  .player:not(.expanded) .player-controls .speed{display:none}
+  .player:not(.expanded) .skip-control{min-width:40px;min-height:32px;padding:2px 6px;font-size:.72rem}
+  .player:not(.expanded) .skip-control .control-icon{width:15px;height:15px}
+  .is-playing{padding-bottom:160px}
+}
+
