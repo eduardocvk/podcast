@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Android **0.11.1** reserva el espacio de las barras del sistema y del recorte de pantalla en el contenedor nativo de la WebView. Así la cabecera y la navegación inferior quedan dentro del área útil. Falta probar en un móvil físico con navegación por botones y por gestos. [Adaptación de la WebView a las barras del sistema](https://developer.android.com/develop/ui/views/layout/webapps/understand-window-insets)
+
 Android **0.11.0** y la web adaptan mejor la interfaz al móvil con navegación inferior, portadas grandes en Biblioteca y en la ficha, acciones de episodio con iconos y portada en el reproductor. El diseño compacto se activa hasta 720 px.
 
 Garmin **0.3.3** agrupa las listas en **Playlists**. El texto «0 s» del menú anterior correspondía al punto de inicio. La beta nueva vuelve a descargar una vez los audios guardados por versiones anteriores, comprueba los bytes cuando Garmin informa del total y usa el objeto de audio de la caché para iniciar la reproducción. La beta 0.3.3 se envió con autorización a Connect IQ Developer. Garmin muestra **BETA 0.3.3** y **App pending**. Queda probar en el 970 los dos episodios afectados.
@@ -55,7 +57,7 @@ Android en PowerShell, desde la raíz. Sustituye la ruta del almacén de firma p
 ./android/build.ps1 -Platform "$env:ANDROID_SDK_ROOT/platforms/android-35" `
   -BuildTools "$env:ANDROID_SDK_ROOT/build-tools/35.0.0" `
   -SigningKey 'C:/ruta/privada/podcast-android.keystore' `
-  -Output "$PWD/Podcast-Android-0.11.0.apk"
+  -Output "$PWD/Podcast-Android-0.11.1.apk"
 ```
 
 El script empaqueta el mismo contenido de `docs/`, firma el APK y verifica su firma. Para la siguiente versión aumenta `versionCode` y ajusta `versionName` en `android/src/main/AndroidManifest.xml`.
