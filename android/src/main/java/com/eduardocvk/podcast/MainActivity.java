@@ -4,10 +4,13 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -15,6 +18,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
@@ -57,14 +61,26 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(new PlaybackBridge(this), "PodcastPlayback");
         web.setWebViewClient(new LocalClient());
         web.setWebChromeClient(new FileChooser());
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(17, 45, 54));
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 30) {
-            web.setOnApplyWindowInsetsListener((view, insets) -> {
-                android.graphics.Insets system = insets.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            getWindow().setDecorFitsSystemWindows(false);
+            int safeEdges = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets system = insets.getInsets(safeEdges);
                 view.setPadding(system.left, system.top, system.right, system.bottom);
-                return insets;
+                return new WindowInsets.Builder(insets).setInsets(safeEdges, Insets.NONE).build();
             });
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
         }
+        setContentView(root);
+        root.requestApplyInsets();
         if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://" + APP_HOST + "/index.html");
     }
 
