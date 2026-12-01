@@ -2,7 +2,7 @@
 
 ## Punto de partida
 
-La beta Garmin **0.3.1** envía una solicitud JSON explícita al generar el código y muestra el último fallo al volver al menú. IQ compilado y firmado. Pendiente de probar en el 970 físico y enviar a Connect IQ Developer.
+La beta Garmin **0.3.1** envía una solicitud JSON explícita al generar el código y muestra el último fallo al volver al menú. IQ compilado y firmado. Enviada a Connect IQ Developer con autorización para aceptar las condiciones. La ficha muestra **BETA 0.3.1** y **App pending**. Queda probarla en el 970 físico.
 
 Android **0.5.0** añade reproducción en segundo plano y controles del sistema. Android y la [web](https://eduardocvk.github.io/podcast/) comparten listas, suscripciones y progreso. La beta de Garmin **0.3.0** añade intercambio de progreso al pulsar **Sincronizar**. La beta 0.3.0 se envió el 1 de diciembre de 2026 con autorización para aceptar las condiciones de Garmin. Connect IQ Developer muestra **0.3.0**, **BETA** y el estado **App pending**. [Ficha de Garmin](https://apps.garmin.com/apps/d3dd7bef-c29a-436b-8f83-a84e23a9d56f)
 
