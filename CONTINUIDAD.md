@@ -4,7 +4,7 @@
 
 Android **0.11.0** y la web adaptan mejor la interfaz al móvil con navegación inferior, portadas grandes en Biblioteca y en la ficha, acciones de episodio con iconos y portada en el reproductor. El diseño compacto se activa hasta 720 px.
 
-Garmin **0.3.3** agrupa las listas en **Playlists**. El texto «0 s» del menú anterior correspondía al punto de inicio. La beta nueva vuelve a descargar una vez los audios guardados por versiones anteriores, comprueba los bytes cuando Garmin informa del total y usa el objeto de audio de la caché para iniciar la reproducción. El IQ está firmado. Queda enviar esta beta y probar en el 970 los dos episodios afectados.
+Garmin **0.3.3** agrupa las listas en **Playlists**. El texto «0 s» del menú anterior correspondía al punto de inicio. La beta nueva vuelve a descargar una vez los audios guardados por versiones anteriores, comprueba los bytes cuando Garmin informa del total y usa el objeto de audio de la caché para iniciar la reproducción. La beta 0.3.3 se envió con autorización a Connect IQ Developer. Garmin muestra **BETA 0.3.3** y **App pending**. Queda probar en el 970 los dos episodios afectados.
 
 Web y Android **0.10.0** permiten ordenar Biblioteca por nombre o por la fecha del último episodio. La preferencia se guarda en cada navegador o móvil. Biblioteca consulta los feeds con el intervalo diario existente y deja al final los podcasts cuya fecha se desconoce.
 
