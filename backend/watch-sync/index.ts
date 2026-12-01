@@ -100,6 +100,38 @@ async function verify(req: Request, column: 'owner_hash' | 'watch_hash') {
   return { [column]: `eq.${await hash(key)}` };
 }
 
+// A shared library code authorizes all devices in that library to use the same
+// watch channel. The raw code and owner token are never stored in the library.
+async function libraryHashFor(req: Request) {
+  const code = req.headers.get('X-Podcast-Library');
+  if (code === null) return null;
+  if (!libraryCodePattern.test(code)) throw new HttpError(400, 'El código de biblioteca no es válido.');
+  const value = await hash(code);
+  if (!(await db(libraryPath(value))).length) throw new HttpError(404, 'La biblioteca compartida ya no está disponible.');
+  return value;
+}
+
+async function ownerQuery(req: Request) {
+  const libraryHash = await libraryHashFor(req);
+  if (!libraryHash) return await verify(req, 'owner_hash');
+  const [shared] = await db(channels({ 'selection->>libraryHash': `eq.${libraryHash}`, owner_hash: 'not.is.null',
+    select: 'watch_hash', order: 'updated_at.desc', limit: '1' }));
+  if (shared) return { watch_hash: `eq.${shared.watch_hash}` };
+  const key = req.headers.get('X-Podcast-Key') ?? '';
+  if (!tokenPattern.test(key)) throw new HttpError(404, 'Esta biblioteca aún no tiene un reloj vinculado.');
+  const owner = await verify(req, 'owner_hash');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [row] = await db(channels({ ...owner, select: 'watch_hash,selection' }));
+    if (!row) throw new HttpError(401, 'Vuelve a vincular el reloj.');
+    if (row.selection.libraryHash && row.selection.libraryHash !== libraryHash) throw new HttpError(409, 'El reloj está vinculado a otra biblioteca compartida.');
+    const selection = { ...row.selection, libraryHash, progressLink: row.selection.progressLink || crypto.randomUUID() };
+    const [saved] = await db(channels({ ...owner, 'selection->>revision': `eq.${row.selection.revision}`,
+      'selection->>libraryHash': row.selection.libraryHash ? `eq.${libraryHash}` : 'is.null', select: 'watch_hash' }), 'PATCH', { selection }, true);
+    if (saved) return { watch_hash: `eq.${saved.watch_hash}` };
+  }
+  throw new HttpError(409, 'Hay cambios de otro dispositivo. Vuelve a intentarlo.');
+}
+
 async function pairLimit(req: Request) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
   const fingerprint = await hash(`${env('SUPABASE_SERVICE_ROLE_KEY')}:${ip}`);
@@ -226,13 +258,14 @@ Deno.serve(async (req: Request) => {
       const data = await body(req);
       const code = typeof data?.code === 'string' ? data.code.toUpperCase().replace(/[\s-]/g, '') : '';
       if (!codePattern.test(code)) throw new HttpError(400, 'Introduce los diez caracteres que muestra el reloj.');
+      const libraryHash = await libraryHashFor(req);
       const ownerKey = token();
-      const result = await db(channels({ pair_hash: `eq.${await hash(code)}`, owner_hash: 'is.null', created_at: `gte.${new Date(Date.now() - 900000).toISOString()}`, select: 'watch_hash' }), 'PATCH', { owner_hash: await hash(ownerKey), pair_hash: null }, true);
+      const result = await db(channels({ pair_hash: `eq.${await hash(code)}`, owner_hash: 'is.null', created_at: `gte.${new Date(Date.now() - 900000).toISOString()}`, select: 'watch_hash' }), 'PATCH', { owner_hash: await hash(ownerKey), pair_hash: null, ...(libraryHash ? { selection: { ...emptySelection, libraryHash, progressLink: crypto.randomUUID() } } : {}) }, true);
       if (!result.length) throw new HttpError(404, 'El código ha caducado o ya se usó. Genera otro en el reloj.');
       return respond({ key: ownerKey });
     }
     if (action === 'owner' && ['GET', 'PUT', 'DELETE'].includes(method)) {
-      const query = await verify(req, 'owner_hash');
+      const query = await ownerQuery(req);
       if (method === 'GET') {
         const result = await db(channels({ ...query, select: 'selection,updated_at,last_sync_at' }));
         if (!result.length) throw new HttpError(401, 'Vuelve a vincular el reloj.');
@@ -242,7 +275,8 @@ Deno.serve(async (req: Request) => {
       if (method === 'PUT') {
         return respond(await ownerSelection(req, query));
       }
-      await db(channels(query), 'DELETE');
+      const libraryHash = await libraryHashFor(req);
+      await db(channels(libraryHash ? { 'selection->>libraryHash': `eq.${libraryHash}` } : query), 'DELETE');
       return respond({ ok: true });
     }
     if ((action === 'watch' && ['GET', 'POST'].includes(method)) || (action === 'progress' && method === 'POST')) {
@@ -266,3 +300,4 @@ Deno.serve(async (req: Request) => {
     return respond({ error: 'No se pudo conectar con la sincronización.' }, 502);
   }
 });
+

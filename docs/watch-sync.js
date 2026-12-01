@@ -15,20 +15,22 @@ async function request(action, method = 'GET', payload, key = linkedWatch(), lib
   const data = await response.json();
   if (!response.ok) {
     if (response.status === 401 && action === 'owner') forgetWatch();
-    throw new Error(data.error || 'No se pudo conectar con el reloj.');
+    const error = new Error(data.error || 'No se pudo conectar con el reloj.');
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
 
-export async function linkWatch(code) {
-  const result = await request('claim', 'POST', { code }, null);
+export async function linkWatch(code, libraryCode) {
+  const result = await request('claim', 'POST', { code }, null, libraryCode);
   localStorage.setItem(keyName, result.key);
 }
 
-export function watchStatus() { return request('owner'); }
+export function watchStatus(libraryCode) { return request('owner', 'GET', undefined, linkedWatch(), libraryCode); }
 
-export async function unlinkWatch() {
-  await request('owner', 'DELETE');
+export async function unlinkWatch(libraryCode) {
+  await request('owner', 'DELETE', undefined, linkedWatch(), libraryCode);
   forgetWatch();
 }
 
@@ -66,3 +68,4 @@ export async function sendToWatch(sources, libraryCode) {
   if (episodes.size > 12) throw new Error('Selecciona hasta doce episodios distintos.');
   return request('owner', 'PUT', { lists, episodes: [...episodes.values()] }, linkedWatch(), libraryCode);
 }
+

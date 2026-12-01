@@ -52,6 +52,12 @@ try {
   await watch('owner', { method: 'PUT', watchKey: owner.key, code: unknownLibrary, payload: selection, expected: 404 });
   const result = await watch('owner', { method: 'PUT', watchKey: owner.key, code: libraryCode, payload: selection });
   assert.equal(result.progressLinked, true);
+  const firstBrowser = await watch('owner', { code: libraryCode });
+  const mobile = await watch('owner', { code: libraryCode, origin: android });
+  assert.equal(firstBrowser.total, 1);
+  assert.deepEqual(mobile.lists, firstBrowser.lists);
+  await watch('owner', { code: unknownLibrary, expected: 404 });
+  await watch('owner', { method: 'PUT', code: libraryCode, origin: android, payload: selection });
 
   await watch('progress', { method: 'POST', watchKey: owner.key, payload: { events: {} }, expected: 401 });
   const exchange = (link, events = {}) => watch('progress', { method: 'POST', watchKey: pair.key, origin: null, payload: { link, events } });
@@ -73,18 +79,18 @@ try {
   const merged = await exchange(initial.link, updates);
   assert.deepEqual(merged.accepted, [watchId]);
   assert.equal(merged.progress[watchId].position, 330);
-  const mobile = await library({ origin: android });
-  assert.equal(mobile.snapshot.history.find(entry => entry.key === item.key).position, 330);
-  assert.equal(mobile.snapshot.history.find(entry => entry.key === hidden.key).position, 900);
-  assert.equal(mobile.snapshot.playlists[0].name, 'Senda');
+  const mobileLibrary = await library({ origin: android });
+  assert.equal(mobileLibrary.snapshot.history.find(entry => entry.key === item.key).position, 330);
+  assert.equal(mobileLibrary.snapshot.history.find(entry => entry.key === hidden.key).position, 900);
+  assert.equal(mobileLibrary.snapshot.playlists[0].name, 'Senda');
   await library({ method: 'PUT', expected: 409, payload: { revision: stale.revision, snapshot: stale.snapshot } });
   await exchange(initial.link, updates);
-  assert.equal((await library()).revision, mobile.revision);
+  assert.equal((await library()).revision, mobileLibrary.revision);
   const older = await exchange(initial.link, { [watchId]: { position: 4, complete: false, at: at - 1 } });
   assert.equal(older.progress[watchId].position, 330);
-  const edited = { ...mobile.snapshot, history: mobile.snapshot.history.map(entry => entry.key === item.key
+  const edited = { ...mobileLibrary.snapshot, history: mobileLibrary.snapshot.history.map(entry => entry.key === item.key
     ? { ...entry, position: 80, updatedAt: at * 1000 + 500 } : entry) };
-  await library({ method: 'PUT', origin: android, payload: { revision: mobile.revision, snapshot: edited } });
+  await library({ method: 'PUT', origin: android, payload: { revision: mobileLibrary.revision, snapshot: edited } });
   assert.equal((await exchange(initial.link, updates)).progress[watchId].position, 80);
 
   await watch('owner', { method: 'PUT', watchKey: owner.key, payload: { lists: [], episodes: [] } });
@@ -100,3 +106,4 @@ try {
   if (owner) await watch('owner', { method: 'DELETE', watchKey: owner.key });
   if (created) await library({ method: 'DELETE' });
 }
+

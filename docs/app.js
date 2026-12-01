@@ -1,5 +1,5 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=12';
-import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=7';
+import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=8';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=14';
 import { createNativePlayer } from './native-player.js?v=14';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
@@ -32,10 +32,12 @@ const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads
 const player = typeof window.PodcastPlayback?.load === 'function'
   ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio)
   : createPlayer(onListeningChange, offlineAudio);
+let watchLibraryCode;
 const sync = createLibrarySync({
   getSnapshot: () => librarySnapshot(library, listeningHistory()),
   applySnapshot: applySharedLibrary,
   onState: state => {
+    if (watchLibraryCode !== state.code) { watchLibraryCode = state.code; ui.watch = null; }
     $('connection').dataset.connected = state.code ? 'true' : 'false';
     const text = $('library-sync-status');
     if (text) text.textContent = syncStatus(state);
@@ -101,6 +103,7 @@ const compactActions = new Map([
   ['Crear biblioteca compartida', '+'], ['Usar un código', '⌨'],
   ['Exportar biblioteca', '↑'], ['Importar o exportar JSON', '⇄'], ['Importar de Podcast Addict', '⤓'],
   ['Buscar', '⌕'], ['Enviar al reloj', '➤'],
+  ['Sincronizar con el reloj', '◉'],
 ]);
 
 const iconPaths = {
@@ -166,7 +169,9 @@ function changeView(view, selected = null) {
   notice();
   render();
   $('title').focus({ preventScroll: true });
-  if (view === 'watch' && linkedWatch()) refreshWatchStatus().catch(error => notice(message(error, 'No se pudo consultar el reloj.'), true));
+  if (view === 'watch' && (linkedWatch() || sync.status().code)) refreshWatchStatus().catch(error => {
+    if (error.status !== 404) notice(message(error, 'No se pudo consultar el reloj.'), true);
+  });
   if (view === 'news') refreshNews().catch(error => notice(message(error, 'No se pudieron consultar las novedades.'), true));
   if (view === 'library') refreshNews(false, true).catch(() => {});
   if (view === 'podcast') {
@@ -656,6 +661,33 @@ function listView(list) {
       changeView('playlists');
     }, 'Eliminar');
   }, 'danger'));
+  if (list.name.trim().toLocaleLowerCase('es') === 'correr') {
+    const send = button('Sincronizar con el reloj', async () => {
+      if (ui.sendingWatch) return;
+      ui.sendingWatch = true;
+      send.disabled = true;
+      try {
+        if (sync.status().code) await sync.sync();
+        const current = library.playlists.find(item => item.id === list.id);
+        if (!current) throw new Error('La playlist ya no existe.');
+        if (!current.entries.length) throw new Error('Añade episodios a Correr antes de enviarla al reloj.');
+        if (current.entries.some(isLocalAudio)) throw new Error('Correr contiene archivos locales que no se pueden enviar al reloj.');
+        const result = await sendToWatch([{ name: current.name, episodes: current.entries }], sync.status().code);
+        ui.watch = { lists: [{ name: current.name }], total: result.total, lastSyncAt: null, progressLinked: result.progressLinked };
+        notice(`${result.total} episodios enviados. Ahora sincroniza por Wi-Fi en el reloj.`);
+      } catch (error) {
+        notice(error.status === 404 || error.status === 401 ? 'Vincula primero el reloj en Garmin. Si ya está vinculado en otro equipo, usa allí la misma biblioteca compartida.' : message(error, 'No se pudo enviar Correr.'), true);
+      } finally {
+        ui.sendingWatch = false;
+        send.disabled = false;
+        const currentButton = $('send-running-list');
+        if (currentButton) currentButton.disabled = false;
+      }
+    });
+    send.id = 'send-running-list';
+    send.disabled = Boolean(ui.sendingWatch);
+    controls.append(send);
+  }
   if (typeof window.PodcastFiles?.pickAudio === 'function') {
     controls.append(button(typeof window.PodcastFiles.pickAudioFolder === 'function' ? 'Añadir archivos de audio' : 'Añadir archivo de audio',
       () => window.PodcastFiles.pickAudio(list.id)));
@@ -781,127 +813,51 @@ function sortPlaylistDialog(listId) {
 
 async function refreshWatchStatus() {
   try {
-    ui.watch = await watchStatus();
+    ui.watch = await watchStatus(sync.status().code);
+  } catch (error) {
+    ui.watch = null;
+    throw error;
   } finally {
-    if (ui.view === 'watch') {
-      const status = $('watch-status');
-      if (status && linkedWatch()) status.textContent = watchStatusText();
-      else render();
-      const clear = $('watch-clear');
-      if (clear) clear.hidden = !ui.watch?.total;
-    }
+    if (ui.view === 'watch') render();
   }
 }
 
 function watchStatusText() {
   const status = ui.watch;
-  if (!status) return 'Selecciona los episodios que quieres llevar.';
-  if (!status.total) return 'Todavía no hay episodios enviados.';
+  if (!status || !status.total) return 'Todavía no hay episodios enviados.';
   const names = status.lists.map(list => list.name).join(', ');
   const date = status.lastSyncAt && new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(status.lastSyncAt));
   return `${status.total} episodios · ${names}. ${date ? `Descarga confirmada el ${date}.` : 'Pendiente de sincronizar en el reloj.'}`;
 }
 
-function sourceOptions() {
-  return [
-    ...library.playlists.map(list => ({ name: list.name, label: 'Playlist', episodes: list.entries.filter(item => !isLocalAudio(item)) })),
-    ...library.podcasts.map(podcast => ({
-      name: podcast.title,
-      label: 'Podcast',
-      episodes: podcast.episodes.map(episode => ({ ...episode, key: JSON.stringify([podcast.feed, episode.id]), podcast: podcast.title })),
-    })),
-  ].filter(source => source.episodes.length);
-}
-
 function watchView() {
   const card = element('section', undefined, 'surface stack');
-  if (!linkedWatch()) {
-    card.append(element('p', 'En el reloj, abre Podcast y pulsa Vincular con la web. Cuando aparezca el código, introdúcelo aquí. Si ya estaba vinculado a otro navegador, generar un código nuevo cambiará esa vinculación.', 'muted'));
+  if (!ui.watch && !linkedWatch()) {
+    card.append(element('p', sync.status().code
+      ? 'Usa la misma biblioteca compartida en todos tus dispositivos. Si el reloj ya está vinculado a esa biblioteca, actualiza el estado. Si no, genera un código en el reloj e introdúcelo aquí.'
+      : 'Para usar el mismo reloj desde varios dispositivos, vincula primero la misma biblioteca compartida en Configuración. Después genera un código en el reloj e introdúcelo aquí.', 'muted'));
+    if (sync.status().code) card.append(button('Actualizar estado', run(refreshWatchStatus)));
     card.append(button('Introducir código', () => openDialog('Vincular Garmin', [input('code', 'Código del reloj', {
       required: true, maxLength: 16, spellcheck: false, autocomplete: 'off', placeholder: 'ABCDE FGHIJ',
     })], async data => {
-      await linkWatch(String(data.get('code')));
-      ui.watch = null;
-      render();
-      notice('Reloj vinculado. Ya puedes seleccionar episodios.');
+      await linkWatch(String(data.get('code')), sync.status().code);
+      await refreshWatchStatus();
+      notice('Reloj vinculado. Abre Correr para enviarla al reloj.');
     }, 'Vincular')));
     return [card];
   }
-
   const status = element('p', watchStatusText(), 'muted');
-  status.id = 'watch-status';
   const controls = element('div', undefined, 'tools');
   controls.append(button('Actualizar estado', run(refreshWatchStatus)), button('Desvincular', () => {
-    openDialog('Desvincular Garmin', [element('p', 'El reloj dejará de recibir la selección de esta web. Puedes volver a vincularlo con otro código.')], async () => {
-      await unlinkWatch();
+    openDialog('Desvincular Garmin', [element('p', 'El reloj dejará de estar vinculado a esta biblioteca y a todos sus dispositivos.')], async () => {
+      await unlinkWatch(sync.status().code);
       ui.watch = null;
       render();
       notice('Reloj desvinculado.');
     }, 'Desvincular');
   }, 'danger'));
-  card.append(element('h2', 'Reloj vinculado'), status, controls);
-  const clear = button('Vaciar selección', () => {
-    openDialog('Vaciar selección', [element('p', 'Al sincronizar, el reloj quitará los audios de esta selección.')], async () => {
-      const result = await sendToWatch([]);
-      ui.watch = { lists: [], total: 0, progressLinked: result.progressLinked };
-      render();
-      notice('Selección vacía. Pulsa Sincronizar en el reloj.');
-    }, 'Vaciar selección');
-  });
-  clear.id = 'watch-clear';
-  clear.hidden = !ui.watch?.total;
-  controls.append(clear);
-
-  const sources = sourceOptions();
-  const picker = element('form', undefined, 'surface stack');
-  picker.append(element('h2', 'Seleccionar episodios'), element('p', 'Elige hasta 12 episodios de un máximo de tres playlists o podcasts. El envío sustituye la selección anterior del reloj.', 'muted'));
-  picker.append(element('p', 'Los episodios de la playlist Correr se seleccionan por defecto. Pulsa Enviar al reloj y después sincroniza en el reloj.', 'muted'));
-  const progressHint = sync.status().code
-    ? 'Al enviar, el reloj quedará conectado con esta biblioteca compartida. La beta 0.3.0 intercambia el progreso cuando pulsas Sincronizar en el reloj.'
-    : ui.watch?.progressLinked
-      ? 'El reloj intercambia el progreso con la biblioteca compartida vinculada.'
-      : 'Para compartir el progreso, vincula una biblioteca compartida antes de enviar episodios.';
-  picker.append(element('p', progressHint, 'muted'));
-  for (const [index, source] of sources.entries()) {
-    const details = element('details', undefined, 'watch-source');
-    details.append(element('summary', `${source.name} · ${source.label}`));
-    for (const [episodeIndex, episode] of source.episodes.entries()) {
-      const label = element('label', undefined, 'watch-entry');
-      const checkbox = element('input');
-      checkbox.type = 'checkbox';
-      checkbox.name = `source-${index}`;
-      checkbox.value = String(episodeIndex);
-      if (source.label === 'Playlist' && source.name.trim().toLocaleLowerCase('es') === 'correr') checkbox.checked = true;
-      label.append(checkbox, element('span', episode.title));
-      details.append(label);
-    }
-    picker.append(details);
-  }
-  if (!sources.length) {
-    picker.append(element('p', 'Sigue un podcast o añade episodios a una playlist para poder enviarlos.', 'muted'));
-    return [card, picker];
-  }
-  const submit = button('Enviar al reloj', () => {});
-  submit.type = 'submit';
-  picker.append(submit);
-  picker.addEventListener('submit', async event => {
-    event.preventDefault();
-    const data = new FormData(picker);
-    const selected = sources.map((source, index) => ({ name: source.name, episodes: data.getAll(`source-${index}`).map(i => source.episodes[Number(i)]) })).filter(source => source.episodes.length);
-    if (!selected.length) return notice('Selecciona al menos un episodio.', true);
-    submit.disabled = true;
-    try {
-      const result = await sendToWatch(selected, sync.status().code);
-      ui.watch = { lists: selected.map(source => ({ name: source.name })), total: result.total, lastSyncAt: null, progressLinked: result.progressLinked };
-      if (ui.view === 'watch') {
-        render();
-        notice(`${result.total} episodios enviados. Pulsa Sincronizar en el reloj.`);
-      }
-    } catch (error) {
-      if (ui.view === 'watch') notice(message(error, 'No se pudo enviar la selección.'), true);
-    } finally { submit.disabled = false; }
-  });
-  return [card, picker];
+  card.append(element('h2', 'Reloj vinculado'), status, element('p', 'Para enviar episodios, abre la playlist Correr y pulsa Sincronizar con el reloj.', 'muted'), controls);
+  return [card];
 }
 
 function render() {

@@ -32,15 +32,11 @@ Para compilar el APK en Windows hacen falta JDK 17, Android SDK Platform 35, Bui
 
 ## Enviar episodios al Forerunner 970
 
-Desde la versión 0.2.0, abre **Podcast Prueba** en el reloj y selecciona **Vincular con la web** con el Wi-Fi configurado. Vuelve a abrir el proveedor y copia el código que aparece. El código caduca en 15 minutos y se usa una sola vez.
+Vincula la misma biblioteca compartida en Configuración de la web y de cada móvil u ordenador. Si el reloj ya está vinculado a un equipo, abre Garmin en ese equipo después de conectar la biblioteca: el reloj se asociará a ella y estará disponible en los otros equipos. Si no está vinculado, genera un código en el reloj y úsalo una vez en Garmin desde un equipo que ya tenga la biblioteca conectada.
 
-En la [web](https://eduardocvk.github.io/podcast/), entra en **Garmin → Introducir código**. Elige hasta doce episodios de un máximo de tres podcasts o playlists y pulsa **Enviar al reloj**. Después pulsa **Sincronizar** en el 970. Al acabar puedes abrir una lista en el reloj y escuchar sus episodios sin conexión. Si un episodio aparece en dos listas, el reloj guarda el audio una sola vez. Desde la web, **Actualizar estado** indica si el reloj ha confirmado la descarga.
+Abre la playlist **Correr** y pulsa **Sincronizar con el reloj**. El envío sustituye la selección anterior y admite hasta 12 episodios con audio compatible HTTPS. Los archivos locales del móvil no pueden enviarse. En el reloj, pulsa **Sincronizar** por Wi-Fi para descargar y actualizar el progreso. La pantalla Garmin permite consultar el estado y gestionar la vinculación.
 
-La beta 0.3.0 intercambia el punto de escucha y el estado de episodio escuchado de la selección. Vincula primero la biblioteca compartida en la web y Android. Desde esa web, envía los episodios y pulsa **Sincronizar** en el reloj antes de empezar. Cuando termines de escuchar, sincroniza de nuevo por Wi-Fi. El progreso aparece cuando la biblioteca de Android o de la web vuelve a sincronizarse. Si ya tenías una selección en la beta anterior, envíala de nuevo desde la web actualizada para habilitar el progreso.
-
-El envío sustituye la selección anterior. Si falla una descarga, el reloj conserva la selección anterior y puede reaprovechar archivos al reintentar. El progreso de escucha se guarda en el reloj. El envío lleva la selección de la web a Garmin y devuelve el estado de descarga a la web.
-
-El código del servicio está en `backend/watch-sync/`. Separa la clave del navegador de la del reloj y guarda sus huellas en tablas de acceso restringido. Los archivos de audio se descargan directamente desde el editor del podcast.
+El progreso se intercambia a través de la biblioteca compartida. Si una descarga falla, el reloj conserva la selección anterior y puede reaprovechar archivos al reintentar. El código de backend/watch-sync protege los canales mediante la huella de la clave del reloj y la huella del código de biblioteca; el audio se descarga desde el editor del podcast.
 
 ## Prototipo 0.1.0 para Forerunner 970
 
