@@ -101,7 +101,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Elegir qué listas van al reloj | Primera versión | Verificado en web | Selección de hasta tres podcasts o playlists y doce episodios. Verificados web y servicio. |
 | Descargar al reloj por Wi‑Fi | Probar en Garmin | Por probar en reloj | Incluido en el IQ 0.3.0. Falta descargar en el 970 físico. |
 | Escuchar offline sin el móvil | Probar en Garmin | Por probar en reloj | Reproductor nativo preparado. Falta prueba en el 970 físico. |
-| Ver listas y episodios en el reloj | Primera versión | Por probar en reloj | Menú implementado y compilado. Falta prueba en el 970 físico. |
+| Ver listas y episodios en el reloj | Primera versión | Por probar en reloj | Beta 0.3.3. Apartado Playlists y estados de descarga y reanudación. Falta probar en el 970 físico. |
 | Actualizar las listas manualmente | Primera versión | Por probar en reloj | Botón Sincronizar en el reloj. El servicio acepta y confirma la selección. |
 | Aviso de episodios pendientes | Probar en Garmin | Parcial | La web indica si hay una selección pendiente. Falta un aviso automático en Garmin. |
 | Descarga automática en Garmin | Probar en Garmin | Pendiente | Comprobar cuándo permite el reloj iniciar una descarga y qué interacción exige. |
