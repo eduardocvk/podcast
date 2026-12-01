@@ -78,6 +78,10 @@ const compactActions = new Map([
   ['Descargado', '✓'], ['En descarga', '…'], ['Reintentar descarga', '↻'],
   ['Subir', '↑'], ['Bajar', '↓'], ['Quitar', '×'],
   ['Episodios', '☷'], ['Dejar de seguir', '−'], ['Renombrar', '✎'],
+  ['Biblioteca', '▥'], ['Mis playlists', '☷'], ['Abrir', '›'],
+  ['Seguir', '+'], ['Ver episodios', '☷'], ['Actualizar', '↻'],
+  ['Actualizar carpeta', '↻'], ['Añadir carpeta de audio', '▱'], ['Cambiar carpeta de audio', '▱'],
+  ['Añadir archivos de audio', '＋'], ['Quitar descarga', '×'], ['Ordenar', '⇅'],
 ]);
 
 const iconPaths = {
@@ -91,6 +95,10 @@ const iconPaths = {
   '▥': 'M4 5h4v14H4zm7 0h4v14h-4zm7 1 3-1 2 13-3 1z',
   '☷': 'M8 6h12M8 12h12M8 18h8M4 6h.01M4 12h.01M4 18h.01',
   '◉': 'M8 7V5h8v2m-8 10v2h8v-2M7 7h10v10H7zM10 12l1 1 3-3',
+  '⌃': 'm6 15 6-6 6 6', '⌄': 'm6 9 6 6 6-6',
+  '↷': 'm16 5 4 4-4 4m4-4h-9a5 5 0 000 10h2', '›': 'm9 6 6 6-6 6',
+  '▱': 'M3 19V6h7l2 3h9v10zM3 10h18', '＋': 'M5 5h8l5 5v9H5zm7 7v5m-2-2h4',
+  '⇅': 'M8 19V5L5 8m11-3v14l3-3',
 };
 
 function addIcon(control, glyph) {
@@ -1005,10 +1013,36 @@ function libraryOptions() {
 }
 
 $('connection').onclick = libraryOptions;
-document.querySelectorAll('nav [data-glyph], #player-close').forEach(control => {
-  control.setAttribute('aria-label', control.textContent.trim());
+document.querySelectorAll('nav [data-glyph], #player [data-glyph]:not(#native-player-toggle)').forEach(control => {
+  if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label', control.textContent.trim());
+  control.title = control.getAttribute('aria-label');
   addIcon(control, control.dataset.glyph);
 });
+const playerPanel = $('player');
+function expandPlayer(expanded, focus = true) {
+  if (expanded && playerPanel.hidden) return;
+  playerPanel.classList.toggle('expanded', expanded);
+  document.body.classList.toggle('player-expanded', expanded);
+  document.querySelectorAll('body > .top, body > .shell').forEach(region => { region.inert = expanded; });
+  $('player-expand').hidden = expanded;
+  $('player-expand').setAttribute('aria-expanded', String(expanded));
+  $('player-collapse').hidden = !expanded;
+  if (focus && !playerPanel.hidden) $(expanded ? 'player-collapse' : 'player-expand').focus();
+}
+$('player-expand').onclick = () => expandPlayer(true);
+$('player-collapse').onclick = () => expandPlayer(false);
+playerPanel.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && playerPanel.classList.contains('expanded')) {
+    event.preventDefault();
+    expandPlayer(false);
+  }
+});
+new MutationObserver(() => {
+  if (playerPanel.hidden && playerPanel.classList.contains('expanded')) {
+    expandPlayer(false, false);
+    $('title').focus({ preventScroll: true });
+  }
+}).observe(playerPanel, { attributes: true, attributeFilter: ['hidden'] });
 window.addEventListener('podcast-listening-change', event => sync.schedule(event.detail.immediate ? 1000 : 15000));
 $('connection').textContent = sync.status().code ? 'Biblioteca compartida' : 'Biblioteca local';
 

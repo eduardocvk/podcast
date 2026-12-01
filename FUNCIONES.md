@@ -36,6 +36,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Buscar podcasts por nombre | Primera versión | Verificado en web | Búsqueda en el catálogo, con comprobación en GitHub Pages. |
 | Novedades diarias | Primera versión | Parcial | Actualización automática al abrir Novedades si han pasado 24 h. También se puede actualizar a mano. |
 | Ficha de programa y episodios | Primera versión | Parcial | Portada grande y acciones compactas. Android 0.11.1 reserva el espacio de las barras del sistema. |
+| Vista ampliada del reproductor | Primera versión | Verificado en web | Portada, progreso y controles existentes, con opción de minimizar sin pausar. Incluida en Android 0.12.0. |
 | Filtros de episodios | Primera versión | Por probar en Android | Filtros de escucha probados en web. Android 0.3.0 incluye el filtro Descargados. |
 | Buscar dentro de tus podcasts | Después | Pendiente | Buscar títulos y descripciones de episodios en tu biblioteca. |
 | Avisos de episodios nuevos | Después | Pendiente | Resumen diario o avisos por programa. ¿Qué podcasts merecen un aviso? |
