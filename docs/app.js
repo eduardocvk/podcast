@@ -8,6 +8,16 @@ import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreL
 const $ = id => document.getElementById(id);
 const ui = { view: 'discover', selected: null, query: '', results: null, searching: false };
 let library = readLibrary();
+function ensureDefaultLists(value) {
+  for (const name of ['Global', 'Garmin']) {
+    if (!value.playlists.some(list => list.name.trim().toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) {
+      value.playlists.push({ id: `podcast-default-${name.toLowerCase()}`, name, entries: [] });
+    }
+  }
+  return value;
+}
+ensureDefaultLists(library);
+saveLibrary(library);
 let dialogAction;
 let searchVersion = 0;
 let refreshingNews = false;
@@ -37,10 +47,10 @@ function applySharedLibrary(snapshot) {
   const art = new Map([...library.playlists.flatMap(list => list.entries), ...history]
     .filter(episode => episode.artwork).map(episode => [episode.key, episode.artwork]));
   const withArtwork = entry => art.has(entry.key) ? { ...entry, artwork: art.get(entry.key) } : entry;
-  const next = validateLibrary({
+  const next = ensureDefaultLists(validateLibrary({
     podcasts: snapshot.podcasts.map(podcast => ({ ...podcast, artwork: cached.get(podcast.feed)?.artwork, episodes: cached.get(podcast.feed)?.episodes || [] })),
     playlists: restoreLocalAudio(snapshot.playlists.map(list => ({ ...list, entries: list.entries.map(withArtwork) })), library.playlists),
-  });
+  }));
   saveLibrary(next);
   try { replaceListeningHistory([...snapshot.history.map(withArtwork), ...history.filter(isLocalAudio)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 250)); }
   catch (error) { saveLibrary(library); throw error; }
@@ -232,6 +242,7 @@ function choosePlaylist(podcast, episode) {
     option.value = list.id;
     select.append(option);
   }
+  select.value = library.playlists.find(list => list.name.toLocaleLowerCase('es') === 'global')?.id || select.value;
   const label = element('label', 'Playlist');
   label.append(select);
   const create = button('Crear una playlist', () => playlistDialog(null, podcast, episode));
@@ -660,10 +671,35 @@ function listView(list) {
       });
       render();
     }));
+    const transfer = button('Mover a otra playlist', () => {
+      const label = element('label', 'Playlist de destino');
+      const select = element('select');
+      select.name = 'target';
+      for (const target of library.playlists.filter(item => item.id !== list.id)) {
+        const option = element('option', target.name);
+        option.value = target.id;
+        select.append(option);
+      }
+      if (!select.options.length) return notice('Crea otra playlist para mover el episodio.', true);
+      label.append(select);
+      openDialog('Mover episodio', [label], data => {
+        persist(next => {
+          const source = next.playlists.find(item => item.id === list.id);
+          const target = next.playlists.find(item => item.id === data.get('target'));
+          if (!source || !target) throw new Error('La playlist ya no existe.');
+          if (target.entries.some(item => item.key === episode.key)) throw new Error('El episodio ya está en la playlist de destino.');
+          if (target.entries.length >= 500) throw new Error('La playlist de destino está llena.');
+          target.entries.push(episode);
+          source.entries = source.entries.filter(item => item.key !== episode.key);
+        });
+        render();
+        notice('Episodio movido.');
+      }, 'Mover');
+    });
     for (const [control, label] of [[up, 'Subir'], [down, 'Bajar'], [remove, 'Quitar']]) control.setAttribute('aria-label', `${label} ${episode.title}`);
     const record = progress.get(episode.key);
     const item = row(episode.title, [episode.podcast, episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
-      [...listeningActions(episode, list.entries, index, record), up, down, remove], { marker: String(index + 1), episode: true, artwork: episodeArtwork(episode) });
+      [...listeningActions(episode, list.entries, index, record), transfer, up, down, remove], { marker: String(index + 1), episode: true, artwork: episodeArtwork(episode) });
     const handle = button('Arrastrar para ordenar', () => {}, 'drag-handle');
     handle.textContent = '⠿';
     handle.setAttribute('aria-label', `Arrastrar ${episode.title} para ordenar`);
@@ -820,6 +856,7 @@ function watchView() {
       checkbox.type = 'checkbox';
       checkbox.name = `source-${index}`;
       checkbox.value = String(episodeIndex);
+      if (source.label === 'Playlist' && source.name.toLocaleLowerCase('es') === 'garmin') checkbox.checked = true;
       label.append(checkbox, element('span', episode.title));
       details.append(label);
     }
@@ -890,6 +927,8 @@ function render() {
   $('subtitle').textContent = subtitle;
   $('primary').hidden = !action;
   $('primary').textContent = action || '';
+  $('primary').classList.toggle('refresh-icon', ui.view === 'news');
+  $('primary').setAttribute('aria-label', action || '');
   $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
   $('content').className = 'stack';
@@ -1054,6 +1093,17 @@ function libraryOptions() {
 }
 
 $('connection').onclick = libraryOptions;
+let newsTouch = null;
+window.addEventListener('touchstart', event => {
+  if (ui.view === 'news' && window.scrollY === 0 && event.touches.length === 1) newsTouch = event.touches[0].clientY;
+}, { passive: true });
+window.addEventListener('touchend', event => {
+  if (newsTouch !== null && ui.view === 'news' && window.scrollY === 0 &&
+      event.changedTouches[0].clientY - newsTouch > 90) {
+    void refreshNews(true).catch(error => notice(message(error, 'No se pudieron consultar las novedades.'), true));
+  }
+  newsTouch = null;
+}, { passive: true });
 document.querySelectorAll('nav [data-glyph], #player [data-glyph]:not(#native-player-toggle)').forEach(control => {
   if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label', control.textContent.trim());
   control.title = control.getAttribute('aria-label');
