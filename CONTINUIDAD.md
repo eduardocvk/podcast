@@ -2,6 +2,8 @@
 
 ## Punto de partida
 
+Web y Android **0.10.0** permiten ordenar Biblioteca por nombre o por la fecha del último episodio. La preferencia se guarda en cada navegador o móvil. Biblioteca consulta los feeds con el intervalo diario existente y deja al final los podcasts cuya fecha se desconoce.
+
 La web muestra portadas del catálogo y los feeds en Explorar, Biblioteca, episodios y playlists. Cada suscripción tiene una acción **Dejar de seguir** que conserva sus episodios en las playlists. Las portadas HTTPS se guardan en la caché local de la biblioteca y pueden recuperarse al consultar los feeds.
 
 Android **0.9.0** y la web importan suscripciones OPML y playlists M3U de Podcast Addict. La beta Garmin **0.3.2** muestra el código en la pantalla final de sincronización y en el menú mientras esté vigente. La beta 0.3.2 se envió a Connect IQ Developer con autorización para aceptar las condiciones. La ficha muestra **BETA 0.3.2** y **App pending**. Queda probarla en el 970 físico. El usuario solicita subir cada nueva beta a esta ficha.
@@ -49,7 +51,7 @@ Android en PowerShell, desde la raíz. Sustituye la ruta del almacén de firma p
 ./android/build.ps1 -Platform "$env:ANDROID_SDK_ROOT/platforms/android-35" `
   -BuildTools "$env:ANDROID_SDK_ROOT/build-tools/35.0.0" `
   -SigningKey 'C:/ruta/privada/podcast-android.keystore' `
-  -Output "$PWD/Podcast-Android-0.9.0.apk"
+  -Output "$PWD/Podcast-Android-0.10.0.apk"
 ```
 
 El script empaqueta el mismo contenido de `docs/`, firma el APK y verifica su firma. Para la siguiente versión aumenta `versionCode` y ajusta `versionName` en `android/src/main/AndroidManifest.xml`.

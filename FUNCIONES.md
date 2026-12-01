@@ -31,6 +31,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
 | Seguir y dejar de seguir podcasts | Primera versión | Verificado en web | Las suscripciones se comparten al vincular la biblioteca. |
+| Ordenar la biblioteca de suscripciones | Primera versión | Verificado en web | Por nombre o fecha del último episodio, con la preferencia guardada. Incluido en Android 0.10.0. |
 | Añadir un podcast por RSS | Primera versión | Verificado en web | RSS público por HTTPS. En web depende de que el editor permita la consulta. |
 | Buscar podcasts por nombre | Primera versión | Verificado en web | Búsqueda en el catálogo, con comprobación en GitHub Pages. |
 | Novedades diarias | Primera versión | Parcial | Actualización automática al abrir Novedades si han pasado 24 h. También se puede actualizar a mano. |

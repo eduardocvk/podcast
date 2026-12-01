@@ -14,6 +14,7 @@ let refreshingNews = false;
 const lastChecked = new Map();
 const inFlightFeeds = new Map();
 const refreshKey = 'podcast-last-daily-refresh-v1';
+const libraryOrderKey = 'podcast-library-order-v1';
 const day = 24 * 60 * 60 * 1000;
 let downloadPoll;
 const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); };
@@ -302,14 +303,17 @@ function refreshFeed(podcast) {
   return request;
 }
 
-async function refreshNews(manual = false, onlyArtwork = false) {
+async function refreshNews(manual = false, fromLibrary = false) {
   if (refreshingNews || !library.podcasts.length) return;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(refreshKey)) || {}; } catch { /* Refresh the available subscriptions. */ }
   const now = Date.now();
   const subscribed = [...library.podcasts];
-  const due = subscribed.filter(podcast => onlyArtwork ? !podcast.artwork && !lastChecked.has(podcast.feed) :
-    manual || !podcast.episodes.length || now - Math.max(saved[podcast.feed] || 0, lastChecked.get(podcast.feed) || 0) >= day);
+  const due = subscribed.filter(podcast => {
+    const checked = Math.max(saved[podcast.feed] || 0, lastChecked.get(podcast.feed) || 0);
+    return manual || now - checked >= day || (!fromLibrary && !podcast.episodes.length) ||
+      (fromLibrary && !podcast.artwork && !lastChecked.has(podcast.feed));
+  });
   if (!due.length) return;
   refreshingNews = true;
   if (ui.view === 'news') { render(); notice('Buscando episodios nuevos…'); }
@@ -319,7 +323,7 @@ async function refreshNews(manual = false, onlyArtwork = false) {
     while (index < due.length) {
       const podcast = due[index++];
       try { await refreshFeed(podcast); } catch { failed++; }
-      if (onlyArtwork) lastChecked.set(podcast.feed, Date.now());
+      if (fromLibrary) lastChecked.set(podcast.feed, Date.now());
       // Avoid repeatedly requesting a broken feed on every visit to Novedades.
       saved[podcast.feed] = Date.now();
     }
@@ -334,7 +338,11 @@ async function refreshNews(manual = false, onlyArtwork = false) {
       render();
       notice(failed ? `${failed} ${failed === 1 ? 'feed no respondió' : 'feeds no respondieron'}. Se conservan los episodios disponibles.` : 'Novedades actualizadas.', failed > 0);
     }
-    if (ui.view === 'library') render();
+    if (ui.view === 'library') {
+      const focused = document.activeElement?.id === 'library-order';
+      render();
+      if (focused && !($('dialog').open)) $('library-order')?.focus();
+    }
   }
 }
 
@@ -467,12 +475,42 @@ function playlists() {
 }
 
 function collection() {
-  return panelRows(library.podcasts.map(podcast => {
+  const order = localStorage.getItem(libraryOrderKey) === 'recent' ? 'recent' : 'title';
+  const label = element('label', 'Ordenar biblioteca', 'episode-filter');
+  const select = element('select');
+  select.id = 'library-order';
+  for (const [value, title] of [['title', 'Nombre (A–Z)'], ['recent', 'Episodio más reciente']]) {
+    const option = element('option', title);
+    option.value = value;
+    select.append(option);
+  }
+  select.value = order;
+  select.onchange = () => {
+    localStorage.setItem(libraryOrderKey, select.value);
+    render();
+    $('library-order')?.focus();
+  };
+  label.append(select);
+  const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+  const podcasts = library.podcasts.map(podcast => ({
+    podcast,
+    latest: order === 'recent' ? podcast.episodes.reduce((latest, episode) => {
+      const date = Date.parse(episode.date);
+      return Number.isFinite(date) ? Math.max(latest, date) : latest;
+    }, -Infinity) : -Infinity,
+  }));
+  podcasts.sort((a, b) => (order === 'recent' ? b.latest - a.latest : 0) ||
+    collator.compare(a.podcast.title, b.podcast.title) || a.podcast.feed.localeCompare(b.podcast.feed));
+  const rows = panelRows(podcasts.map(({ podcast }) => {
     const open = () => changeView('podcast', podcast.feed);
     return row(podcast.title, podcast.author || `${podcast.episodes.length} episodios`,
       [button('Episodios', open), unfollowButton(podcast)],
       { marker: podcast.title[0]?.toUpperCase(), artwork: podcast.artwork, onSelect: open });
   }), 'Sigue un podcast desde Explorar para ver aquí sus episodios.');
+  if (!podcasts.length) return [rows];
+  const controls = element('div', undefined, 'row-actions back');
+  controls.append(label);
+  return [controls, rows];
 }
 
 function unfollowButton(podcast) {
@@ -728,7 +766,7 @@ function render() {
   const sections = {
     discover: ['Encuentra tu próximo podcast', 'Busca por nombre o añade un feed RSS.', discover],
     news: ['Novedades', 'Episodios recientes de los podcasts que sigues.', newsView, 'Actualizar', run(() => refreshNews(true))],
-    library: ['Biblioteca', 'Tus podcasts y sus episodios.', () => [collection()]],
+    library: ['Biblioteca', 'Tus podcasts y sus episodios.', collection],
     playlists: ['Mis playlists', 'Prepara una lista para cada momento.', () => [playlists()], 'Nueva playlist', () => playlistDialog()],
     podcast: podcast && [podcast.title, podcast.author || `${podcast.episodes.length} episodios`, () => podcastView(podcast), 'Actualizar', run(async () => {
       await refreshFeed(podcast);
