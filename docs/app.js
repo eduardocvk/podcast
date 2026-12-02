@@ -1019,7 +1019,7 @@ function render() {
     discover: ['Encuentra tu próximo podcast', 'Busca por nombre o añade un feed RSS.', discover],
     news: ['Novedades', '', newsView, 'Actualizar', run(() => refreshNews(true))],
     library: ['Biblioteca', '', collection],
-    playlists: ['Mis playlists', 'Prepara una lista para cada momento.', () => [playlists()], 'Nueva playlist', () => playlistDialog()],
+    playlists: ['Mis playlists', '', () => [playlists()], 'Nueva playlist', () => playlistDialog()],
     podcast: podcast && [podcast.title, podcast.author || `${podcast.episodes.length} episodios`, () => podcastView(podcast), 'Actualizar', run(async () => {
       await refreshFeed(podcast);
       render();
