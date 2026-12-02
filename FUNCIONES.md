@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Web y Android. Global permite mover un episodio a Correr con un gesto completo a la derecha y quitarlo de Global con un gesto completo a la izquierda. Terminar de escuchar un episodio retira su descarga del dispositivo.
+
 Web y Android. Las descargas añaden el episodio a la playlist elegida en Configuración → Descargas. Las pestañas están en la parte superior de Playlists, Novedades muestra hasta tres líneas por título y las descargas terminadas indican el tamaño. Desliza desde el minirreproductor para ampliarlo. Desde la parte superior del reproductor ampliado desliza hacia abajo para minimizarlo. La velocidad queda a la derecha de los mandos.
 
 Web. Correr queda protegida y tiene primero el botón destacado «Sincronizar con el reloj». En Biblioteca, cada capítulo muestra a la derecha los accesos directos para escuchar, marcar, descargar y añadir a una playlist. Toca la portada para abrir el podcast. El selector de orden está junto al título de Biblioteca, y la vinculación del reloj está en Configuración → Garmin. Biblioteca se abre al iniciar. En Explorar, el botón «RSS» abre el formulario para añadir un feed.

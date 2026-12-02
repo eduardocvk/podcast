@@ -215,6 +215,14 @@ nav button:not(:has(.control-icon))::before,.compact-action:not(:has(.control-ic
 .playlist-rows .selected-episode{box-shadow:inset 0 0 0 2px #38908f}
 .playlist-rows .dragging{z-index:9;background:var(--surface);box-shadow:0 6px 20px #0005;pointer-events:none}
 .playlist-rows .drop-target{box-shadow:inset 0 2px #38908f}
+.playlist-rows .playlist-swipeable{display:block;padding:0;touch-action:pan-y pinch-zoom}
+.playlist-swipe-contents{position:relative;display:grid;grid-template-columns:26px auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 0}
+.playlist-swipeable[data-swipe]{overflow:hidden}
+.playlist-swipeable[data-swipe] .playlist-swipe-contents{background:var(--surface);user-select:none}
+.playlist-swipe-cue{display:none;position:absolute;inset:0;align-items:center;padding:0 12px;color:#fff;font-size:.81rem;font-weight:700;pointer-events:none}
+.playlist-swipeable[data-swipe=move] .playlist-swipe-cue{display:flex;background:#21716b}
+.playlist-swipeable[data-swipe=remove] .playlist-swipe-cue{display:flex;justify-content:flex-end;background:#a5363e}
+.playlist-swipeable.swipe-ready .playlist-swipe-cue{font-weight:850}
 .detail-heading{justify-content:flex-start;align-items:flex-start;gap:6px}
 #episode-back{color:inherit;background:transparent;border-color:transparent;flex:none}
 .episode-detail img{display:block;width:min(100%,360px);aspect-ratio:1;object-fit:cover;border-radius:18px;margin:0 auto 18px}

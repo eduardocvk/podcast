@@ -1,6 +1,6 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration } from './library.js?v=19';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=20';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
-import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed } from './player.js?v=18';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed } from './player.js?v=19';
 import { createNativePlayer } from './native-player.js?v=17';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=6';
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=9';
@@ -34,7 +34,11 @@ let downloadPoll;
 let checkingDurations = false;
 const attemptedDurations = new Set();
 const durationFeedRequests = new Map();
-const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); };
+const nativePlayback = typeof window.PodcastPlayback?.load === 'function';
+const onListeningChange = () => {
+  if (nativePlayback && downloadsAvailable) refreshDownloads();
+  if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render();
+};
 let watchLibraryCode;
 const sync = createLibrarySync({
   getSnapshot: () => librarySnapshot(library, listeningHistory()),
@@ -47,10 +51,20 @@ const sync = createLibrarySync({
   },
 });
 
-const player = typeof window.PodcastPlayback?.load === 'function'
+const player = nativePlayback
   ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio,
     (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)), removeFinishedEpisodes, episodePresentation)
-  : createPlayer(onListeningChange, playbackAudio, rememberDuration, removeFinishedEpisodes);
+  : createPlayer(onListeningChange, playbackAudio, rememberDuration, finishBrowserEpisodes);
+
+function finishBrowserEpisodes(records) {
+  for (const record of records) {
+    const download = downloadFor(record);
+    if (download?.state === 'ready') {
+      void removeDownload(download.id).catch(() => notice('No se pudo borrar el episodio terminado de Descargas.', true));
+    }
+  }
+  removeFinishedEpisodes(records);
+}
 
 function removeFinishedEpisodes(records) {
   const relevant = records.filter(record => record.playlistId &&
@@ -287,10 +301,6 @@ $('dialog-form').addEventListener('submit', async event => {
   }
 });
 $('dialog').addEventListener('cancel', event => { if ($('confirm-dialog').disabled) event.preventDefault(); });
-
-function isRunningPlaylist(list) {
-  return list.name.trim().toLocaleLowerCase('es') === 'correr';
-}
 
 function playlistDialog(list = null, podcast = null, episode = null) {
   openDialog(list ? 'Renombrar playlist' : 'Nueva playlist', [input('name', 'Nombre', {
@@ -1035,7 +1045,71 @@ function updatePlaylistPlayback() {
 }
 new MutationObserver(updatePlaylistPlayback).observe($('player'), { attributes: true, subtree: true, attributeFilter: ['hidden', 'data-episode-key', 'data-glyph'] });
 for (const event of ['play', 'pause', 'ended']) $('player-audio').addEventListener(event, updatePlaylistPlayback);
+
+function enableGlobalSwipe(row, listId, key) {
+  const contents = element('div', undefined, 'playlist-swipe-contents');
+  contents.append(...row.childNodes);
+  const cue = element('div', undefined, 'playlist-swipe-cue');
+  cue.setAttribute('aria-hidden', 'true');
+  row.append(cue, contents);
+  row.classList.add('playlist-swipeable');
+  let gesture;
+  let suppressClickUntil = 0;
+
+  row.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || selectedEpisodes.size ||
+        event.target.closest('.drag-handle, .row-actions')) return;
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, bounds: row.getBoundingClientRect() };
+  });
+  row.addEventListener('pointermove', event => {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.active) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { gesture = null; return; }
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      gesture.active = true;
+      row.setPointerCapture(event.pointerId);
+    }
+    const { width } = gesture.bounds;
+    const towardCorrer = dx > 0;
+    gesture.ready = completesPlaylistSwipe(gesture.bounds, gesture.x, event.clientX);
+    gesture.towardCorrer = towardCorrer;
+    row.dataset.swipe = towardCorrer ? 'move' : 'remove';
+    row.classList.toggle('swipe-ready', gesture.ready);
+    cue.textContent = towardCorrer ? '→  Mover a Correr' : 'Quitar de Global  ×';
+    contents.style.transform = `translateX(${Math.min(width, Math.max(-width, dx))}px)`;
+  });
+  function finish(event, cancelled) {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const { active, ready, towardCorrer } = gesture;
+    gesture = null;
+    if (!active) return;
+    suppressClickUntil = performance.now() + 300;
+    delete row.dataset.swipe;
+    row.classList.remove('swipe-ready');
+    contents.style.transform = '';
+    if (cancelled || !ready) return;
+    try {
+      persist(next => applyGlobalSwipe(next, listId, key, towardCorrer));
+      render();
+      notice(towardCorrer ? 'Episodio movido a Correr.' : 'Episodio quitado de Global.');
+    } catch (error) {
+      notice(message(error, 'No se pudo actualizar Global.'), true);
+    }
+  }
+  row.addEventListener('pointerup', event => finish(event, false));
+  row.addEventListener('pointercancel', event => finish(event, true));
+  row.addEventListener('lostpointercapture', event => finish(event, true));
+  row.addEventListener('click', event => {
+    if (performance.now() >= suppressClickUntil) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+}
+
 function listView(list) {
+  const isGlobal = list.name.trim().toLocaleLowerCase('es') === 'global';
   const tabs = element('div', undefined, 'playlist-tabs');
   tabs.setAttribute('aria-label', 'Playlists');
   for (const target of library.playlists) {
@@ -1094,7 +1168,7 @@ function listView(list) {
     controls.append(button(linked ? 'Cambiar carpeta de audio' : 'Añadir carpeta de audio', () => window.PodcastFiles.pickAudioFolder(list.id)));
     if (linked) controls.append(button('Actualizar carpeta', () => window.PodcastFiles.refreshAudioFolder(list.id)));
   }
-  if (list.name.trim().toLowerCase() === 'global' && list.entries.some(entry => episodeDuration(entry) === null)) {
+  if (isGlobal && list.entries.some(entry => episodeDuration(entry) === null)) {
     const check = button(checkingDurations ? 'Consultando duraciones…' : 'Consultar duraciones', run(() => checkPlaylistDurations(list)));
     check.id = 'check-playlist-durations';
     check.disabled = checkingDurations;
@@ -1273,6 +1347,7 @@ function listView(list) {
     });
     item.dataset.episodeKey = episode.key;
     item.prepend(handle);
+    if (isGlobal) enableGlobalSwipe(item, list.id, episode.key);
     return item;
   });
   const rows = panelRows(items, 'Abre un podcast desde Explorar o Biblioteca y añade sus episodios a esta playlist.');

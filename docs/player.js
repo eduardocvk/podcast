@@ -184,7 +184,15 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     saveProgress(current, 0, true);
     onFinished([current]);
     onListeningChange();
-    if (index + 1 < queue.length) { index += 1; activate(false); }
+    if (index + 1 < queue.length) {
+      index += 1;
+      activate(false);
+    } else if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+      get('player-show').textContent = current.podcast;
+      audio.src = current.audio;
+    }
   });
   window.addEventListener('pagehide', () => store(true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) store(true); });

@@ -124,6 +124,31 @@ export function newPlaylist(library, name) {
   return list;
 }
 
+export function isRunningPlaylist(list) {
+  return list.name.trim().toLocaleLowerCase('es') === 'correr';
+}
+
+export function completesPlaylistSwipe(bounds, startX, endX) {
+  const { width, left, right } = bounds;
+  const distance = Math.abs(endX - startX);
+  const reachesEdge = endX > startX ? endX >= right - 8 : endX <= left + 8;
+  return distance >= width * .72 || (reachesEdge && distance >= width * .32);
+}
+
+export function applyGlobalSwipe(library, listId, key, towardCorrer) {
+  const global = library.playlists.find(list => list.id === listId && list.name.trim().toLocaleLowerCase('es') === 'global');
+  const entry = global?.entries.find(item => item.key === key);
+  if (!entry) throw new Error('El episodio ya no está en Global.');
+  if (towardCorrer) {
+    const target = library.playlists.find(isRunningPlaylist) || newPlaylist(library, 'Correr');
+    if (!target.entries.some(item => item.key === key || item.audio === entry.audio)) {
+      if (target.entries.length >= 500) throw new Error('Correr está llena.');
+      target.entries.push(entry);
+    }
+  }
+  global.entries = global.entries.filter(item => item.key !== key);
+}
+
 export function addEpisode(list, podcast, episode) {
   const key = JSON.stringify([podcast.feed, episode.id]);
   if (list.entries.some(item => item.key === key)) return false;
