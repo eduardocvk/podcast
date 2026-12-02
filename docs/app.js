@@ -8,7 +8,7 @@ import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreL
 const $ = id => document.getElementById(id);
 document.documentElement.dataset.theme = localStorage.getItem('podcast-theme') || 'light';
 document.documentElement.classList.toggle('android-app', location.hostname === 'podcast.local');
-const ui = { view: 'discover', selected: null, query: '', results: null, searching: false };
+const ui = { view: 'library', selected: null, query: '', results: null, searching: false };
 let library = readLibrary();
 function ensureDefaultLists(value) {
   for (const name of ['Global']) {
@@ -119,7 +119,7 @@ const compactActions = new Map([
   ['Actualizar carpeta', '↻'], ['Añadir carpeta de audio', '▱'], ['Cambiar carpeta de audio', '▱'],
   ['Añadir archivos de audio', '＋'], ['Quitar descarga', '×'], ['Ordenar', '⇅'], ['Eliminar lista', '⌫'],
   ['Añadir archivo de audio', '＋'], ['Cancelar descarga', '×'], ['Reintentar', '↻'],
-  ['Añadir por RSS', '+'], ['Crear una playlist', '+'], ['Mover a otra playlist', '⇄'],
+  ['Crear una playlist', '+'], ['Mover a otra playlist', '⇄'],
   ['Introducir código', '⌨'], ['Actualizar estado', '↻'], ['Desvincular', '×'], ['Vaciar selección', '⌫'],
   ['Sincronizar ahora', '↻'], ['Ver código privado', '◉'], ['Copiar código', '▢'],
   ['Desvincular este dispositivo', '×'], ['Eliminar biblioteca compartida', '⌫'],
@@ -842,7 +842,10 @@ function discover() {
   const submit = button('Buscar', () => {});
   submit.type = 'submit';
   submit.disabled = ui.searching;
-  controls.append(query, submit);
+  const rss = button('RSS', rssDialog, 'quiet rss-action');
+  rss.setAttribute('aria-label', 'Añadir por RSS');
+  rss.title = 'Añadir por RSS';
+  controls.append(query, submit, rss);
   field.htmlFor = query.id;
   search.append(field, controls);
   search.addEventListener('submit', async event => {
@@ -867,9 +870,6 @@ function discover() {
       }
     }
   });
-  const tools = element('div', undefined, 'tools');
-  tools.append(button('Añadir por RSS', rssDialog));
-  search.append(tools);
   const content = [search];
   if (ui.results) {
     content.push(panelRows(ui.results.map(podcast => {
@@ -1382,7 +1382,7 @@ function render() {
   const podcast = library.podcasts.find(item => item.feed === ui.selected);
   const detail = ui.episodeDetails;
   const sections = {
-    discover: ['Encuentra tu próximo podcast', 'Busca por nombre o añade un feed RSS.', discover],
+    discover: ['Encuentra tu próximo podcast', '', discover],
     news: detail ? [detail.title, episodePresentation(detail).podcast, () => episodeDetailView(detail, [detail])]
       : ['Novedades', '', newsView, 'Actualizar', run(() => refreshNews(true))],
     library: ['Biblioteca', '', collection],

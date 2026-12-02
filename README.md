@@ -24,7 +24,7 @@ Desde Android 0.5.0, al iniciar un episodio puedes salir de la app o bloquear el
 
 Las dos bibliotecas se combinan la primera vez. Si ambos dispositivos cambian una misma playlist, se conservan las adiciones de ambos. Si ambos modifican el orden a la vez, se usa el orden que llegó primero al servicio para los episodios comunes. Los archivos descargados siguen en cada móvil. Puedes desvincular un dispositivo sin borrar sus datos locales. El código de la API está en `backend/library-sync/`.
 
-Usa **Explorar** para buscar por nombre o pegar una URL RSS. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Importar o exportar JSON** permite guardar una copia con suscripciones, playlists e historial. Los archivos JSON anteriores también se pueden importar.
+La app abre **Biblioteca** al iniciar. Usa **Explorar** para buscar por nombre o pulsa **RSS** para añadir un feed. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Importar o exportar JSON** permite guardar una copia con suscripciones, playlists e historial. Los archivos JSON anteriores también se pueden importar.
 
 En web, la lectura directa de un RSS depende de que el editor permita peticiones desde otros orígenes. En la búsqueda por nombre, el sitio puede consultar los episodios disponibles en el catálogo como alternativa. Android puede leer feeds públicos HTTPS directamente.
 

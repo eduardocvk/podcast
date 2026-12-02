@@ -256,6 +256,8 @@ html[data-theme=dark] .playlist-tabs button[aria-current=true]{background:#284e5
 .episode-inline-actions .row-actions .compact-action{width:30px;height:34px;min-width:30px;min-height:34px;flex:0 0 30px;padding:0}
 .episode-inline-actions .control-icon{width:16px;height:16px}
 .library-covers .podcast-cover-button{min-height:42px;padding:0}
+.search:has(.rss-action){grid-template-columns:minmax(0,1fr) auto auto}
+.search .rss-action{font-size:.77rem;min-width:44px;padding:.3rem .55rem}
 .heading:has(.library-sort){justify-content:flex-start;align-items:center;gap:clamp(6px,2vw,16px)}
 .heading:has(.library-sort) h1{margin-bottom:0}
 .library-sort{display:flex;align-items:center;gap:5px;flex:none;font-size:.75rem;white-space:nowrap}

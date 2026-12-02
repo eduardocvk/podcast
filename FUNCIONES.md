@@ -1,6 +1,6 @@
 # Funciones de Podcast
 
-Web. Correr queda protegida y tiene primero el botón destacado «Sincronizar con el reloj». En Biblioteca, cada capítulo muestra a la derecha los accesos directos para escuchar, marcar, descargar y añadir a una playlist. Toca la portada para abrir el podcast. El selector de orden está junto al título de Biblioteca, y la vinculación del reloj está en Configuración → Garmin.
+Web. Correr queda protegida y tiene primero el botón destacado «Sincronizar con el reloj». En Biblioteca, cada capítulo muestra a la derecha los accesos directos para escuchar, marcar, descargar y añadir a una playlist. Toca la portada para abrir el podcast. El selector de orden está junto al título de Biblioteca, y la vinculación del reloj está en Configuración → Garmin. Biblioteca se abre al iniciar. En Explorar, el botón «RSS» abre el formulario para añadir un feed.
 
 Web. Novedades permite abrir la ficha y distingue «Añadido» de «Descargado». Los episodios terminados se distinguen en otras playlists. Los nombres largos de programa y episodio se desplazan en una sola línea, con soporte de reducción de movimiento.
 

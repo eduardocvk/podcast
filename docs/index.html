@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Total Podcast · Biblioteca</title>
   <link rel="icon" type="image/svg+xml" href="./total-podcast.svg">
-  <link rel="stylesheet" href="./style.css?v=31">
-  <script type="module" src="./app.js?v=42"></script>
+  <link rel="stylesheet" href="./style.css?v=32">
+  <script type="module" src="./app.js?v=43"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
@@ -18,15 +18,15 @@
   </div></header>
   <div class="wrap shell">
     <nav aria-label="Secciones de la biblioteca">
-      <button aria-current="page" data-view="discover" data-glyph="⌕">Explorar</button>
+      <button data-view="discover" data-glyph="⌕">Explorar</button>
       <button data-view="news" data-glyph="◷">Novedades</button>
-      <button data-view="library" data-glyph="▥">Biblioteca</button>
+      <button aria-current="page" data-view="library" data-glyph="▥">Biblioteca</button>
       <button data-view="playlists" data-glyph="☷">Playlists</button>
       <button data-view="downloads" data-glyph="⤓" id="downloads-nav" hidden>Descargas</button>
       <button data-view="settings" data-glyph="⚙">Configuración</button>
     </nav>
     <main id="main" aria-labelledby="title">
-      <header class="heading"><button id="episode-back" class="compact-action" type="button" aria-label="Volver a la playlist" hidden></button><div id="heading-cover" hidden></div><div id="heading-copy"><div class="heading-name"><button id="section-back" class="compact-action" type="button" hidden></button><h1 id="title" tabindex="-1">Encuentra tu próximo podcast</h1></div><p id="subtitle">Busca por nombre o añade un feed RSS.</p></div><button id="primary" hidden></button></header>
+      <header class="heading"><button id="episode-back" class="compact-action" type="button" aria-label="Volver a la playlist" hidden></button><div id="heading-cover" hidden></div><div id="heading-copy"><div class="heading-name"><button id="section-back" class="compact-action" type="button" hidden></button><h1 id="title" tabindex="-1">Biblioteca</h1></div><p id="subtitle" hidden></p></div><button id="primary" hidden></button></header>
       <div id="status" class="notice" role="status" hidden></div>
       <div id="content"></div>
     </main>
