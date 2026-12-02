@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Web, interfaz v41. Correr conserva su nombre y su lista, con «Sincronizar con el reloj» como primer botón destacado. En Biblioteca, abre un podcast para ver los cuatro controles compactos de cada capítulo. Comprobados en Chrome a 320 px la posición del botón de Correr, el espacio de la fila y los controles para marcar y añadir. Las pruebas se ejecutan con `node --test tests/*.test.mjs`.
+
 Web, interfaz v40. Desde Novedades se abre la ficha del episodio y se distinguen los episodios añadidos y descargados. Las descargas compatibles se guardan en el navegador. Al terminar un episodio de forma natural, se retira de la lista de origen y aparece como escuchado en las otras. Los títulos largos se desplazan dentro de una línea. Verificación: `node --test tests/*.test.mjs` y prueba en Chrome a 360 px con un episodio de prueba para la ficha, los estados, la descarga tras recargar y el desplazamiento.
 
 Web. Al abrir una playlist se consultan hasta cuatro episodios a la vez, primero desde sus RSS y después desde el audio si faltan metadatos. Cada resultado se guarda y actualiza la fila y el total sin esperar al resto de la lista. Si el navegador agota su cuota, descarta las descripciones recuperables de la caché RSS y vuelve a guardar la biblioteca con las playlists intactas. «Consultar duraciones» permite reintentar los datos que sigan pendientes. Verificación: node --test tests/*.test.mjs y abrir Global en la web para observar los primeros resultados mientras sigue la consulta.

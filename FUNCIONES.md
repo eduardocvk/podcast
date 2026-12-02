@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Web. Correr queda protegida y tiene primero el botón destacado «Sincronizar con el reloj». En Biblioteca, cada capítulo muestra a la derecha los accesos directos para escuchar, marcar, descargar y añadir a una playlist.
+
 Web. Novedades permite abrir la ficha y distingue «Añadido» de «Descargado». Los episodios terminados se distinguen en otras playlists. Los nombres largos de programa y episodio se desplazan en una sola línea, con soporte de reducción de movimiento.
 
 Garmin 0.3.7 enviada con autorización: ficha Total Podcast, paquete y firma verificados, BETA / App pending. Pendiente prueba en Forerunner 970 físico.

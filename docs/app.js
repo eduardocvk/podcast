@@ -126,7 +126,6 @@ const compactActions = new Map([
   ['Crear biblioteca compartida', '+'], ['Usar un código', '⌨'],
   ['Exportar biblioteca', '↑'], ['Importar o exportar JSON', '⇄'], ['Importar de Podcast Addict', '⤓'],
   ['Buscar', '⌕'], ['Enviar al reloj', '➤'],
-  ['Sincronizar con el reloj', '◉'],
   ['Cancelar selección', '×'], ['Quitar seleccionados', '⌫'], ['Mover seleccionados', '⇄'],
   ['Activar tema claro', '☀'], ['Activar tema oscuro', '☾'], ['Configuración', '⚙'],
 ]);
@@ -287,6 +286,10 @@ $('dialog-form').addEventListener('submit', async event => {
 });
 $('dialog').addEventListener('cancel', event => { if ($('confirm-dialog').disabled) event.preventDefault(); });
 
+function isRunningPlaylist(list) {
+  return list.name.trim().toLocaleLowerCase('es') === 'correr';
+}
+
 function playlistDialog(list = null, podcast = null, episode = null) {
   openDialog(list ? 'Renombrar playlist' : 'Nueva playlist', [input('name', 'Nombre', {
     required: true, maxLength: 80, placeholder: 'Por ejemplo, Correr', value: list?.name || '', autocomplete: 'off',
@@ -295,6 +298,7 @@ function playlistDialog(list = null, podcast = null, episode = null) {
     if (!name) throw new Error('Escribe un nombre para la playlist.');
     const id = persist(next => {
       const destination = list ? next.playlists.find(item => item.id === list.id) : newPlaylist(next, name);
+      if (list && isRunningPlaylist(destination)) throw new Error('Correr conserva su nombre para sincronizar con el reloj.');
       destination.name = name;
       if (episode) addEpisode(destination, podcast, episode);
       return destination.id;
@@ -771,8 +775,9 @@ function durationLabel(value) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function row(title, description, actions, { onSelect, marker, artwork, episode = false } = {}) {
+function row(title, description, actions, { onSelect, marker, artwork, episode = false, inlineActions = false } = {}) {
   const item = element('li', undefined, episode ? 'row episode' : 'row');
+  if (inlineActions) item.classList.add('episode-inline-actions');
   const source = artworkUrl(artwork);
   if (source || marker) {
     const cover = element('span', marker || title[0]?.toUpperCase(), 'mark');
@@ -796,7 +801,7 @@ function row(title, description, actions, { onSelect, marker, artwork, episode =
   copy.append(heading);
   if (description) copy.append(element('p', description, 'muted'));
   const controls = element('div', undefined, 'row-actions');
-  if (episode && actions.length > 1) {
+  if (episode && !inlineActions && actions.length > 1) {
     controls.append(actions[0]);
     const menu = element('details', undefined, 'episode-menu');
     const summary = element('summary', '⋮');
@@ -957,7 +962,8 @@ function podcastView(podcast) {
     const entry = feedEpisode(podcast, episode);
     const record = progress.get(entry.key);
     return row(episode.title, [episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
-      [...listeningActions(entry, [entry], 0, record), button('Añadir a playlist', () => choosePlaylist(podcast, episode))], { episode: true, artwork: entry.artwork });
+      [...listeningActions(entry, [entry], 0, record), button('Añadir a playlist', () => choosePlaylist(podcast, episode))],
+      { episode: true, inlineActions: true, artwork: entry.artwork });
   }), choices.value === 'all' ? 'Este podcast todavía no tiene episodios de audio.' : 'No hay episodios con ese estado.');
   return [controls, episodes];
 }
@@ -1006,13 +1012,8 @@ function listView(list) {
   }
   const controls = element('div', undefined, 'row-actions back');
   controls.classList.add('playlist-controls');
-  controls.append(button('Crear una playlist', () => playlistDialog()), button('Renombrar', () => playlistDialog(list)), button('Eliminar lista', () => {
-    openDialog('Eliminar playlist', [element('p', `¿Eliminar «${list.name}» y su orden de escucha?`)], () => {
-      persist(next => { next.playlists = next.playlists.filter(item => item.id !== list.id); });
-      changeView('playlists');
-    }, 'Eliminar');
-  }, 'danger'));
-  if (list.name.trim().toLocaleLowerCase('es') === 'correr') {
+  const isRunning = isRunningPlaylist(list);
+  if (isRunning) {
     const send = button('Sincronizar con el reloj', async () => {
       if (ui.sendingWatch) return;
       ui.sendingWatch = true;
@@ -1035,10 +1036,21 @@ function listView(list) {
         const currentButton = $('send-running-list');
         if (currentButton) currentButton.disabled = false;
       }
-    });
+    }, 'watch-sync-action');
     send.id = 'send-running-list';
     send.disabled = Boolean(ui.sendingWatch);
     controls.append(send);
+  }
+  controls.append(button('Crear una playlist', () => playlistDialog()));
+  if (!isRunning) {
+    controls.append(button('Renombrar', () => playlistDialog(list)), button('Eliminar lista', () => {
+      openDialog('Eliminar playlist', [element('p', `¿Eliminar «${list.name}» y su orden de escucha?`)], () => {
+        persist(next => {
+          next.playlists = next.playlists.filter(item => item.id !== list.id || isRunningPlaylist(item));
+        });
+        changeView('playlists');
+      }, 'Eliminar');
+    }, 'danger'));
   }
   if (typeof window.PodcastFiles?.pickAudio === 'function') {
     controls.append(button(typeof window.PodcastFiles.pickAudioFolder === 'function' ? 'Añadir archivos de audio' : 'Añadir archivo de audio',
