@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.24.0 añade episodios descargados desde Novedades a Global y permite moverlos a otra playlist. Garmin beta 0.3.6 abre el reproductor nativo al entrar si hay episodios descargados y prepara la portada durante la sincronización. El servicio podcast-watch-sync versión 4 admite una URL de imagen HTTPS; una portada fallida no debe impedir el audio. El cambio está compilado y probado con servicio y navegación simulados, pendiente comprobar descarga de portada, entrada al reproductor y acceso a opciones en el Forerunner 970 físico. Hay que volver a enviar Correr y sincronizar el reloj para recibir las portadas. Publicación de la beta pendiente.
+
 Android 0.23.0 y web muestran controles compactos junto al título, recuento y suma de duraciones disponibles. RSS iTunes y catálogo aportan duración; cuando faltan valores se indica que el total está incompleto. Novedades muestra descargar y añadir a playlist. APK firmado y pruebas JavaScript y navegador simuladas superadas; pendiente comprobar el diseño y los enlaces de descarga en dispositivos físicos.
 
 Android 0.22.0 y web abren directamente la playlist activa, muestran pestañas horizontales y acciones de selección por iconos. Configuración tiene pantalla propia y Novedades oculta avisos tras diez segundos. APK firmado; pruebas JavaScript y navegación simulada correctas. Pendiente comprobar disposición y gestos en móvil físico.

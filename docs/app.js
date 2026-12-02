@@ -1,5 +1,5 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=16';
-import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=8';
+import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=15';
 import { createNativePlayer } from './native-player.js?v=15';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
@@ -304,6 +304,50 @@ function choosePlaylist(podcast, episode) {
   }, 'Añadir');
 }
 
+function chooseNewsPlaylist(podcast, episode) {
+  const key = JSON.stringify([podcast.feed, episode.id]);
+  const source = library.playlists.find(list => list.entries.some(item => item.key === key));
+  if (!source) return choosePlaylist(podcast, episode);
+  const select = element('select');
+  select.name = 'target';
+  for (const list of library.playlists.filter(item => item.id !== source.id)) {
+    const option = element('option', list.name);
+    option.value = list.id;
+    select.append(option);
+  }
+  if (!select.options.length) return notice('Crea otra playlist para mover este episodio.', true);
+  const label = element('label', 'Playlist de destino');
+  label.append(select);
+  openDialog('Mover episodio', [element('p', `Desde «${source.name}»`, 'muted'), label], data => {
+    const targetId = data.get('target');
+    persist(next => {
+      const from = next.playlists.find(item => item.id === source.id);
+      const to = next.playlists.find(item => item.id === targetId);
+      if (!from || !to) throw new Error('La playlist ya no existe.');
+      const entry = from.entries.find(item => item.key === key);
+      if (!entry) throw new Error('El episodio ya no está en la playlist.');
+      if (!to.entries.some(item => item.key === key)) {
+        if (to.entries.length >= 500) throw new Error('La playlist de destino está llena.');
+        to.entries.push(entry);
+      }
+      from.entries = from.entries.filter(item => item.key !== key);
+    });
+    notice('Episodio movido.');
+    render();
+  }, 'Mover');
+}
+
+function downloadNewsEpisode(podcast, episode, play) {
+  const global = library.playlists.find(list => list.name.trim().toLocaleLowerCase('es') === 'global');
+  if (!global) throw new Error('No se encuentra la playlist Global.');
+  if (global.entries.length >= 500 && !global.entries.some(item => item.key === play.key)) throw new Error('La playlist Global está llena.');
+  downloadEpisode(play);
+  persist(next => addEpisode(next.playlists.find(item => item.id === global.id), podcast, episode));
+  render();
+  scheduleDownloadRefresh();
+  notice('Descarga solicitada y episodio añadido a Global.');
+}
+
 async function subscribe(summary) {
   const existing = library.podcasts.find(item => item.feed === summary.feed);
   if (existing) return changeView('podcast', existing.feed);
@@ -473,7 +517,7 @@ function newsView() {
       const current = downloadFor(play);
       download = current && current.state !== 'error'
         ? button(current.state === 'ready' ? 'Descargado' : 'En descarga', () => changeView('downloads'))
-        : button(current ? 'Reintentar descarga' : 'Descargar', run(() => startDownload(play)));
+        : button(current ? 'Reintentar descarga' : 'Descargar', run(() => downloadNewsEpisode(podcast, episode, play)));
     } else {
       download = element('a', 'Descargar', 'news-download compact-action');
       download.href = play.audio;
@@ -483,8 +527,24 @@ function newsView() {
       download.setAttribute('aria-label', 'Descargar');
       download.title = 'Descargar';
       addIcon(download, '⤓');
+      download.addEventListener('click', event => {
+        try {
+          persist(next => {
+            const global = next.playlists.find(list => list.name.trim().toLocaleLowerCase('es') === 'global');
+            if (!global) throw new Error('No se encuentra la playlist Global.');
+            addEpisode(global, podcast, episode);
+          });
+          setTimeout(() => { if (ui.view === 'news') { render(); notice('Episodio añadido a Global.'); } }, 0);
+        } catch (error) {
+          event.preventDefault();
+          notice(message(error, 'No se pudo añadir a Global.'), true);
+        }
+      });
     }
-    controls.append(download, button('Añadir a playlist', () => choosePlaylist(podcast, episode)));
+    const inList = library.playlists.some(list => list.entries.some(item => item.key === play.key));
+    const choose = button('Añadir a playlist', () => chooseNewsPlaylist(podcast, episode));
+    if (inList) { choose.setAttribute('aria-label', 'Mover a otra playlist'); choose.title = 'Mover a otra playlist'; }
+    controls.append(download, choose);
     return item;
   }), library.podcasts.length ? 'No hay episodios recientes por escuchar.' : 'Sigue algún podcast desde Explorar para ver aquí sus episodios nuevos.'));
   sections[1].classList.add('dense-news');
@@ -757,7 +817,8 @@ function listView(list) {
         if (!current) throw new Error('La playlist ya no existe.');
         if (!current.entries.length) throw new Error('Añade episodios a Correr antes de enviarla al reloj.');
         if (current.entries.some(isLocalAudio)) throw new Error('Correr contiene archivos locales que no se pueden enviar al reloj.');
-        const result = await sendToWatch([{ name: current.name, episodes: current.entries }], sync.status().code);
+        const episodes = current.entries.map(entry => ({ ...entry, artwork: episodeArtwork(entry) }));
+        const result = await sendToWatch([{ name: current.name, episodes }], sync.status().code);
         ui.watch = { lists: [{ name: current.name }], total: result.total, lastSyncAt: null, progressLinked: result.progressLinked };
         notice(`${result.total} episodios enviados. Ahora sincroniza por Wi-Fi en el reloj.`);
       } catch (error) {

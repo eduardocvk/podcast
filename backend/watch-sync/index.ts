@@ -73,7 +73,16 @@ async function normalizeSelection(data: any) {
     const host = url.hostname;
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.href.length > 1500 || !host.includes('.') || /^\d+(\.\d+){3}$/.test(host) || /\.(localhost|local|internal|test|invalid|example|lan|home)$/.test(host)) throw new HttpError(400, 'Para Garmin, el audio debe tener una dirección pública HTTPS.');
     const publisherUrl = url.href;
-    const item = { id: episode.id, title: normalizedText(episode.title, 90), podcast: normalizedText(episode.podcast, 65), url: publisherUrl, format: episode.format };
+    let artwork = '';
+    if (episode.artwork) {
+      try {
+        const image = new URL(episode.artwork);
+        if (image.protocol === 'https:' && !image.username && !image.password && !image.port && image.href.length <= 1500 &&
+            image.hostname.includes('.') && !/^\d+(\.\d+){3}$/.test(image.hostname) &&
+            !/\.(localhost|local|internal|test|invalid|example|lan|home)$/.test(image.hostname)) artwork = image.href;
+      } catch { /* Missing or invalid artwork does not block audio. */ }
+    }
+    const item = { id: episode.id, title: normalizedText(episode.title, 90), podcast: normalizedText(episode.podcast, 65), url: publisherUrl, format: episode.format, ...(artwork ? { artwork } : {}) };
     if (episode.key === undefined) return item;
     let parts: unknown;
     if (typeof episode.key === 'string' && episode.key.length <= 12000) {
@@ -147,7 +156,7 @@ function libraryPath(keyHash: string, revision?: number) {
 
 function publicSelection(selection: any) {
   return { revision: selection.revision, lists: selection.lists, episodes: selection.episodes.map(
-    ({ id, title, podcast, url, format }: any) => ({ id, title, podcast, url, format }),
+    ({ id, title, podcast, url, format, artwork }: any) => ({ id, title, podcast, url, format, ...(artwork ? { artwork } : {}) }),
   ) };
 }
 

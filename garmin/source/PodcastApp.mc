@@ -76,7 +76,13 @@ function startPodcastSync() as Void {
 class PodcastApp extends Application.AudioContentProviderApp {
     function initialize() { AudioContentProviderApp.initialize(); }
 
-    function getPlaybackConfigurationView() { return [new PodcastHome(), new PodcastHomeDelegate()]; }
+    function getPlaybackConfigurationView() {
+        if (Storage.getValue("open-options") == true || resumeSelection() == null) {
+            Storage.deleteValue("open-options");
+            return [getSettingsMenu(), new PodcastMenuDelegate()];
+        }
+        return [new PodcastHome(), new PodcastHomeDelegate()];
+    }
 
     function getSettingsMenu() as WatchUi.Menu2 {
         var menu = new WatchUi.Menu2({ :title => "Podcast" });
@@ -109,6 +115,9 @@ class PodcastApp extends Application.AudioContentProviderApp {
     function getContentDelegate(args as Application.PersistableType) as Media.ContentDelegate {
         var selection = args as Dictionary;
         var list = storedArray("watch-lists")[selection["list"]];
+        var image = Storage.getValue("art-" + list["ids"][selection["index"]]);
+        if (image instanceof WatchUi.BitmapResource || image instanceof Graphics.BitmapReference) { Media.setAlbumArt(image); }
+        else { Media.setAlbumArt(null); }
         return new PodcastPlayback(list["ids"], selection["index"]);
     }
 }
@@ -137,6 +146,14 @@ function shortLabel(value as String, limit as Number) as String {
 
 class PodcastHome extends WatchUi.View {
     function initialize() { View.initialize(); }
+    function onShow() as Void {
+        var selection = resumeSelection();
+        if (selection != null) {
+            Storage.setValue("open-options", true);
+            Storage.setValue("last-episode-id", selection["id"]);
+            Media.startPlayback({ "list" => selection["list"], "index" => selection["index"] });
+        }
+    }
     function onUpdate(dc as Graphics.Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -285,6 +302,7 @@ class PodcastSync extends Communications.SyncDelegate {
     private var _progress as Dictionary = {};
     private var _submitted as Dictionary = {};
     private var _progressLink as String = "";
+    private var _artIndex as Number = 0;
 
     function initialize() { SyncDelegate.initialize(); }
 
@@ -429,6 +447,7 @@ class PodcastSync extends Communications.SyncDelegate {
                 var ref = cachedReference(id);
                 if (ref != null) { Media.deleteCachedItem(ref); }
                 Storage.deleteValue("episode-" + id);
+                Storage.deleteValue("art-" + id);
             } catch (error) { retained.add(id); }
         }
         Storage.setValue("watch-cache-ids", retained);
@@ -452,15 +471,8 @@ class PodcastSync extends Communications.SyncDelegate {
             _index += 1;
         }
         if (_index == _episodes.size()) {
-            Storage.setValue("watch-lists", _lists);
-            var known = storedArray("watch-cache-ids");
-            for (var index = 0; index < _samples.size(); index += 1) {
-                if (savedEpisode(_samples[index]) != null && known.indexOf(_samples[index]) == -1) { known.add(_samples[index]); }
-            }
-            Storage.setValue("watch-cache-ids", known);
-            pruneCache(_targetIds);
-            Communications.notifySyncProgress(99);
-            jsonRequest("?action=watch&revision=" + _revision, Communications.HTTP_REQUEST_METHOD_POST, method(:onAcknowledged), null);
+            _artIndex = 0;
+            downloadArtwork();
             return;
         }
         var episode = _episodes[_index];
@@ -481,12 +493,58 @@ class PodcastSync extends Communications.SyncDelegate {
         } catch (error) { finish("No se pudo iniciar el audio"); }
     }
 
+    private function downloadArtwork() as Void {
+        if (!_active) { return; }
+        while (_artIndex < _episodes.size()) {
+            var episode = _episodes[_artIndex];
+            var id = episode["id"] as String;
+            var url = episode["artwork"];
+            var saved = savedEpisode(id);
+            if (url instanceof String && url.length() > 0 && (saved == null || saved["artUrl"] != url || Storage.getValue("art-" + id) == null)) {
+                try {
+                    if (saved != null && saved["artUrl"] != url) { Storage.deleteValue("art-" + id); }
+                    Communications.makeImageRequest(url, null, { :maxWidth => 96, :maxHeight => 96 }, method(:onArtwork));
+                    return;
+                } catch (error) { }
+            }
+            _artIndex += 1;
+        }
+            Storage.setValue("watch-lists", _lists);
+            var known = storedArray("watch-cache-ids");
+            for (var index = 0; index < _samples.size(); index += 1) {
+                if (savedEpisode(_samples[index]) != null && known.indexOf(_samples[index]) == -1) { known.add(_samples[index]); }
+            }
+            Storage.setValue("watch-cache-ids", known);
+            pruneCache(_targetIds);
+            Communications.notifySyncProgress(99);
+            jsonRequest("?action=watch&revision=" + _revision, Communications.HTTP_REQUEST_METHOD_POST, method(:onAcknowledged), null);
+    }
+
+    function onArtwork(code as Number, image as WatchUi.BitmapResource or Graphics.BitmapReference or Null) as Void {
+        if (!_active) { return; }
+        var episode = _episodes[_artIndex];
+        var id = episode["id"] as String;
+        if (code == 200 && image != null) {
+            try {
+                Storage.setValue("art-" + id, image);
+                var saved = savedEpisode(id);
+                if (saved != null) { saved["artUrl"] = episode["artwork"]; Storage.setValue("episode-" + id, saved); }
+            } catch (error) { }
+        }
+        _artIndex += 1;
+        downloadArtwork();
+    }
+
     private function saveDownloaded(episode as Dictionary, ref as Media.ContentRef or Null) as Void {
         var id = episode["id"] as String;
         var saved = savedEpisode(id);
         if (saved == null) { saved = { "position" => 0, "complete" => false }; }
         saved["title"] = episode["title"];
         saved["podcast"] = episode["podcast"];
+        if (!(episode["artwork"] instanceof String)) {
+            Storage.deleteValue("art-" + id);
+            saved.remove("artUrl");
+        }
         var listening = _progress[id];
         if (listening instanceof Dictionary && !storedProgress().hasKey(id)) {
             saved["position"] = listening["position"];
@@ -565,6 +623,9 @@ class PodcastPlayback extends Media.ContentDelegate {
             var id = _ids[index];
             var saved = savedEpisode(id);
             if (saved == null || !cacheId.equals(saved["cacheId"])) { continue; }
+            var image = Storage.getValue("art-" + id);
+            if (image instanceof WatchUi.BitmapResource || image instanceof Graphics.BitmapReference) { Media.setAlbumArt(image); }
+            else { Media.setAlbumArt(null); }
             Storage.setValue("last-episode-id", id);
             if (event == Media.SONG_EVENT_COMPLETE) {
                 saved["complete"] = true;

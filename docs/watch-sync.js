@@ -61,7 +61,7 @@ export async function sendToWatch(sources, libraryCode) {
       const id = await episodeId(episode.key);
       ids.push(id);
       if (!episodes.has(id)) episodes.set(id, { id, title: episode.title.slice(0, 90), podcast: episode.podcast.slice(0, 65), url: url.href, format,
-        key: episode.key, date: episode.date, mime: episode.mime });
+        key: episode.key, date: episode.date, mime: episode.mime, ...(episode.artwork ? { artwork: episode.artwork } : {}) });
     }
     if (ids.length) lists.push({ name: source.name.slice(0, 50), ids });
   }
