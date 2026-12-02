@@ -222,4 +222,12 @@ html[data-theme=dark] .playlist-rows .active-episode,html[data-theme=dark] .head
 dialog .tools{align-items:stretch}
 dialog .tools button{flex:1 1 190px}
 html[data-theme=dark] .playlist-tabs button[aria-current=true]{background:#284e51;color:#e4efed}
+.selection-bar button.compact-action{width:44px;height:44px;min-width:44px;flex:none}
+.selection-bar strong{margin-right:auto}
+#close-dialog{font-size:1.6rem;line-height:1;width:44px;height:44px;padding:0}
+.notice{font-size:.82rem;padding:.45rem .65rem}
+.top{display:none}
+.settings-button{display:none}
+.settings-view .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:stretch}
+.settings-view .tools .compact-action{font-size:.9rem!important;width:auto;height:auto;min-height:44px;display:flex;gap:8px;justify-content:flex-start;padding:10px;line-height:1.3}
 

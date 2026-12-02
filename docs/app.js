@@ -106,6 +106,8 @@ const compactActions = new Map([
   ['Exportar biblioteca', '↑'], ['Importar o exportar JSON', '⇄'], ['Importar de Podcast Addict', '⤓'],
   ['Buscar', '⌕'], ['Enviar al reloj', '➤'],
   ['Sincronizar con el reloj', '◉'],
+  ['Cancelar selección', '×'], ['Quitar seleccionados', '⌫'], ['Mover seleccionados', '⇄'],
+  ['Activar tema claro', '☀'], ['Activar tema oscuro', '☾'], ['Configuración', '⚙'],
 ]);
 
 const iconPaths = {
@@ -129,6 +131,9 @@ const iconPaths = {
   '⌨': 'M3 6h18v12H3zM6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M7 12h.01M10 12h.01M13 12h.01M16 12h.01M8 15h8',
   '▢': 'M8 8h11v12H8zM5 16H4V4h11v1',
   '➤': 'M3 4l18 8-18 8 3-8zM6 12h15',
+  '☀': 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2',
+  '☾': 'M20 15A8 8 0 019 4a8 8 0 1011 11z',
+  '⚙': 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2',
 };
 
 function addIcon(control, glyph) {
@@ -145,9 +150,11 @@ function addIcon(control, glyph) {
 }
 
 function notice(message = '', error = false) {
+  clearTimeout(ui.noticeTimer);
   $('status').textContent = message;
   $('status').hidden = !message;
   $('status').classList.toggle('error', error);
+  if (message && ui.view === 'news') ui.noticeTimer = setTimeout(() => { $('status').hidden = true; }, 10000);
 }
 
 function message(error, fallback) {
@@ -164,6 +171,10 @@ function persist(change) {
 }
 
 function changeView(view, selected = null) {
+  if (view === 'playlists' && library.playlists.length) {
+    view = 'playlist';
+    selected = library.playlists.find(item => item.id === ui.selected)?.id || library.playlists.find(item => item.name.toLowerCase() === 'global')?.id || library.playlists[0].id;
+  }
   if (ui.episodeDetails) {
     ui.episodeDetails = null;
     history.replaceState(null, '');
@@ -225,7 +236,9 @@ function openDialog(title, fields, onSave, confirm = 'Guardar') {
   $('confirm-dialog').textContent = confirm;
   $('confirm-dialog').hidden = !onSave;
   $('confirm-dialog').disabled = false;
-  $('close-dialog').textContent = onSave ? 'Cancelar' : 'Cerrar';
+  $('close-dialog').textContent = '×';
+  $('close-dialog').setAttribute('aria-label', onSave ? 'Cancelar' : 'Cerrar');
+  $('close-dialog').title = onSave ? 'Cancelar' : 'Cerrar';
   dialogAction = onSave;
   if (!$('dialog').open) $('dialog').showModal();
 }
@@ -688,7 +701,7 @@ function listView(list) {
     tabs.append(tab);
   }
   const controls = element('div', undefined, 'row-actions back');
-  controls.append(button('Mis playlists', () => changeView('playlists')), button('Renombrar', () => playlistDialog(list)), button('Eliminar lista', () => {
+  controls.append(button('Crear una playlist', () => playlistDialog()), button('Renombrar', () => playlistDialog(list)), button('Eliminar lista', () => {
     openDialog('Eliminar playlist', [element('p', `¿Eliminar «${list.name}» y su orden de escucha?`)], () => {
       persist(next => { next.playlists = next.playlists.filter(item => item.id !== list.id); });
       changeView('playlists');
@@ -884,15 +897,10 @@ function listView(list) {
   });
   const rows = panelRows(items, 'Abre un podcast desde Explorar o Biblioteca y añade sus episodios a esta playlist.');
   rows.classList.add('playlist-rows');
-  const listMenu = element('details', undefined, 'list-options');
-  const label = element('summary', '⋮');
-  label.setAttribute('aria-label', 'Opciones de la playlist');
-  listMenu.append(label, controls);
   const selected = list.entries.filter(entry => selectedEpisodes.has(JSON.stringify([list.id, entry.key])));
   const selection = element('div', undefined, 'selection-bar');
   if (selected.length) {
     selection.append(element('strong', `${selected.length} seleccionados`),
-      button('Seleccionar todos', () => { list.entries.forEach(entry => selectedEpisodes.add(JSON.stringify([list.id, entry.key]))); render(); }),
       button('Cancelar selección', () => { selectedEpisodes.clear(); render(); }),
       button('Quitar seleccionados', () => openDialog('Quitar episodios', [element('p', `¿Quitar ${selected.length} episodios de esta playlist?`)], () => {
         const keys = new Set(selected.map(entry => entry.key));
@@ -918,7 +926,7 @@ function listView(list) {
         }, 'Mover');
       }));
   }
-  return [tabs, listMenu, selection, rows];
+  return [controls, tabs, selection, rows];
 }
 
 function sortPlaylistDialog(listId) {
@@ -1009,8 +1017,8 @@ function render() {
   const detail = ui.episodeDetails;
   const sections = {
     discover: ['Encuentra tu próximo podcast', 'Busca por nombre o añade un feed RSS.', discover],
-    news: ['Novedades', 'Episodios recientes de los podcasts que sigues.', newsView, 'Actualizar', run(() => refreshNews(true))],
-    library: ['Biblioteca', 'Tus podcasts y sus episodios.', collection],
+    news: ['Novedades', '', newsView, 'Actualizar', run(() => refreshNews(true))],
+    library: ['Biblioteca', '', collection],
     playlists: ['Mis playlists', 'Prepara una lista para cada momento.', () => [playlists()], 'Nueva playlist', () => playlistDialog()],
     podcast: podcast && [podcast.title, podcast.author || `${podcast.episodes.length} episodios`, () => podcastView(podcast), 'Actualizar', run(async () => {
       await refreshFeed(podcast);
@@ -1028,9 +1036,10 @@ function render() {
       actions.append(...listeningActions(detail, list.entries, list.entries.findIndex(item => item.key === detail.key), listeningHistory().find(item => item.key === detail.key)));
       panel.append(actions);
       return [button('← Volver a la playlist', () => history.back()), panel];
-    }] : [list.name, `${list.entries.length} episodios`, () => listView(list)]),
+    }] : [list.name, '', () => listView(list)]),
     watch: ['Garmin', 'Prepara lo que vas a escuchar sin el móvil.', watchView],
-    downloads: ['Descargas', 'Episodios guardados en este móvil.', downloadsView, 'Actualizar', run(updateDownloadStatus)],
+    downloads: ['Descargas', '', downloadsView, 'Actualizar', run(updateDownloadStatus)],
+    settings: ['Configuración', '', settingsView],
   };
   const [title, subtitle, contents, action, callback] = sections[ui.view] || sections.discover;
   const cover = $('heading-cover');
@@ -1051,6 +1060,7 @@ function render() {
   }
   $('title').textContent = title;
   $('subtitle').textContent = subtitle;
+  $('subtitle').hidden = !subtitle;
   $('primary').hidden = !action;
   $('primary').textContent = action || '';
   $('primary').classList.toggle('refresh-icon', ui.view === 'news');
@@ -1064,7 +1074,7 @@ function render() {
   }
   $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
-  $('content').className = 'stack';
+  $('content').className = ui.view === 'settings' ? 'stack settings-view' : 'stack';
   $('content').replaceChildren(...contents());
   updatePlaylistPlayback();
   const nav = { podcast: 'library', playlist: 'playlists' }[ui.view] || ui.view;
@@ -1185,15 +1195,17 @@ function importPodcastAddict() {
   }, 'Importar');
 }
 
-function libraryOptions() {
+function settingsView() {
   const state = sync.status();
   const controls = element('div', undefined, 'tools');
-  controls.append(button(document.documentElement.dataset.theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro', () => {
+  const display = element('section', undefined, 'surface stack');
+  const theme = button(document.documentElement.dataset.theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro', () => {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('podcast-theme', theme);
-    libraryOptions();
-  }));
+    render();
+  });
+  display.append(element('h2', 'Visualización'), theme);
   const intro = element('p', state.code ? 'Las suscripciones, las playlists y el progreso se sincronizan con los dispositivos vinculados. Las descargas se quedan en cada móvil.' : 'Vincula Android y la web para compartir las suscripciones, las playlists y el progreso de escucha.');
   const status = element('p', state.code ? syncStatus(state) : '', 'muted');
   status.id = 'library-sync-status';
@@ -1227,12 +1239,16 @@ function libraryOptions() {
       notice('Dispositivo vinculado.');
     }, 'Vincular')));
   }
-  controls.append(button('Importar o exportar JSON', libraryBackup));
-  controls.append(button('Importar de Podcast Addict', importPodcastAddict));
-  openDialog('Configuración', [intro, status, controls]);
+  const shared = element('section', undefined, 'surface stack');
+  shared.append(element('h2', 'Sincronización'), intro, status, controls);
+  const imports = element('section', undefined, 'surface stack');
+  const importControls = element('div', undefined, 'tools');
+  importControls.append(button('Importar o exportar JSON', libraryBackup), button('Importar de Podcast Addict', importPodcastAddict));
+  imports.append(element('h2', 'Importar y exportar'), importControls);
+  return [display, shared, imports];
 }
 
-$('connection').onclick = libraryOptions;
+$('connection').onclick = () => changeView('settings');
 let newsTouch = null;
 window.addEventListener('touchstart', event => {
   if (ui.view === 'news' && window.scrollY === 0 && event.touches.length === 1) newsTouch = event.touches[0].clientY;
