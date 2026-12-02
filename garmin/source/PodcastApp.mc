@@ -1,7 +1,9 @@
 import Toybox.Application;
 import Toybox.Communications;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Media;
+import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
@@ -74,7 +76,9 @@ function startPodcastSync() as Void {
 class PodcastApp extends Application.AudioContentProviderApp {
     function initialize() { AudioContentProviderApp.initialize(); }
 
-    function getPlaybackConfigurationView() {
+    function getPlaybackConfigurationView() { return [new PodcastHome(), new PodcastHomeDelegate()]; }
+
+    function getSettingsMenu() as WatchUi.Menu2 {
         var menu = new WatchUi.Menu2({ :title => "Podcast" });
         var key = Storage.getValue("watch-key");
         var code = Storage.getValue("pair-code");
@@ -97,7 +101,7 @@ class PodcastApp extends Application.AudioContentProviderApp {
         if (key != null && code == null) {
             menu.addItem(new WatchUi.MenuItem("Volver a vincular", null, :relink, {}));
         }
-        return [menu, new PodcastMenuDelegate()];
+        return menu;
     }
 
     function getSyncDelegate() as Communications.SyncDelegate or Null { return new PodcastSync(); }
@@ -106,6 +110,82 @@ class PodcastApp extends Application.AudioContentProviderApp {
         var selection = args as Dictionary;
         var list = storedArray("watch-lists")[selection["list"]];
         return new PodcastPlayback(list["ids"], selection["index"]);
+    }
+}
+
+// Garmin owns the actual media player. This screen resumes the last downloaded
+// episode and keeps library and synchronisation behind the options menu.
+function resumeSelection() as Dictionary or Null {
+    var lists = storedArray("watch-lists");
+    var lastId = Storage.getValue("last-episode-id");
+    var fallback = null;
+    for (var listIndex = 0; listIndex < lists.size(); listIndex += 1) {
+        var ids = lists[listIndex]["ids"] as Array;
+        for (var index = 0; index < ids.size(); index += 1) {
+            if (savedEpisode(ids[index]) == null || cachedReference(ids[index]) == null) { continue; }
+            var selection = { "list" => listIndex, "index" => index, "id" => ids[index] };
+            if (lastId instanceof String && lastId.equals(ids[index])) { return selection; }
+            if (fallback == null) { fallback = selection; }
+        }
+    }
+    return fallback;
+}
+
+function shortLabel(value as String, limit as Number) as String {
+    return value.length() > limit ? value.substring(0, limit - 1) + "…" : value;
+}
+
+class PodcastHome extends WatchUi.View {
+    function initialize() { View.initialize(); }
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        dc.setColor(0x0C2529, 0x0C2529); dc.clear();
+        dc.setColor(0x76C8AE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 9 / 100, Graphics.FONT_SMALL, "PODCAST", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(0x1C5754, Graphics.COLOR_TRANSPARENT); dc.fillCircle(w / 2, h * 34 / 100, w * 15 / 100);
+        dc.setColor(0xC4F1DF, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 28 / 100, Graphics.FONT_LARGE, "♫", Graphics.TEXT_JUSTIFY_CENTER);
+        var selection = resumeSelection();
+        var title = "Sin episodios";
+        var subtitle = "Sincroniza para empezar";
+        if (selection != null) {
+            var episode = savedEpisode(selection["id"]);
+            if (episode != null) {
+                title = shortLabel(episode["title"], 26);
+                subtitle = shortLabel(episode["podcast"], 29);
+            }
+        }
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 53 / 100, Graphics.FONT_SMALL, title, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(0xA7C9C0, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 61 / 100, Graphics.FONT_TINY, subtitle, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(0x80D4B8, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 72 / 100, Graphics.FONT_SMALL, selection == null ? "START  ·  Opciones" : "START  ·  Reproducir", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(0xA7C9C0, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 81 / 100, Graphics.FONT_TINY, "MENU  ·  Listas y ajustes", Graphics.TEXT_JUSTIFY_CENTER);
+    }
+}
+
+class PodcastHomeDelegate extends WatchUi.BehaviorDelegate {
+    function initialize() { BehaviorDelegate.initialize(); }
+    function onSelect() as Boolean {
+        var selection = resumeSelection();
+        if (selection == null) { return onMenu(); }
+        Storage.setValue("last-episode-id", selection["id"]);
+        Media.startPlayback({ "list" => selection["list"], "index" => selection["index"] });
+        return true;
+    }
+    function onMenu() as Boolean {
+        var app = Application.getApp() as PodcastApp;
+        WatchUi.pushView(app.getSettingsMenu(), new PodcastMenuDelegate(), WatchUi.SLIDE_LEFT);
+        return true;
+    }
+    function onNextPage() as Boolean { return onMenu(); }
+    function onTap(event as WatchUi.ClickEvent) as Boolean {
+        var point = event.getCoordinates();
+        if (point[1] > System.getDeviceSettings().screenHeight * 79 / 100) { return onMenu(); }
+        return onSelect();
     }
 }
 
@@ -185,6 +265,7 @@ class EpisodeMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as WatchUi.MenuItem) as Void {
         var index = item.getId();
         if (index instanceof Number && cachedReference(_ids[index]) != null) {
+            Storage.setValue("last-episode-id", _ids[index]);
             Media.startPlayback({ "list" => _list, "index" => index });
         }
     }
@@ -484,6 +565,7 @@ class PodcastPlayback extends Media.ContentDelegate {
             var id = _ids[index];
             var saved = savedEpisode(id);
             if (saved == null || !cacheId.equals(saved["cacheId"])) { continue; }
+            Storage.setValue("last-episode-id", id);
             if (event == Media.SONG_EVENT_COMPLETE) {
                 saved["complete"] = true;
                 saved["position"] = 0;
@@ -562,3 +644,4 @@ class EpisodeIterator extends Media.ContentIterator {
         } catch (error) { return null; }
     }
 }
+

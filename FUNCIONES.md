@@ -96,6 +96,8 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 
 ## Garmin
 
+La versión 0.3.5 incorpora una pantalla inicial de reanudación y un menú de opciones. Pendiente mostrar la portada real del episodio sin conexión y verificar todo en el 970 físico.
+
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
 | Vincular el reloj a tu cuenta | Probar en Garmin | Por probar en reloj | La beta 0.3.2 muestra los diez caracteres en la pantalla final de sincronización. Falta validar en el 970 físico. |
