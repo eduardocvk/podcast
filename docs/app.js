@@ -861,7 +861,7 @@ function panelRows(rows, emptyMessage) {
 
 function discover() {
   const search = element('form', undefined, 'surface');
-  const field = input('query', 'Nombre del podcast', { id: 'podcast-search', type: 'search', value: ui.query, placeholder: 'Por ejemplo, Radio Ambulante', required: true, minLength: 2, maxLength: 100 });
+  const field = input('query', 'Buscar', { id: 'podcast-search', type: 'search', value: ui.query, placeholder: 'Por ejemplo, Radio Ambulante', required: true, minLength: 2, maxLength: 100 });
   const query = field.querySelector('input');
   const controls = element('div', undefined, 'search');
   const submit = button('Buscar', () => {});
