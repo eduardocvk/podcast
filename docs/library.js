@@ -48,7 +48,15 @@ function validateEpisode(item) {
   const title = text(item.title);
   if (!id || !title) throw new Error('Hay un episodio sin identificar.');
   const artwork = artworkUrl(item.artwork);
-  return { id, title, description: text(item.description, 12000), date: text(item.date, 40), audio: httpUrl(item.audio), mime: text(item.mime, 80), ...(artwork ? { artwork } : {}) };
+  const duration = Number.isFinite(item.duration) && item.duration >= 0 ? Math.floor(item.duration) : null;
+  return { id, title, description: text(item.description, 12000), date: text(item.date, 40), audio: httpUrl(item.audio), mime: text(item.mime, 80), ...(duration !== null ? { duration } : {}), ...(artwork ? { artwork } : {}) };
+}
+
+function durationSeconds(value) {
+  if (!value || !/^\d+(?::\d{1,2}){0,2}$/.test(value.trim())) return null;
+  const parts = value.trim().split(':').map(Number);
+  if (parts.slice(1).some(part => part >= 60)) return null;
+  return parts.reduce((total, part) => total * 60 + part, 0);
 }
 
 function unique(items, key) {
@@ -185,7 +193,8 @@ export function parseFeed(xml, feed, catalogueId = '') {
       const audio = httpUrl(url, feed);
       const date = new Date(value(item, isAtom ? 'published' : 'pubdate') || value(item, 'updated'));
       const artwork = feedArtwork(item, feed);
-      return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, description: text(value(item, 'encoded') || value(item, 'description') || value(item, 'summary') || value(item, 'content'), 12000), ...(artwork ? { artwork } : {}), mime: type.split(';')[0].trim().toLowerCase(), date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
+      const duration = durationSeconds(value(item, 'duration'));
+      return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, description: text(value(item, 'encoded') || value(item, 'description') || value(item, 'summary') || value(item, 'content'), 12000), ...(duration !== null ? { duration } : {}), ...(artwork ? { artwork } : {}), mime: type.split(';')[0].trim().toLowerCase(), date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
     } catch { return []; }
   }), 'id').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 120);
   return { feed, catalogueId, title: text(value(channel, 'title')), author: text(value(channel, 'author') || value(channel, 'managingeditor')), artwork: feedArtwork(channel, feed), episodes };
@@ -198,7 +207,7 @@ async function catalogEpisodes(podcast) {
   if (!response.ok) throw new Error('No se pudieron consultar los episodios del catálogo.');
   const { results } = await response.json();
   const episodes = (results ?? []).filter(item => item.kind === 'podcast-episode' && item.episodeUrl && item.trackName).flatMap(item => {
-    try { return [validateEpisode({ id: item.episodeGuid || item.episodeUrl, title: item.trackName, date: item.releaseDate, audio: item.episodeUrl, artwork: item.artworkUrl160 || item.artworkUrl100 || item.artworkUrl600 })]; }
+    try { return [validateEpisode({ id: item.episodeGuid || item.episodeUrl, title: item.trackName, date: item.releaseDate, audio: item.episodeUrl, duration: Number.isFinite(item.trackTimeMillis) ? item.trackTimeMillis / 1000 : undefined, artwork: item.artworkUrl160 || item.artworkUrl100 || item.artworkUrl600 })]; }
     catch { return []; }
   });
   if (!episodes.length) throw new Error('El catálogo no devolvió episodios para este podcast.');

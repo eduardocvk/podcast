@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.23.0 y web muestran controles compactos junto al título, recuento y suma de duraciones disponibles. RSS iTunes y catálogo aportan duración; cuando faltan valores se indica que el total está incompleto. Novedades muestra descargar y añadir a playlist. APK firmado y pruebas JavaScript y navegador simuladas superadas; pendiente comprobar el diseño y los enlaces de descarga en dispositivos físicos.
+
 Android 0.22.0 y web abren directamente la playlist activa, muestran pestañas horizontales y acciones de selección por iconos. Configuración tiene pantalla propia y Novedades oculta avisos tras diez segundos. APK firmado; pruebas JavaScript y navegación simulada correctas. Pendiente comprobar disposición y gestos en móvil físico.
 
 Android 0.21.0 y web incorporan pestañas de playlists, selección múltiple con acciones para mover o quitar episodios y menús separados. APK compilado. Pendiente verificar pulsación larga y gestos en móvil físico.
