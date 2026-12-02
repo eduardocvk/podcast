@@ -1069,7 +1069,8 @@ function enableGlobalSwipe(row, listId, key) {
       if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { gesture = null; return; }
       if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
       gesture.active = true;
-      row.setPointerCapture(event.pointerId);
+      // Touch already captures on the element pressed and bubbles to the row.
+      if (event.pointerType !== 'touch') row.setPointerCapture(event.pointerId);
     }
     const { width } = gesture.bounds;
     const towardCorrer = dx > 0;
@@ -1100,7 +1101,9 @@ function enableGlobalSwipe(row, listId, key) {
   }
   row.addEventListener('pointerup', event => finish(event, false));
   row.addEventListener('pointercancel', event => finish(event, true));
-  row.addEventListener('lostpointercapture', event => finish(event, true));
+  row.addEventListener('lostpointercapture', event => {
+    if (event.target === row) finish(event, true);
+  });
   row.addEventListener('click', event => {
     if (performance.now() >= suppressClickUntil) return;
     event.preventDefault();
@@ -1837,17 +1840,32 @@ function showPlayerLayout(expanded, focus) {
 function expandPlayer(expanded, focus = true, offset = 0) {
   if (expanded && playerPanel.hidden) return;
   playerAnimation?.cancel();
-  if (expanded) showPlayerLayout(true, focus);
   if (!focus || reducePlayerMotion.matches || typeof playerPanel.animate !== 'function') {
-    if (!expanded) showPlayerLayout(false, focus);
+    showPlayerLayout(expanded, focus);
     return;
   }
-  const distance = Math.min(280, Math.round(window.innerHeight * .35));
-  const frames = expanded
-    ? [{ transform: playerOffset(Math.max(32, distance + offset)), opacity: .8 }, { transform: 'none', opacity: 1 }]
-    : [{ transform: playerOffset(offset), opacity: 1 }, { transform: playerOffset(distance), opacity: .7 }];
-  playerAnimation = playerPanel.animate(frames, { duration: expanded ? 260 : 200, easing: 'cubic-bezier(.22,.7,.25,1)' });
-  if (!expanded) playerAnimation.onfinish = () => showPlayerLayout(false, focus);
+  if (expanded === playerPanel.classList.contains('expanded')) return;
+  const startingTop = playerPanel.getBoundingClientRect().top;
+  if (expanded) {
+    showPlayerLayout(true, focus);
+    const distance = startingTop - playerPanel.getBoundingClientRect().top;
+    playerAnimation = playerPanel.animate(
+      [{ transform: playerOffset(Math.max(0, distance + offset)) }, { transform: 'none' }],
+      { duration: 280, easing: 'cubic-bezier(.22,.7,.25,1)' });
+    return;
+  }
+  // Measure the compact layout without painting a frame or changing focus.
+  playerPanel.classList.remove('expanded');
+  const distance = playerPanel.getBoundingClientRect().top - startingTop;
+  playerPanel.classList.add('expanded');
+  const animation = playerPanel.animate(
+    [{ transform: playerOffset(offset) }, { transform: playerOffset(distance) }],
+    { duration: 240, easing: 'cubic-bezier(.4,0,.25,1)', fill: 'forwards' });
+  playerAnimation = animation;
+  animation.onfinish = () => {
+    showPlayerLayout(false, focus);
+    animation.cancel();
+  };
 }
 
 $('player-expand').onclick = () => expandPlayer(true);
