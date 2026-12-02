@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Total Podcast · Biblioteca</title>
   <link rel="icon" type="image/svg+xml" href="./total-podcast.svg">
-  <link rel="stylesheet" href="./style.css?v=33">
-  <script type="module" src="./app.js?v=45"></script>
+  <link rel="stylesheet" href="./style.css?v=36">
+  <script type="module" src="./app.js?v=46"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
@@ -32,11 +32,9 @@
     </main>
   </div>
   <aside id="player" aria-label="Reproductor" class="player" hidden><div class="wrap player-content">
-    <button id="player-handle" type="button" aria-label="Ampliar reproductor" title="Ampliar reproductor"></button>
+    <button id="player-handle" type="button" aria-expanded="false" aria-label="Ampliar reproductor" title="Ampliar reproductor"></button>
     <div class="player-heading"><img id="player-cover" alt="" referrerpolicy="no-referrer" hidden><div class="player-track"><strong id="player-title"></strong><div id="player-show" class="muted"></div></div><div class="player-toolbar">
       <button id="player-expand" class="quiet compact-action" data-glyph="⌃" type="button" aria-expanded="false">Ampliar reproductor</button>
-      <button id="player-collapse" class="quiet compact-action" data-glyph="⌄" type="button" hidden>Minimizar reproductor</button>
-      <button id="player-speed-open" class="quiet" type="button" aria-haspopup="dialog">1.0×</button>
       <button id="player-close" class="quiet compact-action" data-glyph="×" type="button" aria-label="Cerrar" title="Cerrar">Cerrar</button></div></div>
     <audio id="player-audio" aria-label="Controles de reproducción" controls preload="metadata"></audio>
     <div id="native-player" class="native-player" hidden>
@@ -44,7 +42,7 @@
       <input id="native-player-position" type="range" min="0" max="0" step="1" value="0" aria-label="Posición de reproducción">
       <span id="native-player-time" class="muted">0:00 / 0:00</span>
     </div>
-    <div class="player-controls"><button id="player-back" class="quiet compact-action skip-control" data-glyph="⏪" type="button" aria-label="Retroceder 15 segundos"></button><button id="player-forward" class="quiet compact-action skip-control" data-glyph="⏩" type="button" aria-label="Avanzar 30 segundos"></button><input type="hidden" id="player-speed" value="1"></div>
+    <div class="player-controls"><button id="player-back" class="quiet compact-action skip-control" data-glyph="⏪" type="button" aria-label="Retroceder 15 segundos"></button><button id="player-forward" class="quiet compact-action skip-control" data-glyph="⏩" type="button" aria-label="Avanzar 30 segundos"></button><button id="player-speed-open" class="quiet" type="button" aria-haspopup="dialog">1.0×</button><input type="hidden" id="player-speed" value="1"></div>
     <p id="player-error" class="player-error" role="status" hidden></p>
   </div></aside>
   <dialog id="player-speed-dialog" aria-labelledby="player-speed-title">

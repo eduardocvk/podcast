@@ -25,6 +25,8 @@
 #player-cover{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
 .player-heading>.player-track{flex:1;min-width:0}
 .player-heading>.player-toolbar{display:flex;align-items:center;gap:4px;flex:none;overflow:visible}
+.player:not(.expanded){touch-action:pan-x pinch-zoom}
+.player .player-heading{user-select:none}
 .control-icon{display:none}
 .skip-control{display:inline-flex;justify-content:center;align-items:center;gap:4px}
 .player-expanded{overflow:hidden}
@@ -38,7 +40,7 @@
   padding-block:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-bottom));
 }
 .player.expanded .player-heading{display:flex;flex-direction:column;align-items:stretch;gap:16px}
-.player.expanded .player-toolbar{order:-2;align-self:stretch;justify-content:space-between}
+.player.expanded .player-heading>.player-toolbar{display:none}
 .player:not(.expanded) #player-speed-open{display:none}
 #player-speed-open,#player-speed-value{font-variant-numeric:tabular-nums}
 #player-speed-open{min-width:58px;min-height:44px}
@@ -61,6 +63,7 @@
 .player.expanded #native-player-time{grid-area:1/2}
 .player.expanded .native-transport{grid-row:2;grid-column:1/-1;justify-self:center}
 .player.expanded .player-controls{justify-content:center;gap:8px;flex-wrap:wrap}
+.player.expanded:has(#native-player:not([hidden])) .player-controls{display:none}
 .player.expanded .player-controls .speed{margin-left:0}
 .player.expanded button{min-height:44px}
 @media(min-width:721px){

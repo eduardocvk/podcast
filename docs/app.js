@@ -1716,7 +1716,7 @@ $('section-back').onclick = () => changeView(ui.view === 'watch' ? 'settings' : 
 addIcon($('section-back'), '←');
 if (window.PodcastPlayback?.load) {
   $('native-transport').prepend($('player-back'));
-  $('native-transport').append($('player-forward'));
+  $('native-transport').append($('player-forward'), $('player-speed-open'));
 }
 const speedInput = $('player-speed');
 const speedDialog = $('player-speed-dialog');
@@ -1739,26 +1739,116 @@ $('player-speed-down').onclick = () => stepSpeed(-1);
 $('player-speed-up').onclick = () => stepSpeed(1);
 displaySpeed();
 const playerPanel = $('player');
-function expandPlayer(expanded, focus = true) {
-  if (expanded && playerPanel.hidden) return;
+const playerHandle = $('player-handle');
+const reducePlayerMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let playerAnimation;
+let playerGesture;
+let suppressHandleClickUntil = 0;
+const playerOffset = offset => `translateY(${offset}px)`;
+
+function showPlayerLayout(expanded, focus) {
   playerPanel.classList.toggle('expanded', expanded);
   document.body.classList.toggle('player-expanded', expanded);
   document.querySelectorAll('body > .top, body > .shell').forEach(region => { region.inert = expanded; });
   $('player-expand').hidden = expanded;
   $('player-expand').setAttribute('aria-expanded', String(expanded));
-  $('player-collapse').hidden = !expanded;
-  if (focus && !playerPanel.hidden) $(expanded ? 'player-collapse' : 'player-expand').focus();
+  const label = expanded ? 'Minimizar reproductor' : 'Ampliar reproductor';
+  playerHandle.setAttribute('aria-label', label);
+  playerHandle.setAttribute('aria-expanded', String(expanded));
+  playerHandle.title = label;
+  if (focus && !playerPanel.hidden) playerHandle.focus();
 }
+
+function expandPlayer(expanded, focus = true, offset = 0) {
+  if (expanded && playerPanel.hidden) return;
+  playerAnimation?.cancel();
+  if (expanded) showPlayerLayout(true, focus);
+  if (!focus || reducePlayerMotion.matches || typeof playerPanel.animate !== 'function') {
+    if (!expanded) showPlayerLayout(false, focus);
+    return;
+  }
+  const distance = Math.min(280, Math.round(window.innerHeight * .35));
+  const frames = expanded
+    ? [{ transform: playerOffset(Math.max(32, distance + offset)), opacity: .8 }, { transform: 'none', opacity: 1 }]
+    : [{ transform: playerOffset(offset), opacity: 1 }, { transform: playerOffset(distance), opacity: .7 }];
+  playerAnimation = playerPanel.animate(frames, { duration: expanded ? 260 : 200, easing: 'cubic-bezier(.22,.7,.25,1)' });
+  if (!expanded) playerAnimation.onfinish = () => showPlayerLayout(false, focus);
+}
+
 $('player-expand').onclick = () => expandPlayer(true);
-$('player-collapse').onclick = () => expandPlayer(false);
-const playerHandle = $('player-handle');
-let dragStart;
-playerHandle.addEventListener('pointerdown', event => { dragStart = event.clientY; playerHandle.setPointerCapture(event.pointerId); });
-playerHandle.addEventListener('pointerup', event => {
-  const delta = event.clientY - dragStart;
-  if (delta < -25) expandPlayer(true);
-  else if (delta > 25) expandPlayer(false);
-  else if (Math.abs(delta) < 10) expandPlayer(!playerPanel.classList.contains('expanded'));
+playerHandle.addEventListener('click', () => {
+  if (performance.now() >= suppressHandleClickUntil) expandPlayer(!playerPanel.classList.contains('expanded'));
+});
+
+function startPlayerGesture(target, x, y, id, type) {
+  if (!(target instanceof Element)) return;
+  const control = target.closest('button,input,select,textarea,a,audio');
+  if (control && control !== playerHandle) return;
+  const expanded = playerPanel.classList.contains('expanded');
+  if (expanded && control !== playerHandle) {
+    const bounds = playerPanel.getBoundingClientRect();
+    const topZone = Math.min(380, bounds.height * .48);
+    if (playerPanel.scrollTop > 0 || y > bounds.top + topZone) return;
+  }
+  playerGesture = { x, y, id, type, expanded, active: false, distance: 0, offset: 0 };
+}
+
+function movePlayerGesture(x, y) {
+  const gesture = playerGesture;
+  if (!gesture) return false;
+  const delta = (y - gesture.y) * (gesture.expanded ? 1 : -1);
+  if (!gesture.active && (delta < 6 || delta < Math.abs(x - gesture.x))) return false;
+  gesture.active = true;
+  gesture.distance = Math.max(0, delta);
+  gesture.offset = Math.min(120, gesture.distance * .62) * (gesture.expanded ? 1 : -1);
+  if (!reducePlayerMotion.matches) playerPanel.style.transform = playerOffset(gesture.offset);
+  return true;
+}
+
+function finishPlayerGesture(cancelled) {
+  const gesture = playerGesture;
+  playerGesture = null;
+  if (!gesture?.active) return false;
+  suppressHandleClickUntil = performance.now() + 300;
+  playerPanel.style.transform = '';
+  if (!cancelled && gesture.distance >= 40) expandPlayer(!gesture.expanded, true, gesture.offset);
+  else if (!reducePlayerMotion.matches && typeof playerPanel.animate === 'function') {
+    playerPanel.animate([{ transform: playerOffset(gesture.offset) }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
+  }
+  return true;
+}
+
+playerPanel.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch' && event.button === 0) {
+    startPlayerGesture(event.target, event.clientX, event.clientY, event.pointerId, 'pointer');
+  }
+});
+playerPanel.addEventListener('pointermove', event => {
+  if (playerGesture?.type === 'pointer' && playerGesture.id === event.pointerId && movePlayerGesture(event.clientX, event.clientY)) {
+    playerPanel.setPointerCapture(event.pointerId);
+  }
+});
+window.addEventListener('pointerup', event => {
+  if (playerGesture?.type === 'pointer' && playerGesture.id === event.pointerId) finishPlayerGesture(false);
+});
+playerPanel.addEventListener('pointercancel', () => {
+  if (playerGesture?.type === 'pointer') finishPlayerGesture(true);
+});
+playerPanel.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1) { finishPlayerGesture(true); return; }
+  const touch = event.changedTouches[0];
+  startPlayerGesture(event.target, touch.clientX, touch.clientY, touch.identifier, 'touch');
+}, { passive: true });
+playerPanel.addEventListener('touchmove', event => {
+  const touch = event.touches[0];
+  if (event.touches.length === 1 && playerGesture?.type === 'touch' && playerGesture.id === touch.identifier && event.cancelable &&
+      movePlayerGesture(touch.clientX, touch.clientY)) event.preventDefault();
+}, { passive: false });
+playerPanel.addEventListener('touchend', event => {
+  if (playerGesture?.type === 'touch' && finishPlayerGesture(false) && event.cancelable) event.preventDefault();
+}, { passive: false });
+playerPanel.addEventListener('touchcancel', () => {
+  if (playerGesture?.type === 'touch') finishPlayerGesture(true);
 });
 playerPanel.addEventListener('keydown', event => {
   if (event.key === 'Escape' && playerPanel.classList.contains('expanded')) {
