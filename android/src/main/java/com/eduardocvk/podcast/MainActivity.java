@@ -125,6 +125,11 @@ public final class MainActivity extends Activity {
             Uri uri = request.getUrl();
             if (!APP_HOST.equals(uri.getHost())) return null;
             String path = uri.getPath();
+            if ("/local-duration".equals(path)) {
+                long duration = LocalAudio.duration(MainActivity.this, uri.getQueryParameter("url"));
+                return new WebResourceResponse("text/plain", "UTF-8",
+                        new ByteArrayInputStream(Long.toString(duration).getBytes(StandardCharsets.UTF_8)));
+            }
             if ("/native-feed".equals(path)) return openFeed(uri.getQueryParameter("url"));
             if (path != null && path.startsWith("/offline-audio/")) return downloads.serve(path.substring("/offline-audio/".length()), request);
             String mime;

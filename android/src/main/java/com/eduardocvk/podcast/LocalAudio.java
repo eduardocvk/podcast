@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.media.MediaMetadataRetriever;
 import android.provider.OpenableColumns;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
@@ -84,6 +85,22 @@ final class LocalAudio {
     private static void save(SharedPreferences.Editor changes) {
         if (!changes.commit()) {
             throw new IllegalStateException("Could not save document access");
+        }
+    }
+
+    static long duration(Context context, String audio) {
+        if (audio == null || !isLocal(audio)) return 0;
+        Uri uri = resolve(context, audio);
+        if (uri == null) return 0;
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(context, uri);
+            return Long.parseLong(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)) / 1000;
+        } catch (RuntimeException exception) {
+            return 0;
+        } finally {
+            try { retriever.release(); }
+            catch (Exception ignored) { /* Algunos proveedores revocan el acceso al archivo. */ }
         }
     }
 

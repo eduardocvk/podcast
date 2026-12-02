@@ -41,7 +41,7 @@ export function updatePlayerCover(episode) {
   image.src = url.href;
 }
 
-export function createPlayer(onListeningChange, offlineAudio = () => null) {
+export function createPlayer(onListeningChange, offlineAudio = () => null, onDuration = () => {}) {
   const get = id => document.getElementById(id);
   const panel = get('player');
   const audio = get('player-audio');
@@ -154,6 +154,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null) {
   get('player-forward').onclick = () => seek(30);
   get('player-close').onclick = close;
   audio.addEventListener('loadedmetadata', () => { audio.playbackRate = Number(speed.value); applyStart(); });
+  audio.addEventListener('durationchange', () => { if (current) onDuration(current, audio.duration); });
   audio.addEventListener('canplay', applyStart);
   audio.addEventListener('timeupdate', () => store());
   audio.addEventListener('pause', () => { if (!audio.ended) store(true); });

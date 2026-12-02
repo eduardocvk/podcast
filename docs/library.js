@@ -53,6 +53,28 @@ function validateEpisode(item) {
   return { id, title, description: text(item.description, 12000), date: text(item.date, 40), audio: httpUrl(item.audio), mime: text(item.mime, 80), ...(duration !== null ? { duration } : {}), ...(artwork ? { artwork } : {}) };
 }
 
+export function validDuration(value) {
+  return Number.isFinite(value) && value >= 1 && value <= 2000000;
+}
+
+export function readAudioDuration(source) {
+  return new Promise(resolve => {
+    const audio = new Audio();
+    const finish = value => {
+      clearTimeout(timer);
+      audio.onloadedmetadata = audio.onerror = null;
+      audio.removeAttribute('src');
+      audio.load();
+      resolve(validDuration(value) ? Math.floor(value) : null);
+    };
+    const timer = setTimeout(() => finish(null), 8000);
+    audio.preload = 'metadata';
+    audio.onloadedmetadata = () => finish(audio.duration);
+    audio.onerror = () => finish(null);
+    audio.src = source;
+  });
+}
+
 function durationSeconds(value) {
   if (!value || !/^\d+(?::\d{1,2}){0,2}$/.test(value.trim())) return null;
   const parts = value.trim().split(':').map(Number);
@@ -136,7 +158,8 @@ export function readM3u(source, known = new Map()) {
       if (audio.length > 2048) throw new Error('Dirección demasiado larga');
       const file = new URL(audio).pathname.split('/').filter(Boolean).at(-1);
       const name = title || text(file) || 'Episodio importado';
-      entries.push(known.get(audio) || { id: audio, key: JSON.stringify(['m3u', audio]), title: name, date: '', audio, mime: '', podcast: 'Playlist importada', ...(duration ? { duration } : {}) });
+      const episode = known.get(audio) || { id: audio, key: JSON.stringify(['m3u', audio]), title: name, date: '', audio, mime: '', podcast: 'Playlist importada' };
+      entries.push(duration && !validDuration(episode.duration) ? { ...episode, duration } : episode);
     } catch { skipped++; }
     title = ''; duration = null;
   }

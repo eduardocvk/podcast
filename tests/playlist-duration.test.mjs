@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readM3u, readAudioDuration } from '../docs/library.js';
+
+test('recupera EXTINF para un episodio ya conocido sin perder su identidad', () => {
+  const audio = 'https://example.test/episodio.mp3';
+  const episode = { id: 'guid', key: 'feed-guid', title: 'Episodio', audio, duration: 0 };
+  const playlist = '#EXTM3U\n#EXTINF:126,Nombre del M3U\n' + audio;
+  assert.deepEqual(readM3u(playlist, new Map([[audio, episode]])).entries, [{ ...episode, duration: 126 }]);
+  assert.equal(episode.duration, 0);
+});
+
+test('lee los metadatos de un audio y libera la carga incluso si el archivo falla', async () => {
+  const previousAudio = globalThis.Audio;
+  const released = [];
+  globalThis.Audio = class {
+    set src(url) {
+      this.url = url;
+      queueMicrotask(() => {
+        if (url.endsWith('error')) this.onerror();
+        else {
+          this.duration = 125.8;
+          this.onloadedmetadata();
+        }
+      });
+    }
+    removeAttribute(name) { assert.equal(name, 'src'); }
+    load() { released.push(this.url); }
+  };
+  try {
+    assert.equal(await readAudioDuration('https://example.test/audio'), 125);
+    assert.equal(await readAudioDuration('https://example.test/error'), null);
+    assert.equal(released.length, 2);
+  } finally { globalThis.Audio = previousAudio; }
+});

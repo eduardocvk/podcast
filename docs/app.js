@@ -1,7 +1,7 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=17';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration } from './library.js?v=18';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
-import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=15';
-import { createNativePlayer } from './native-player.js?v=15';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=16';
+import { createNativePlayer } from './native-player.js?v=16';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=9';
 
@@ -29,10 +29,11 @@ const refreshKey = 'podcast-last-daily-refresh-v1';
 const libraryOrderKey = 'podcast-library-order-v1';
 const day = 24 * 60 * 60 * 1000;
 let downloadPoll;
+let checkingDurations = false;
 const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); };
 const player = typeof window.PodcastPlayback?.load === 'function'
-  ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio)
-  : createPlayer(onListeningChange, offlineAudio);
+  ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio, (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)))
+  : createPlayer(onListeningChange, offlineAudio, rememberDuration);
 let watchLibraryCode;
 const sync = createLibrarySync({
   getSnapshot: () => librarySnapshot(library, listeningHistory()),
@@ -455,7 +456,7 @@ function refreshFeed(podcast) {
         const match = matchingEpisode(entry, next.podcasts);
         if (!match) continue;
         if (!entry.artwork && (match.episode.artwork || match.podcast.artwork)) entry.artwork = match.episode.artwork || match.podcast.artwork;
-        if (!Number.isFinite(entry.duration) && Number.isFinite(match.episode.duration)) entry.duration = match.episode.duration;
+        if (!validDuration(entry.duration) && validDuration(match.episode.duration)) entry.duration = match.episode.duration;
         if (entry.podcast === 'Playlist importada') entry.podcast = match.podcast.title;
       }
     });
@@ -573,6 +574,9 @@ function episodeArtwork(episode) {
 }
 
 function matchingEpisode(entry, podcasts) {
+  const identity = podcasts.find(podcast => entry.key === JSON.stringify([podcast.feed, entry.id]));
+  const identified = identity?.episodes.find(episode => episode.id === entry.id);
+  if (identified) return { podcast: identity, episode: identified };
   const all = podcasts.flatMap(podcast => podcast.episodes.map(episode => ({ podcast, episode })));
   const exact = all.filter(item => item.episode.audio === entry.audio);
   if (exact.length === 1) return exact[0];
@@ -583,10 +587,62 @@ function matchingEpisode(entry, podcasts) {
 }
 
 function episodeDuration(entry) {
-  if (Number.isFinite(entry.duration) && entry.duration > 0) return entry.duration;
+  if (validDuration(entry.duration)) return entry.duration;
   const duration = matchingEpisode(entry, library.podcasts)?.episode.duration;
-  return Number.isFinite(duration) && duration > 0 ? duration : null;
+  return validDuration(duration) ? duration : null;
 }
+function rememberDurations(durations) {
+  const hasChanges = library.playlists.some(list => list.entries.some(entry =>
+    !validDuration(entry.duration) && durations.has(entry.audio)));
+  if (!hasChanges) return false;
+  persist(next => {
+    for (const list of next.playlists) for (const entry of list.entries) {
+      if (!validDuration(entry.duration) && durations.has(entry.audio)) entry.duration = durations.get(entry.audio);
+    }
+  });
+  return true;
+}
+
+function rememberDuration(episode, value) {
+  if (!validDuration(value)) return;
+  if (rememberDurations(new Map([[episode.audio, Math.floor(value)]])) && ui.view === 'playlist' && !checkingDurations) render();
+}
+
+async function checkPlaylistDurations(list) {
+  if (checkingDurations) return;
+  checkingDurations = true;
+  render();
+  const missing = new Map(list.entries.filter(entry => episodeDuration(entry) === null).map(entry => [entry.audio, entry]));
+  const found = new Map();
+  try {
+    let checked = 0;
+    for (const entry of missing.values()) {
+      if (ui.view !== 'playlist' || ui.selected !== list.id) break;
+      notice(`Consultando duraciones · ${++checked} de ${missing.size}`);
+      let duration;
+      if (isLocalAudio(entry) && location.hostname === 'podcast.local') {
+        try {
+          const response = await fetch(`/local-duration?url=${encodeURIComponent(entry.audio)}`, { signal: AbortSignal.timeout(8000) });
+          if (response.ok) duration = Number(await response.text());
+        } catch { /* The file may have been moved or access revoked. */ }
+      } else {
+        const source = offlineAudio(entry) || (entry.audio.startsWith('https:') && entry.audio);
+        if (source) duration = await readAudioDuration(source);
+      }
+      if (validDuration(duration)) found.set(entry.audio, Math.floor(duration));
+    }
+  } finally {
+    checkingDurations = false;
+    rememberDurations(found);
+    if (ui.view === 'playlist') render();
+  }
+  if (ui.view === 'playlist' && ui.selected === list.id) {
+    const current = library.playlists.find(item => item.id === list.id);
+    const remaining = current?.entries.filter(entry => episodeDuration(entry) === null).length || 0;
+    notice(remaining ? `Episodios cuya duración no se pudo consultar: ${remaining}.` : 'Duración de la playlist actualizada.');
+  }
+}
+
 function durationLabel(value) {
   const seconds = Math.floor(value);
   const minutes = Math.floor(seconds / 60) % 60;
@@ -871,6 +927,11 @@ function listView(list) {
     const linked = window.PodcastFiles.hasAudioFolder?.(list.id);
     controls.append(button(linked ? 'Cambiar carpeta de audio' : 'Añadir carpeta de audio', () => window.PodcastFiles.pickAudioFolder(list.id)));
     if (linked) controls.append(button('Actualizar carpeta', () => window.PodcastFiles.refreshAudioFolder(list.id)));
+  }
+  if (list.entries.some(entry => episodeDuration(entry) === null)) {
+    const check = button(checkingDurations ? 'Consultando duraciones…' : 'Consultar duraciones', run(() => checkPlaylistDurations(list)));
+    check.disabled = checkingDurations;
+    controls.append(check);
   }
   if (list.entries.length > 1) controls.append(button('Ordenar', () => sortPlaylistDialog(list.id)));
   const progress = new Map(listeningHistory().map(record => [record.key, record]));

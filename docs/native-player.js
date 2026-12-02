@@ -1,4 +1,4 @@
-import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover } from './player.js?v=15';
+import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover } from './player.js?v=16';
 
 const speedKey = 'podcast-speed-v1';
 const downloadPrefix = '/offline-audio/';
@@ -11,7 +11,7 @@ function time(seconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
 }
 
-export function createNativePlayer(bridge, onListeningChange, offlineAudio) {
+export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDuration = () => {}) {
   const get = id => document.getElementById(id);
   const panel = get('player');
   const controls = get('native-player');
@@ -78,6 +78,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio) {
     }
     pending = false;
     show(state.episode, state.offline);
+    if (!state.loading) onDuration(state.episode, state.duration);
     toggle.textContent = state.playing ? 'Pausar' : 'Reproducir';
     toggle.setAttribute('data-glyph', state.playing ? 'Ⅱ' : '▶');
     toggle.setAttribute('aria-label', toggle.textContent);
