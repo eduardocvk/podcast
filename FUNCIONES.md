@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.21.0 y web incorporan pestañas de playlists, selección múltiple con acciones para mover o quitar episodios y menús separados. APK compilado. Pendiente verificar pulsación larga y gestos en móvil físico.
+
 Android 0.20.0 y web incorporan tema oscuro, acciones de episodio, arrastre visual y detalles con descripción RSS. Pendiente validar gestos en un móvil físico.
 
 La biblioteca web muestra portadas y permite dejar de seguir cada podcast desde su fila.

@@ -208,4 +208,18 @@ html[data-theme=dark] body,html[data-theme=dark] .player,html[data-theme=dark] d
 html[data-theme=dark] .episode-menu-options,html[data-theme=dark] input,html[data-theme=dark] select{background:#222e31;color:#e4efed}
 html[data-theme=dark] .quiet,html[data-theme=dark] .subtle,html[data-theme=dark] .episode-menu-options button,html[data-theme=dark] .row-actions .compact-action{background:#263639;color:#e4efed;border-color:#364447}
 html[data-theme=dark] .playlist-rows .active-episode,html[data-theme=dark] .heading:has(#heading-cover:not([hidden])){background:#284e51}
+.playlist-tabs{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:4px 0;scrollbar-width:thin}
+.playlist-tabs button{flex:none;padding:8px 14px;background:transparent;color:var(--dim);border-radius:8px}
+.playlist-tabs button[aria-current=true]{background:#d8e9e6;color:#174e50}
+.list-options{position:relative;justify-self:end}
+.list-options summary{list-style:none;cursor:pointer;font-size:1.6rem;width:44px;text-align:center;border-radius:10px;background:var(--surface)}
+.list-options .row-actions{position:absolute;z-index:20;right:0;top:100%;display:flex;flex-direction:column;align-items:stretch;width:min(290px,80vw);padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px #123e4d33}
+.list-options .row-actions .compact-action,.episode-menu-options button.compact-action,dialog .compact-action{width:100%;height:auto;min-height:44px;flex:none;display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:10px;line-height:1.3;white-space:normal;text-align:left}
+.selection-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.selection-bar:empty{display:none}
+.playlist-rows .episode{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.playlist-rows .episode-menu-options{max-width:min(280px,80vw);max-height:55vh;overflow:auto}
+dialog .tools{align-items:stretch}
+dialog .tools button{flex:1 1 190px}
+html[data-theme=dark] .playlist-tabs button[aria-current=true]{background:#284e51;color:#e4efed}
 

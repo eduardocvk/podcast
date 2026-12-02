@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Android 0.21.0 y web incorporan pestañas de playlists, selección múltiple con acciones para mover o quitar episodios y menús separados. APK compilado. Pendiente verificar pulsación larga y gestos en móvil físico.
+
 Android **0.20.0** y la web incorporan tema oscuro, una playlist más compacta con controles de reproducción, acciones por pulsación larga, arrastre visible, detalles de episodio y Novedades sin historial. La descripción se obtiene del feed cuando está disponible. APK firmado y ocho pruebas JavaScript superadas. Pendiente comprobar los gestos en Android físico.
 
 ## Punto de partida

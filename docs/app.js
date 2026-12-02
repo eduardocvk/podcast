@@ -680,6 +680,13 @@ function updatePlaylistPlayback() {
 new MutationObserver(updatePlaylistPlayback).observe($('player'), { attributes: true, subtree: true, attributeFilter: ['hidden', 'data-episode-key', 'data-glyph'] });
 for (const event of ['play', 'pause', 'ended']) $('player-audio').addEventListener(event, updatePlaylistPlayback);
 function listView(list) {
+  const tabs = element('div', undefined, 'playlist-tabs');
+  tabs.setAttribute('aria-label', 'Playlists');
+  for (const target of library.playlists) {
+    const tab = button(target.name, () => { selectedEpisodes.clear(); changeView('playlist', target.id); });
+    tab.setAttribute('aria-current', target.id === list.id ? 'true' : 'false');
+    tabs.append(tab);
+  }
   const controls = element('div', undefined, 'row-actions back');
   controls.append(button('Mis playlists', () => changeView('playlists')), button('Renombrar', () => playlistDialog(list)), button('Eliminar lista', () => {
     openDialog('Eliminar playlist', [element('p', `¿Eliminar «${list.name}» y su orden de escucha?`)], () => {
@@ -775,7 +782,7 @@ function listView(list) {
       if (!selectedEpisodes.delete(selectionKey)) selectedEpisodes.add(selectionKey);
       render();
     });
-    const actions = [...listeningActions(episode, list.entries, index, record), selectEpisode, transfer, up, down, remove];
+    const actions = [...listeningActions(episode, list.entries, index, record), transfer, up, down, remove];
     const item = row(episode.title, [episode.podcast, episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
       actions, { marker: '♫', episode: true, artwork: episodeArtwork(episode) });
     item.classList.toggle('selected-episode', selectedEpisodes.has(selectionKey));
@@ -811,16 +818,18 @@ function listView(list) {
     item.prepend(details);
     let press, origin;
     const cancelPress = () => clearTimeout(press);
-    const showOptions = () => {
-      const menu = item.querySelector('.episode-menu');
-      if (menu) menu.open = true;
-    };
-    item.addEventListener('contextmenu', event => { event.preventDefault(); cancelPress(); showOptions(); });
+    let longPressed = false;
+    item.addEventListener('contextmenu', event => { event.preventDefault(); cancelPress(); if (!longPressed) selectEpisode.click(); longPressed = false; });
     item.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || event.target.closest('button, summary, details')) return;
+      if (event.button !== 0 || event.target.closest('.drag-handle, .row-actions')) return;
       origin = [event.clientX, event.clientY];
-      press = setTimeout(showOptions, 480);
+      longPressed = false;
+      press = setTimeout(() => { longPressed = true; selectEpisode.click(); }, 480);
     });
+    item.addEventListener('click', event => {
+      if (!selectedEpisodes.size || event.target.closest('.drag-handle')) return;
+      event.preventDefault(); event.stopPropagation(); selectEpisode.click();
+    }, true);
     item.addEventListener('pointermove', event => {
       if (origin && Math.hypot(event.clientX - origin[0], event.clientY - origin[1]) > 8) cancelPress();
     });
@@ -875,7 +884,41 @@ function listView(list) {
   });
   const rows = panelRows(items, 'Abre un podcast desde Explorar o Biblioteca y añade sus episodios a esta playlist.');
   rows.classList.add('playlist-rows');
-  return [controls, rows];
+  const listMenu = element('details', undefined, 'list-options');
+  const label = element('summary', '⋮');
+  label.setAttribute('aria-label', 'Opciones de la playlist');
+  listMenu.append(label, controls);
+  const selected = list.entries.filter(entry => selectedEpisodes.has(JSON.stringify([list.id, entry.key])));
+  const selection = element('div', undefined, 'selection-bar');
+  if (selected.length) {
+    selection.append(element('strong', `${selected.length} seleccionados`),
+      button('Seleccionar todos', () => { list.entries.forEach(entry => selectedEpisodes.add(JSON.stringify([list.id, entry.key]))); render(); }),
+      button('Cancelar selección', () => { selectedEpisodes.clear(); render(); }),
+      button('Quitar seleccionados', () => openDialog('Quitar episodios', [element('p', `¿Quitar ${selected.length} episodios de esta playlist?`)], () => {
+        const keys = new Set(selected.map(entry => entry.key));
+        persist(next => { const target = next.playlists.find(item => item.id === list.id); target.entries = target.entries.filter(entry => !keys.has(entry.key)); });
+        selectedEpisodes.clear(); render();
+      }, 'Quitar')),
+      button('Mover seleccionados', () => {
+        const field = element('label', 'Playlist de destino');
+        const select = element('select'); select.name = 'target';
+        for (const target of library.playlists.filter(item => item.id !== list.id)) { const option = element('option', target.name); option.value = target.id; select.append(option); }
+        if (!select.options.length) return notice('Crea otra playlist para mover episodios.', true);
+        field.append(select);
+        openDialog('Mover episodios', [field], data => {
+          persist(next => {
+            const source = next.playlists.find(item => item.id === list.id), target = next.playlists.find(item => item.id === data.get('target'));
+            if (!source || !target) throw new Error('La playlist ya no existe.');
+            const keys = new Set(selected.map(entry => entry.key)), existing = new Set(target.entries.map(entry => entry.key));
+            const added = source.entries.filter(entry => keys.has(entry.key) && !existing.has(entry.key));
+            if (target.entries.length + added.length > 500) throw new Error('La playlist de destino está llena.');
+            target.entries.push(...added); source.entries = source.entries.filter(entry => !keys.has(entry.key));
+          });
+          selectedEpisodes.clear(); render();
+        }, 'Mover');
+      }));
+  }
+  return [tabs, listMenu, selection, rows];
 }
 
 function sortPlaylistDialog(listId) {
@@ -1244,6 +1287,17 @@ window.addEventListener('podcast-listening-change', event => sync.schedule(event
 $('connection').dataset.connected = sync.status().code ? 'true' : 'false';
 
 document.querySelectorAll('[data-view]').forEach(control => control.onclick = () => changeView(control.dataset.view));
+document.addEventListener('pointerdown', event => {
+  for (const menu of document.querySelectorAll('.episode-menu[open], .list-options[open]')) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
+});
+document.addEventListener('toggle', event => {
+  if (!event.target.matches?.('.episode-menu, .list-options') || !event.target.open) return;
+  for (const menu of document.querySelectorAll('.episode-menu[open], .list-options[open]')) {
+    if (menu !== event.target) menu.open = false;
+  }
+}, true);
 $('downloads-nav').hidden = !downloadsAvailable;
 if (downloadsAvailable) {
   try { refreshDownloads(); } catch { /* Keep the library available. */ }
