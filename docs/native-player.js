@@ -1,4 +1,4 @@
-import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover } from './player.js?v=14';
+import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover } from './player.js?v=15';
 
 const speedKey = 'podcast-speed-v1';
 const downloadPrefix = '/offline-audio/';
@@ -52,6 +52,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio) {
   function show(episode, offline) {
     current = episode;
     get('player-title').textContent = episode.title;
+    if (panel.dataset) panel.dataset.episodeKey = episode.key;
     updatePlayerCover(episode);
     get('player-show').textContent = episode.podcast + (offline ? ' · Sin conexión' : '');
     panel.hidden = false;
@@ -159,3 +160,4 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio) {
     closeIf: key => { if (current?.key === key) close(); },
   };
 }
+

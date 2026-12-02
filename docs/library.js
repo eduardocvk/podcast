@@ -48,7 +48,7 @@ function validateEpisode(item) {
   const title = text(item.title);
   if (!id || !title) throw new Error('Hay un episodio sin identificar.');
   const artwork = artworkUrl(item.artwork);
-  return { id, title, date: text(item.date, 40), audio: httpUrl(item.audio), mime: text(item.mime, 80), ...(artwork ? { artwork } : {}) };
+  return { id, title, description: text(item.description, 12000), date: text(item.date, 40), audio: httpUrl(item.audio), mime: text(item.mime, 80), ...(artwork ? { artwork } : {}) };
 }
 
 function unique(items, key) {
@@ -185,7 +185,7 @@ export function parseFeed(xml, feed, catalogueId = '') {
       const audio = httpUrl(url, feed);
       const date = new Date(value(item, isAtom ? 'published' : 'pubdate') || value(item, 'updated'));
       const artwork = feedArtwork(item, feed);
-      return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, ...(artwork ? { artwork } : {}), mime: type.split(';')[0].trim().toLowerCase(), date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
+      return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, description: text(value(item, 'encoded') || value(item, 'description') || value(item, 'summary') || value(item, 'content'), 12000), ...(artwork ? { artwork } : {}), mime: type.split(';')[0].trim().toLowerCase(), date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
     } catch { return []; }
   }), 'id').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 120);
   return { feed, catalogueId, title: text(value(channel, 'title')), author: text(value(channel, 'author') || value(channel, 'managingeditor')), artwork: feedArtwork(channel, feed), episodes };

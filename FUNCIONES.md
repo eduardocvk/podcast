@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.20.0 y web incorporan tema oscuro, acciones de episodio, arrastre visual y detalles con descripción RSS. Pendiente validar gestos en un móvil físico.
+
 La biblioteca web muestra portadas y permite dejar de seguir cada podcast desde su fila.
 
 Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las prioridades son orientativas. Usa el checklist personal para tus decisiones y matices.

@@ -183,4 +183,29 @@ nav button:not(:has(.control-icon))::before,.compact-action:not(:has(.control-ic
 .episode-menu-options button.compact-action .control-icon,dialog .compact-action .control-icon{display:block;width:19px;height:19px}
 @media(min-width:721px){nav button{width:52px}}
 @media(min-width:721px){html:not(.android-app) nav button{width:100%;justify-content:flex-start;gap:8px;padding:.64rem 1rem;font-size:1rem!important}}
+.playlist-rows,.dense-news{padding:4px 10px}
+.playlist-rows .episode,.dense-news .episode{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 0}
+.playlist-rows .episode{grid-template-columns:26px auto minmax(0,1fr) auto;border-radius:10px;position:relative}
+.playlist-rows .episode .row-copy,.dense-news .episode .row-copy{grid-column:auto}
+.dense-news .episode:not(:has(.mark)) .row-copy{grid-column:1/3}
+.playlist-rows .episode .row-actions,.dense-news .episode .row-actions{grid-column:auto;flex-wrap:nowrap}
+.playlist-rows .row-copy p,.dense-news .row-copy p{font-size:.77rem}
+.playlist-rows .episode-cover{background:none;border:0;padding:0;min-height:44px}
+.playlist-rows .episode-cover .mark{width:clamp(44px,12vw,60px);height:auto;aspect-ratio:1}
+.playlist-rows .drag-handle{min-width:24px;padding:0;touch-action:none;user-select:none}
+.playlist-rows .playlist-play{width:32px;min-width:32px;flex-basis:32px}
+.playlist-play.show-pause .control-icon{display:none}
+.playlist-play.show-pause::after{content:'Ⅱ';font:700 17px system-ui}
+.playlist-rows .episode-menu summary,.dense-news .episode-menu summary{width:28px;height:40px;background:transparent}
+.playlist-rows .active-episode{background:#d6eee7}
+.playlist-rows .selected-episode{box-shadow:inset 0 0 0 2px #38908f}
+.playlist-rows .dragging{z-index:9;background:var(--surface);box-shadow:0 6px 20px #0005;pointer-events:none}
+.playlist-rows .drop-target{box-shadow:inset 0 2px #38908f}
+.episode-detail img{display:block;width:min(100%,360px);aspect-ratio:1;object-fit:cover;border-radius:18px;margin:0 auto 18px}
+.episode-detail p{white-space:pre-wrap;overflow-wrap:anywhere}
+html[data-theme=dark]{color-scheme:dark;background:#111719;color:#e4efed;--surface:#192225;--line:#364447;--dim:#b1c2c2;--teal:#207271}
+html[data-theme=dark] body,html[data-theme=dark] .player,html[data-theme=dark] dialog{background:#111719;color:#e4efed}
+html[data-theme=dark] .episode-menu-options,html[data-theme=dark] input,html[data-theme=dark] select{background:#222e31;color:#e4efed}
+html[data-theme=dark] .quiet,html[data-theme=dark] .subtle,html[data-theme=dark] .episode-menu-options button,html[data-theme=dark] .row-actions .compact-action{background:#263639;color:#e4efed;border-color:#364447}
+html[data-theme=dark] .playlist-rows .active-episode,html[data-theme=dark] .heading:has(#heading-cover:not([hidden])){background:#284e51}
 

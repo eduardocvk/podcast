@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Android **0.20.0** y la web incorporan tema oscuro, una playlist más compacta con controles de reproducción, acciones por pulsación larga, arrastre visible, detalles de episodio y Novedades sin historial. La descripción se obtiene del feed cuando está disponible. APK firmado y ocho pruebas JavaScript superadas. Pendiente comprobar los gestos en Android físico.
+
 ## Punto de partida
 
 Garmin **0.3.5** presenta una pantalla inicial con el último episodio descargado y acceso a reproducir u opciones; las playlists, sincronización y vinculación quedan en el menú. Se conserva el reproductor nativo de Garmin durante la reproducción. El gráfico es genérico: portar la imagen real de cada episodio y mantenerla sin conexión sigue pendiente. IQ firmado y compilado para fr970; falta comprobar navegación, reanudación, reproducción y aspecto en el 970 físico. Beta 0.3.5 enviada a Connect IQ Developer tras aceptación expresa del usuario; Garmin verificó la firma y la ficha muestra versión 0.3.5, canal BETA y estado App pending. Pendiente probar en el reloj físico.

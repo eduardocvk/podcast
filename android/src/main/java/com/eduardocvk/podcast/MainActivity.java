@@ -94,6 +94,11 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(state);
     }
 
+    @Override public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
     @Override protected void onDestroy() {
         if (pendingFiles != null) pendingFiles.onReceiveValue(null);
         web.removeJavascriptInterface("PodcastFiles");

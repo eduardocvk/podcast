@@ -87,6 +87,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null) {
     const history = listeningHistory().find(item => item.key === episode.key);
     startAt = history && !history.complete && Number.isFinite(history.position) ? Math.max(history.position, 0) : 0;
     get('player-title').textContent = episode.title;
+    panel.dataset.episodeKey = episode.key;
     updatePlayerCover(episode);
     get('player-show').textContent = episode.podcast;
     panel.hidden = false;
@@ -167,3 +168,4 @@ export function createPlayer(onListeningChange, offlineAudio = () => null) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) store(true); });
   return { play, mark, closeIf: key => { if (current?.key === key) close(); } };
 }
+
