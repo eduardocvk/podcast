@@ -1,4 +1,4 @@
-import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover } from './player.js?v=16';
+import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover, playbackSpeed } from './player.js?v=18';
 
 const speedKey = 'podcast-speed-v1';
 const downloadPrefix = '/offline-audio/';
@@ -11,7 +11,7 @@ function time(seconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
 }
 
-export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDuration = () => {}) {
+export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDuration = () => {}, onFinished = () => {}, presentEpisode = episode => episode) {
   const get = id => document.getElementById(id);
   const panel = get('player');
   const controls = get('native-player');
@@ -44,8 +44,9 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
         replaceListeningHistory([...history.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 250));
       } catch { return; }
       window.dispatchEvent(new CustomEvent('podcast-listening-change', { detail: { immediate: completed || document.hidden } }));
-      if (completed) onListeningChange();
     }
+    onFinished(records.filter(record => record.complete && record.playlistId));
+    if (completed) onListeningChange();
     bridge.acknowledge(JSON.stringify(Object.fromEntries(records.map(item => [item.key, item.updatedAt]))));
   }
 
@@ -77,7 +78,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
       return;
     }
     pending = false;
-    show(state.episode, state.offline);
+    show(presentEpisode(state.episode), state.offline);
     if (!state.loading) onDuration(state.episode, state.duration);
     toggle.textContent = state.playing ? 'Pausar' : 'Reproducir';
     toggle.setAttribute('data-glyph', state.playing ? 'Ⅱ' : '▶');
@@ -126,8 +127,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
     onListeningChange();
   }
 
-  const savedSpeed = localStorage.getItem(speedKey);
-  if ([...speed.options].some(option => option.value === savedSpeed)) speed.value = savedSpeed;
+  speed.value = String(playbackSpeed(localStorage.getItem(speedKey)));
   speed.onchange = () => {
     localStorage.setItem(speedKey, speed.value);
     bridge.speed(Number(speed.value));

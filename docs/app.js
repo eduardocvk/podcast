@@ -1,8 +1,8 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration } from './library.js?v=19';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
-import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=16';
-import { createNativePlayer } from './native-player.js?v=16';
-import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed } from './player.js?v=18';
+import { createNativePlayer } from './native-player.js?v=17';
+import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=5';
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=9';
 
 const $ = id => document.getElementById(id);
@@ -19,6 +19,7 @@ function ensureDefaultLists(value) {
   return value;
 }
 ensureDefaultLists(library);
+repairPlaylistMetadata(library);
 saveLibrary(library);
 let dialogAction;
 let searchVersion = 0;
@@ -33,9 +34,6 @@ let checkingDurations = false;
 const attemptedDurations = new Set();
 const durationFeedRequests = new Map();
 const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); };
-const player = typeof window.PodcastPlayback?.load === 'function'
-  ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio, (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)))
-  : createPlayer(onListeningChange, offlineAudio, rememberDuration);
 let watchLibraryCode;
 const sync = createLibrarySync({
   getSnapshot: () => librarySnapshot(library, listeningHistory()),
@@ -48,6 +46,25 @@ const sync = createLibrarySync({
   },
 });
 
+const player = typeof window.PodcastPlayback?.load === 'function'
+  ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio,
+    (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)), removeFinishedEpisodes, episodePresentation)
+  : createPlayer(onListeningChange, playbackAudio, rememberDuration, removeFinishedEpisodes);
+
+function removeFinishedEpisodes(records) {
+  const relevant = records.filter(record => record.playlistId &&
+    library.playlists.some(list => list.id === record.playlistId && list.entries.some(entry => entry.key === record.key)));
+  if (!relevant.length) return;
+  persist(next => {
+    for (const record of relevant) {
+      const list = next.playlists.find(item => item.id === record.playlistId);
+      list.entries = list.entries.filter(entry => entry.key !== record.key);
+    }
+  });
+  if (relevant.some(record => record.playlistId === ui.selected && record.key === ui.episodeDetails?.key)) ui.episodeDetails = null;
+  if (ui.view === 'playlist') render();
+}
+
 function applySharedLibrary(snapshot) {
   const cached = new Map(library.podcasts.map(podcast => [podcast.feed, podcast]));
   const history = listeningHistory();
@@ -58,6 +75,7 @@ function applySharedLibrary(snapshot) {
     podcasts: snapshot.podcasts.map(podcast => ({ ...podcast, artwork: podcast.artwork || cached.get(podcast.feed)?.artwork, episodes: cached.get(podcast.feed)?.episodes || [] })),
     playlists: restoreLocalAudio(snapshot.playlists.map(list => ({ ...list, entries: list.entries.map(withArtwork) })), library.playlists),
   }));
+  repairPlaylistMetadata(next);
   saveLibrary(next);
   try { replaceListeningHistory([...snapshot.history.map(withArtwork), ...history.filter(isLocalAudio)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 250)); }
   catch (error) { saveLibrary(library); throw error; }
@@ -93,7 +111,7 @@ function button(label, onClick, className = 'quiet') {
 const compactActions = new Map([
   ['Escuchar', '▶'], ['Retomar', '▶'], ['Añadir a playlist', '+'],
   ['Marcar escuchado', '✓'], ['Marcar pendiente', '↶'], ['Descargar', '⤓'],
-  ['Descargado', '✓'], ['En descarga', '…'], ['Reintentar descarga', '↻'],
+  ['Descargado', '⤓✓'], ['Añadido', '✓'], ['En descarga', '…'], ['Reintentar descarga', '↻'],
   ['Subir', '↑'], ['Bajar', '↓'], ['Quitar', '×'],
   ['Episodios', '☷'], ['Dejar de seguir', '−'], ['Renombrar', '✎'],
   ['Biblioteca', '▥'], ['Mis playlists', '☷'], ['Abrir', '›'],
@@ -114,6 +132,8 @@ const compactActions = new Map([
 ]);
 
 const iconPaths = {
+  '←': 'M20 12H4m6-6-6 6 6 6',
+  '⏪': 'M11 6l-7 6 7 6zm9 0-7 6 7 6z', '⏩': 'M4 6l7 6-7 6zm9 0 7 6-7 6z',
   '▶': 'M8 5l12 7-12 7z', '+': 'M12 5v14M5 12h14', '✓': 'M5 12l4 4L19 6',
   '↶': 'M8 5L4 9l4 4M4 9h9a5 5 0 010 10h-2', '↓': 'M12 4v15m-5-5 5 5 5-5',
   '↑': 'M12 20V5m-5 5 5-5 5 5', '…': 'M5 12h.01m7 0h.01m7 0h.01',
@@ -129,7 +149,7 @@ const iconPaths = {
   '▱': 'M3 19V6h7l2 3h9v10zM3 10h18', '＋': 'M5 5h8l5 5v9H5zm7 7v5m-2-2h4',
   '⇅': 'M8 19V5L5 8m11-3v14l3-3',
   '⌫': 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5',
-  '⤓': 'M12 3v12m-5-5 5 5 5-5M4 20h16',
+  '⤓': 'M12 3v12m-5-5 5 5 5-5M4 20h16', '⤓✓': 'M5 11l4 4 9-9M4 20h16',
   '⇄': 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
   '⌨': 'M3 6h18v12H3zM6 9h.01M9 9h.01M12 9h.01M15 9h.01M18 9h.01M7 12h.01M10 12h.01M13 12h.01M16 12h.01M8 15h8',
   '▢': 'M8 8h11v12H8zM5 16H4V4h11v1',
@@ -201,7 +221,7 @@ function changeView(view, selected = null) {
     }).catch(error => { if (ui.view === 'podcast' && ui.selected === selected) notice(message(error, 'No se pudieron cargar los episodios.'), true); });
   }
   if (view === 'downloads') scheduleDownloadRefresh();
-  if (view === 'playlist') startWebDurationCheck();
+  if (view === 'playlist') startPlaylistDurationCheck();
 }
 
 window.podcastOpenPlaylist = id => {
@@ -304,13 +324,14 @@ function choosePlaylist(podcast, episode) {
       const list = next.playlists.find(item => item.id === data.get('list'));
       return { added: addEpisode(list, podcast, episode), name: list.name };
     });
+    render();
     notice(result.added ? `Añadido a «${result.name}».` : `Este episodio ya está en «${result.name}».`);
   }, 'Añadir');
 }
 
 function chooseNewsPlaylist(podcast, episode) {
   const key = JSON.stringify([podcast.feed, episode.id]);
-  const source = library.playlists.find(list => list.entries.some(item => item.key === key));
+  const source = library.playlists.find(list => list.entries.some(item => item.key === key || item.audio === episode.audio));
   if (!source) return choosePlaylist(podcast, episode);
   const select = element('select');
   select.name = 'target';
@@ -328,13 +349,13 @@ function chooseNewsPlaylist(podcast, episode) {
       const from = next.playlists.find(item => item.id === source.id);
       const to = next.playlists.find(item => item.id === targetId);
       if (!from || !to) throw new Error('La playlist ya no existe.');
-      const entry = from.entries.find(item => item.key === key);
+      const entry = from.entries.find(item => item.key === key || item.audio === episode.audio);
       if (!entry) throw new Error('El episodio ya no está en la playlist.');
-      if (!to.entries.some(item => item.key === key)) {
+      if (!to.entries.some(item => item.key === key || item.audio === entry.audio)) {
         if (to.entries.length >= 500) throw new Error('La playlist de destino está llena.');
         to.entries.push(entry);
       }
-      from.entries = from.entries.filter(item => item.key !== key);
+      from.entries = from.entries.filter(item => item.key !== entry.key);
     });
     notice('Episodio movido.');
     render();
@@ -383,9 +404,9 @@ function progressText(record) {
   return `En curso · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function listeningActions(episode, queue, index, record) {
+function listeningActions(episode, queue, index, record, playlistId) {
   const actions = [
-    button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue.map(item => ({ ...item, artwork: episodeArtwork(item) })), index)),
+    button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue.map(item => ({ ...episodePresentation(item), ...(playlistId ? { playlistId } : {}) })), index)),
     button(record?.complete ? 'Marcar pendiente' : 'Marcar escuchado', () => player.mark(episode, !record?.complete)),
   ];
   if (downloadsAvailable && ui.view !== 'downloads' && !isLocalAudio(episode)) {
@@ -435,9 +456,9 @@ function downloadsView() {
     if (entry.state === 'error') actions.push(button('Reintentar', run(() => startDownload(entry))));
     const running = ['running', 'waiting'].includes(entry.state);
     actions.push(button(running ? 'Cancelar descarga' : 'Quitar descarga', () => {
-      openDialog(running ? 'Cancelar descarga' : 'Quitar descarga', [element('p', `¿Quitar la descarga de «${entry.title}»?`)], () => {
+      openDialog(running ? 'Cancelar descarga' : 'Quitar descarga', [element('p', `¿Quitar la descarga de «${entry.title}»?`)], async () => {
         player.closeIf(entry.key);
-        removeDownload(entry.id);
+        await removeDownload(entry.id);
         render();
         scheduleDownloadRefresh();
         notice(running ? 'Descarga cancelada.' : 'Archivo retirado del móvil.');
@@ -513,6 +534,26 @@ async function refreshNews(manual = false, fromLibrary = false) {
   }
 }
 
+function openNewsEpisode(episode) {
+  ui.episodeDetails = episode;
+  history.pushState({ podcastEpisode: true }, '');
+  render();
+  $('title').focus();
+}
+
+function episodeDetailView(detail, queue, playlistId) {
+  const panel = element('article', undefined, 'surface episode-detail');
+  const art = artworkUrl(episodeArtwork(detail));
+  if (art) { const image = element('img'); image.src = art; image.alt = ''; panel.append(image); }
+  const description = new DOMParser().parseFromString(detail.description || '', 'text/html');
+  panel.append(element('p', episodeDate(detail.date), 'muted'),
+    element('p', description.body.textContent.trim() || 'Este episodio no tiene descripción disponible.'));
+  const actions = element('div', undefined, 'tools');
+  actions.append(...listeningActions(detail, queue, queue.findIndex(item => item.key === detail.key), listeningHistory().find(item => item.key === detail.key), playlistId));
+  panel.append(actions);
+  return [panel];
+}
+
 function newsView() {
   const history = listeningHistory();
   const records = new Map(history.map(record => [record.key, record]));
@@ -523,57 +564,52 @@ function newsView() {
   sections.push(element('h2', 'Episodios recientes'));
   sections.push(panelRows(headlines.map(({ podcast, episode, play }) => {
     const record = records.get(play.key);
-    const item = row(play.title, [play.podcast, episodeDate(play.date), progressText(record)].filter(Boolean).join(' · '), [], { episode: true, artwork: play.artwork });
+    const item = row(play.title, [play.podcast, episodeDate(play.date), progressText(record)].filter(Boolean).join(' · '), [], { episode: true, artwork: play.artwork, onSelect: () => openNewsEpisode(play) });
     const controls = item.querySelector('.row-actions');
-    let download;
+    const current = downloadFor(play);
+    const memberships = library.playlists.filter(list => list.entries.some(item => item.key === play.key || item.audio === play.audio));
     if (downloadsAvailable) {
-      const current = downloadFor(play);
-      download = current && current.state !== 'error'
-        ? button(current.state === 'ready' ? 'Descargado' : 'En descarga', () => changeView('downloads'))
+      const ready = current?.state === 'ready';
+      const downloading = current && ['waiting', 'running'].includes(current.state);
+      const download = ready || downloading
+        ? button(ready ? 'Descargado' : 'En descarga', () => changeView('downloads'))
         : button(current ? 'Reintentar descarga' : 'Descargar', run(() => downloadNewsEpisode(podcast, episode, play)));
-    } else {
-      download = element('a', 'Descargar', 'news-download compact-action');
-      download.href = play.audio;
-      download.download = '';
-      download.target = '_blank';
-      download.rel = 'noopener noreferrer';
-      download.setAttribute('aria-label', 'Descargar');
-      download.title = 'Descargar';
-      addIcon(download, '⤓');
-      download.addEventListener('click', event => {
-        try {
-          persist(next => {
-            const global = next.playlists.find(list => list.name.trim().toLocaleLowerCase('es') === 'global');
-            if (!global) throw new Error('No se encuentra la playlist Global.');
-            addEpisode(global, podcast, episode);
-          });
-          setTimeout(() => { if (ui.view === 'news') { render(); notice('Episodio añadido a Global.'); } }, 0);
-        } catch (error) {
-          event.preventDefault();
-          notice(message(error, 'No se pudo añadir a Global.'), true);
-        }
-      });
+      download.classList.toggle('episode-state-download', ready);
+      controls.append(download);
     }
-    const inList = library.playlists.some(list => list.entries.some(item => item.key === play.key));
-    const choose = button('Añadir a playlist', () => chooseNewsPlaylist(podcast, episode));
-    if (inList) { choose.setAttribute('aria-label', 'Mover a otra playlist'); choose.title = 'Mover a otra playlist'; }
-    controls.append(download, choose);
+    const choose = button(memberships.length ? 'Añadido' : 'Añadir a playlist', () => chooseNewsPlaylist(podcast, episode));
+    if (memberships.length) {
+      const label = 'Añadido a ' + memberships.map(list => list.name).join(', ') + '. Mover a otra playlist';
+      choose.setAttribute('aria-label', label);
+      choose.title = label;
+      choose.classList.add('episode-state-added');
+    }
+    controls.append(choose);
     return item;
   }), library.podcasts.length ? 'No hay episodios recientes por escuchar.' : 'Sigue algún podcast desde Explorar para ver aquí sus episodios nuevos.'));
   sections[1].classList.add('dense-news');
   return sections;
 }
 
-function episodeArtwork(episode) {
-  if (episode.artwork) return episode.artwork;
-  try {
-    const [feed, id] = JSON.parse(episode.key);
-    const podcast = library.podcasts.find(item => item.feed === feed);
-    const artwork = podcast?.episodes.find(item => item.id === id)?.artwork || podcast?.artwork;
-    if (artwork) return artwork;
-  } catch { /* Imported episodes may have no feed key. */ }
-  const match = matchingEpisode(episode, library.podcasts);
-  return match?.episode.artwork || match?.podcast.artwork || '';
+function episodePresentation(episode, podcasts = library.podcasts) {
+  if (isLocalAudio(episode)) return episode;
+  const match = matchingEpisode(episode, podcasts);
+  const show = match?.podcast || durationFeed(episode, podcasts);
+  const title = episode.podcast === 'Playlist importada' ? episode.title.split(' - ', 1)[0].trim() : '';
+  const importedShow = title && podcasts.some(podcast => podcast.title === title) ? title : '';
+  return { ...episode, podcast: show?.title || importedShow || episode.podcast,
+    artwork: artworkUrl(episode.artwork) || match?.episode.artwork || show?.artwork || '',
+    showArtwork: show?.artwork || '' };
+}
+
+function episodeArtwork(episode) { return episodePresentation(episode).artwork; }
+
+function repairPlaylistMetadata(value) {
+  for (const list of value.playlists) for (const entry of list.entries) {
+    const presentation = episodePresentation(entry, value.podcasts);
+    if (presentation.podcast) entry.podcast = presentation.podcast;
+    if (presentation.artwork) entry.artwork = presentation.artwork;
+  }
 }
 
 function matchingEpisode(entry, podcasts) {
@@ -585,7 +621,10 @@ function matchingEpisode(entry, podcasts) {
   if (exact.length === 1) return exact[0];
   if (exact.length > 1 || entry.podcast !== 'Playlist importada') return null;
   const title = entry.title.trim().toLocaleLowerCase('es');
-  const matches = all.filter(item => item.episode.title.trim().toLocaleLowerCase('es') === title);
+  const matches = all.filter(({ podcast, episode }) => {
+    const name = episode.title.trim().toLocaleLowerCase('es');
+    return title === name || title === podcast.title.trim().toLocaleLowerCase('es') + ' - ' + name;
+  });
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -630,17 +669,17 @@ function updatePlaylistDurations() {
   }
 }
 
-function startWebDurationCheck() {
-  if (location.hostname === 'podcast.local' || document.hidden || ui.view !== 'playlist' || ui.episodeDetails) return;
+function startPlaylistDurationCheck() {
+  if (document.hidden || ui.view !== 'playlist' || ui.episodeDetails) return;
   const list = library.playlists.find(item => item.id === ui.selected);
   if (list) checkPlaylistDurations(list, true).catch(error => notice(message(error, 'No se pudieron consultar las duraciones.'), true));
 }
-document.addEventListener('visibilitychange', startWebDurationCheck);
+document.addEventListener('visibilitychange', startPlaylistDurationCheck);
 
-function durationFeed(entry) {
-  const identity = library.podcasts.find(podcast => entry.key === JSON.stringify([podcast.feed, entry.id]));
+function durationFeed(entry, podcasts = library.podcasts) {
+  const identity = podcasts.find(podcast => entry.key === JSON.stringify([podcast.feed, entry.id]));
   if (identity) return identity;
-  const matches = library.podcasts.filter(podcast => entry.podcast === 'Playlist importada'
+  const matches = podcasts.filter(podcast => entry.podcast === 'Playlist importada'
     ? entry.title.startsWith(podcast.title + ' - ')
     : entry.podcast === podcast.title);
   return matches.length === 1 ? matches[0] : null;
@@ -649,22 +688,33 @@ function durationFeed(entry) {
 function readFeedDuration(entry, podcast) {
   let request = durationFeedRequests.get(podcast.feed);
   if (!request) {
-    request = loadPodcast(podcast).catch(() => null);
+    request = loadPodcast(podcast).catch(() => null).then(updated => {
+      if (!updated?.artwork || podcast.artwork === updated.artwork) return updated;
+      // Keep the existing episode cache and recover the programme's published cover.
+      if (library.podcasts.some(item => item.feed === podcast.feed)) {
+        persist(next => {
+          const show = next.podcasts.find(item => item.feed === podcast.feed);
+          show.artwork = updated.artwork;
+          repairPlaylistMetadata(next);
+        });
+      }
+      return updated;
+    });
     durationFeedRequests.set(podcast.feed, request);
   }
   return request.then(updated => {
     if (!updated) return null;
-    const match = matchingEpisode(entry, [updated]);
-    if (validDuration(match?.episode.duration)) return match.episode.duration;
     const title = entry.title.replace(podcast.title + ' - ', '').trim().toLocaleLowerCase('es');
-    const matches = updated.episodes.filter(episode => episode.title.trim().toLocaleLowerCase('es') === title);
-    return matches.length === 1 ? matches[0].duration : null;
+    const titles = updated.episodes.filter(episode => episode.title.trim().toLocaleLowerCase('es') === title);
+    const match = matchingEpisode(entry, [updated])?.episode || (titles.length === 1 ? titles[0] : null);
+    return validDuration(match?.duration) ? match.duration : null;
   });
 }
 
 async function checkPlaylistDurations(list, automatic = false) {
   if (checkingDurations) return;
-  const missing = [...new Map(list.entries.filter(entry => episodeDuration(entry) === null &&
+  const missing = [...new Map(list.entries.filter(entry =>
+    (episodeDuration(entry) === null || (!episodeArtwork(entry) && durationFeed(entry))) &&
     (!automatic || !attemptedDurations.has(entry.audio))).map(entry => [entry.audio, entry])).values()];
   if (!missing.length) return;
   if (!automatic) durationFeedRequests.clear();
@@ -678,7 +728,8 @@ async function checkPlaylistDurations(list, automatic = false) {
       const entry = missing[next++];
       attemptedDurations.add(entry.audio);
       const podcast = durationFeed(entry);
-      let duration = podcast ? await readFeedDuration(entry, podcast) : null;
+      let duration = episodeDuration(entry);
+      if (podcast && (duration === null || !episodeArtwork(entry))) duration = await readFeedDuration(entry, podcast) ?? duration;
       if (!validDuration(duration) && active() && isLocalAudio(entry) && location.hostname === 'podcast.local') {
         try {
           const response = await fetch(`/local-duration?url=${encodeURIComponent(entry.audio)}`, { signal: AbortSignal.timeout(8000) });
@@ -700,8 +751,11 @@ async function checkPlaylistDurations(list, automatic = false) {
     });
   } finally {
     checkingDurations = false;
-    updatePlaylistDurations();
-    if (!active()) startWebDurationCheck();
+    if (active()) render();
+    else {
+      updatePlaylistDurations();
+      startPlaylistDurationCheck();
+    }
   }
   if (active() && !automatic) {
     const current = library.playlists.find(item => item.id === list.id);
@@ -995,7 +1049,7 @@ function listView(list) {
     controls.append(button(linked ? 'Cambiar carpeta de audio' : 'Añadir carpeta de audio', () => window.PodcastFiles.pickAudioFolder(list.id)));
     if (linked) controls.append(button('Actualizar carpeta', () => window.PodcastFiles.refreshAudioFolder(list.id)));
   }
-  if (list.entries.some(entry => episodeDuration(entry) === null)) {
+  if (list.name.trim().toLowerCase() === 'global' && list.entries.some(entry => episodeDuration(entry) === null)) {
     const check = button(checkingDurations ? 'Consultando duraciones…' : 'Consultar duraciones', run(() => checkPlaylistDurations(list)));
     check.id = 'check-playlist-durations';
     check.disabled = checkingDurations;
@@ -1003,6 +1057,7 @@ function listView(list) {
   }
   if (list.entries.length > 1) controls.append(button('Ordenar', () => sortPlaylistDialog(list.id)));
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
+  const progressByAudio = new Map([...listeningHistory()].reverse().filter(record => record.audio).map(record => [record.audio, record]));
   const items = list.entries.map((episode, index) => {
     function move(offset) {
       persist(next => moveEpisode(next.playlists.find(item => item.id === list.id), episode.key, offset));
@@ -1047,21 +1102,37 @@ function listView(list) {
       }, 'Mover');
     });
     for (const [control, label] of [[up, 'Subir'], [down, 'Bajar'], [remove, 'Quitar']]) control.setAttribute('aria-label', `${label} ${episode.title}`);
-    const record = progress.get(episode.key);
+    const direct = progress.get(episode.key);
+    const sameAudio = progressByAudio.get(episode.audio);
+    const record = (sameAudio?.updatedAt || 0) > (direct?.updatedAt || 0) ? sameAudio : direct;
     const selectionKey = JSON.stringify([list.id, episode.key]);
     const selectEpisode = button(selectedEpisodes.has(selectionKey) ? 'Deseleccionar' : 'Seleccionar', () => {
       if (!selectedEpisodes.delete(selectionKey)) selectedEpisodes.add(selectionKey);
       render();
     });
-    const actions = [...listeningActions(episode, list.entries, index, record), transfer, up, down, remove];
-    const match = matchingEpisode(episode, library.podcasts);
-    const podcastName = episode.podcast === 'Playlist importada' ? match?.podcast.title || episode.podcast : episode.podcast;
+    const actions = [...listeningActions(episode, list.entries, index, record, list.id), transfer, up, down, remove];
+    const podcastName = episodePresentation(episode).podcast;
     const length = episodeDuration(episode);
     const item = row(episode.title, ' ', actions, { marker: '♫', episode: true, artwork: episodeArtwork(episode) });
     const metadata = item.querySelector('.row-copy > p');
-    const prefix = [podcastName, episodeDate(episode.date)].filter(Boolean).join(' · ');
-    const progressLabel = progressText(record);
-    metadata.replaceChildren(prefix ? `${prefix} · ` : '', element('span', length === null ? 'Duración desconocida' : durationLabel(length), 'episode-duration'), progressLabel ? ` · ${progressLabel}` : '');
+    const date = episodeDate(episode.date);
+    const progressLabel = record?.complete ? '' : progressText(record);
+    const chapter = item.querySelector('.row-copy h3');
+    chapter.classList.add('playlist-marquee');
+    chapter.replaceChildren(element('span', episode.title));
+    chapter.title = episode.title;
+    metadata.classList.add('playlist-metadata');
+    const programme = element('span', undefined, 'playlist-marquee');
+    programme.append(element('span', podcastName));
+    programme.title = podcastName;
+    metadata.replaceChildren(programme,
+      ...(date ? [element('span', date, 'playlist-date')] : []),
+      element('span', length === null ? 'Duración desconocida' : durationLabel(length), 'episode-duration'),
+      ...(progressLabel ? [element('span', progressLabel, 'playlist-position')] : []));
+    if (record?.complete) {
+      item.classList.add('episode-listened');
+      metadata.append(' ', element('span', '✓ Escuchado', 'episode-listened-badge'));
+    }
     item.classList.toggle('selected-episode', selectedEpisodes.has(selectionKey));
     const play = actions[0];
     play.classList.add('playlist-play');
@@ -1275,13 +1346,25 @@ function watchView() {
   return [card];
 }
 
+const playlistMarquee = new ResizeObserver(items => {
+  for (const { target } of items) {
+    const overflow = Math.ceil(target.firstElementChild.getBoundingClientRect().width - target.clientWidth);
+    target.classList.toggle('has-overflow', overflow > 1);
+    if (overflow > 1) {
+      target.style.setProperty('--marquee-shift', `${-overflow}px`);
+      target.style.setProperty('--marquee-time', `${Math.max(4, overflow / 18 + 3)}s`);
+    }
+  }
+});
+
 function render() {
   const list = library.playlists.find(item => item.id === ui.selected);
   const podcast = library.podcasts.find(item => item.feed === ui.selected);
   const detail = ui.episodeDetails;
   const sections = {
     discover: ['Encuentra tu próximo podcast', 'Busca por nombre o añade un feed RSS.', discover],
-    news: ['Novedades', '', newsView, 'Actualizar', run(() => refreshNews(true))],
+    news: detail ? [detail.title, episodePresentation(detail).podcast, () => episodeDetailView(detail, [detail])]
+      : ['Novedades', '', newsView, 'Actualizar', run(() => refreshNews(true))],
     library: ['Biblioteca', '', collection],
     playlists: ['Mis playlists', '', () => [playlists()], 'Nueva playlist', () => playlistDialog()],
     podcast: podcast && [podcast.title, podcast.author || `${podcast.episodes.length} episodios`, () => podcastView(podcast), 'Actualizar', run(async () => {
@@ -1289,18 +1372,8 @@ function render() {
       render();
       notice('Episodios actualizados.');
     })],
-    playlist: list && (detail ? [detail.title, detail.podcast, () => {
-      const panel = element('article', undefined, 'surface episode-detail');
-      const art = artworkUrl(episodeArtwork(detail));
-      if (art) { const image = element('img'); image.src = art; image.alt = ''; panel.append(image); }
-      const description = new DOMParser().parseFromString(detail.description || '', 'text/html');
-      panel.append(element('p', episodeDate(detail.date), 'muted'),
-        element('p', description.body.textContent.trim() || 'Este episodio no tiene descripción disponible.'));
-      const actions = element('div', undefined, 'tools');
-      actions.append(...listeningActions(detail, list.entries, list.entries.findIndex(item => item.key === detail.key), listeningHistory().find(item => item.key === detail.key)));
-      panel.append(actions);
-      return [button('← Volver a la playlist', () => history.back()), panel];
-    }] : [list.name, playlistSummary(list), () => listView(list)]),
+    playlist: list && (detail ? [detail.title, episodePresentation(detail).podcast, () => episodeDetailView(detail, list.entries, list.id)]
+      : [list.name, playlistSummary(list), () => listView(list)]),
     watch: ['Garmin', 'Prepara lo que vas a escuchar sin el móvil.', watchView],
     downloads: ['Descargas', '', downloadsView, 'Actualizar', run(updateDownloadStatus)],
     settings: ['Configuración', '', settingsView],
@@ -1339,8 +1412,13 @@ function render() {
   $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
   $('content').className = ui.view === 'settings' ? 'stack settings-view' : 'stack';
+  playlistMarquee.disconnect();
   $('content').replaceChildren(...contents());
+  for (const text of $('content').querySelectorAll('.playlist-marquee')) playlistMarquee.observe(text);
   const heading = document.querySelector('.heading');
+  $('episode-back').hidden = !detail;
+  $('episode-back').setAttribute('aria-label', ui.view === 'news' ? 'Volver a Novedades' : 'Volver a la playlist');
+  heading.classList.toggle('detail-heading', Boolean(detail));
   heading.classList.toggle('playlist-heading', ui.view === 'playlist' && !detail);
   heading.querySelector('.playlist-controls')?.remove();
   if (ui.view === 'playlist' && !detail) {
@@ -1516,7 +1594,13 @@ function settingsView() {
   const importControls = element('div', undefined, 'tools');
   importControls.append(button('Importar o exportar JSON', libraryBackup), button('Importar de Podcast Addict', importPodcastAddict));
   imports.append(element('h2', 'Importar y exportar'), importControls);
-  return [display, shared, imports];
+  const sections = [display];
+  if (typeof window.PodcastBluetooth?.open === 'function') {
+    const bluetooth = element('section', undefined, 'surface stack');
+    bluetooth.append(element('h2', 'Bluetooth'), button('Elige los dispositivos de reproducción automática', () => window.PodcastBluetooth.open()));
+    sections.push(bluetooth);
+  }
+  return [...sections, shared, imports];
 }
 
 $('connection').onclick = () => changeView('settings');
@@ -1536,6 +1620,32 @@ document.querySelectorAll('nav [data-glyph], #player [data-glyph]:not(#native-pl
   control.title = control.getAttribute('aria-label');
   addIcon(control, control.dataset.glyph);
 });
+$('episode-back').onclick = () => history.back();
+addIcon($('episode-back'), '←');
+if (window.PodcastPlayback?.load) {
+  $('native-transport').prepend($('player-back'));
+  $('native-transport').append($('player-forward'));
+}
+const speedInput = $('player-speed');
+const speedDialog = $('player-speed-dialog');
+function displaySpeed() {
+  const rate = playbackSpeed(speedInput.value);
+  const text = rate.toFixed(1) + '×';
+  $('player-speed-open').textContent = text;
+  $('player-speed-open').setAttribute('aria-label', 'Velocidad de reproducción: ' + text);
+  $('player-speed-value').textContent = text;
+  $('player-speed-down').disabled = rate <= 0.5;
+  $('player-speed-up').disabled = rate >= 2;
+}
+function stepSpeed(step) {
+  speedInput.value = String(playbackSpeed(Number(speedInput.value) + step / 10));
+  speedInput.dispatchEvent(new Event('change'));
+  displaySpeed();
+}
+$('player-speed-open').onclick = () => { displaySpeed(); speedDialog.showModal(); };
+$('player-speed-down').onclick = () => stepSpeed(-1);
+$('player-speed-up').onclick = () => stepSpeed(1);
+displaySpeed();
 const playerPanel = $('player');
 function expandPlayer(expanded, focus = true) {
   if (expanded && playerPanel.hidden) return;
@@ -1593,6 +1703,8 @@ document.addEventListener('toggle', event => {
 }, true);
 $('downloads-nav').hidden = !downloadsAvailable;
 if (downloadsAvailable) {
+  window.addEventListener('podcast-downloads-change', updateDownloadStatus);
+  initializeDownloads()?.catch(error => notice(message(error, 'No se pudieron leer las descargas.'), true));
   try { refreshDownloads(); } catch { /* Keep the library available. */ }
   scheduleDownloadRefresh();
   document.addEventListener('visibilitychange', () => {

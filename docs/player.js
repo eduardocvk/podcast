@@ -1,6 +1,9 @@
 const progressKey = 'podcast-listening-v1';
 const speedKey = 'podcast-speed-v1';
-const speeds = ['0.75', '1', '1.25', '1.5', '1.75', '2'];
+export function playbackSpeed(value) {
+  const rate = Number(value || 1);
+  return Number.isFinite(rate) ? Math.min(20, Math.max(5, Math.round(rate * 10))) / 10 : 1;
+}
 
 export function listeningHistory() {
   try {
@@ -28,20 +31,26 @@ export function feedEpisode(podcast, episode) {
 
 export function updatePlayerCover(episode) {
   const image = document.getElementById('player-cover');
-  let url;
-  try { url = new URL(episode.artwork); } catch { /* No publisher artwork. */ }
-  if (url?.protocol !== 'https:' || url.username || url.password) {
-    image.hidden = true;
-    if (image.src) image.removeAttribute('src');
-    return;
-  }
-  if (image.src === url.href) return;
-  image.onerror = () => { image.hidden = true; };
-  image.hidden = false;
-  image.src = url.href;
+  const sources = [...new Set([episode.artwork, episode.showArtwork].flatMap(value => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password ? [url.href] : [];
+    } catch { return []; }
+  }))];
+  const signature = sources.join(' ');
+  if (image.dataset?.coverSources === signature) return;
+  if (image.dataset) image.dataset.coverSources = signature;
+  const [primary, fallback] = sources;
+  image.onerror = () => {
+    if (fallback && image.src !== fallback) image.src = fallback;
+    else image.hidden = true;
+  };
+  image.hidden = !primary;
+  if (primary) image.src = primary;
+  else if (image.src) image.removeAttribute('src');
 }
 
-export function createPlayer(onListeningChange, offlineAudio = () => null, onDuration = () => {}) {
+export function createPlayer(onListeningChange, offlineAudio = () => null, onDuration = () => {}, onFinished = () => {}) {
   const get = id => document.getElementById(id);
   const panel = get('player');
   const audio = get('player-audio');
@@ -53,6 +62,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
   let startAt = 0;
   let lastSaved = 0;
   let generation = 0;
+  let objectUrl;
 
   function showError(text = '') {
     error.textContent = text;
@@ -82,6 +92,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     const activeGeneration = ++generation;
     const episode = queue[index];
     audio.pause();
+    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
     current = episode;
     lastSaved = 0;
     const history = listeningHistory().find(item => item.key === episode.key);
@@ -93,20 +104,29 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     panel.hidden = false;
     document.body.classList.add('is-playing');
     showError();
-    const offline = offlineAudio(episode);
-    if (!offline && !episode.audio.startsWith('https:')) {
-      audio.removeAttribute('src');
-      audio.load();
-      showError('Este episodio solo ofrece audio por HTTP. Para reproducirlo, el editor debe ofrecer una URL HTTPS.');
-      return;
+    function start(offline) {
+      if (activeGeneration !== generation) {
+        if (offline?.startsWith('blob:')) URL.revokeObjectURL(offline);
+        return;
+      }
+      if (!offline && !episode.audio.startsWith('https:')) {
+        audio.removeAttribute('src');
+        audio.load();
+        showError('Este episodio solo ofrece audio por HTTP. Para reproducirlo, el editor debe ofrecer una URL HTTPS.');
+        return;
+      }
+      if (offline) get('player-show').textContent += ' · Sin conexión';
+      if (offline?.startsWith('blob:')) objectUrl = offline;
+      audio.src = offline || episode.audio;
+      audio.playbackRate = Number(speed.value);
+      audio.play().catch(problem => {
+        if (activeGeneration !== generation || problem.name === 'AbortError') return;
+        showError(problem.name === 'NotAllowedError' ? 'Pulsa Reproducir para continuar.' : 'No se pudo reproducir el archivo de este episodio.');
+      });
     }
-    if (offline) get('player-show').textContent += ' · Sin conexión';
-    audio.src = offline || episode.audio;
-    audio.playbackRate = Number(speed.value);
-    audio.play().catch(problem => {
-      if (activeGeneration !== generation || problem.name === 'AbortError') return;
-      showError(problem.name === 'NotAllowedError' ? 'Pulsa Reproducir para continuar.' : 'No se pudo reproducir el archivo de este episodio.');
-    });
+    const source = offlineAudio(episode);
+    if (source instanceof Promise) source.then(start, () => start(null));
+    else start(source);
   }
 
   function play(episodes, position = 0) {
@@ -123,6 +143,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     current = null;
     queue = [];
     audio.pause();
+    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
     audio.removeAttribute('src');
     audio.load();
     panel.hidden = true;
@@ -144,8 +165,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     store(true);
   }
 
-  const savedSpeed = localStorage.getItem(speedKey);
-  if (speeds.includes(savedSpeed)) speed.value = savedSpeed;
+  speed.value = String(playbackSpeed(localStorage.getItem(speedKey)));
   speed.onchange = () => {
     audio.playbackRate = Number(speed.value);
     localStorage.setItem(speedKey, speed.value);
@@ -162,6 +182,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
   audio.addEventListener('ended', () => {
     if (!current) return;
     saveProgress(current, 0, true);
+    onFinished([current]);
     onListeningChange();
     if (index + 1 < queue.length) { index += 1; activate(false); }
   });

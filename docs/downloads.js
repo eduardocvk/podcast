@@ -1,10 +1,16 @@
-export const downloadsAvailable = typeof window.PodcastDownloads?.list === 'function';
+import { browserDownloads, restoreBrowserDownloads, startBrowserDownload, removeBrowserDownload, browserAudio } from './browser-downloads.js?v=1';
+
+const nativeDownloads = typeof window.PodcastDownloads?.list === 'function';
+export const downloadsAvailable = nativeDownloads || (location.hostname !== 'podcast.local' && typeof indexedDB !== 'undefined');
+export function initializeDownloads() {
+  if (downloadsAvailable && !nativeDownloads) return restoreBrowserDownloads();
+}
 let entries = [];
 let byEpisode = new Map();
 
 export function refreshDownloads() {
   if (!downloadsAvailable) return [];
-  const result = JSON.parse(window.PodcastDownloads.list());
+  const result = nativeDownloads ? JSON.parse(window.PodcastDownloads.list()) : browserDownloads();
   entries = Array.isArray(result) ? result : [];
   byEpisode = new Map(entries.map(entry => [entry.key, entry]));
   return entries;
@@ -20,14 +26,23 @@ function checkResult(result) {
 }
 
 export function downloadEpisode(episode) {
+  if (!nativeDownloads) return startBrowserDownload(episode);
   checkResult(window.PodcastDownloads.enqueue(JSON.stringify(episode)));
 }
 
-export function removeDownload(id) { checkResult(window.PodcastDownloads.remove(id)); }
+export function removeDownload(id) {
+  if (!nativeDownloads) return removeBrowserDownload(id);
+  checkResult(window.PodcastDownloads.remove(id));
+}
 
 export function offlineAudio(episode) {
   const download = downloadFor(episode);
   return download?.state === 'ready' && /^[a-f0-9]{64}$/.test(download.id) ? `/offline-audio/${download.id}` : null;
+}
+
+export function playbackAudio(episode) {
+  const item = downloadFor(episode);
+  return !nativeDownloads && item?.state === 'ready' ? browserAudio(item.id) : offlineAudio(episode);
 }
 
 export function downloadStatus(entry) {

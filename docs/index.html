@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#123e4d">
   <meta name="description" content="Encuentra podcasts y organiza tus listas de escucha.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https:; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Total Podcast · Biblioteca</title>
   <link rel="icon" type="image/svg+xml" href="./total-podcast.svg">
-  <link rel="stylesheet" href="./style.css?v=26">
-  <script type="module" src="./app.js?v=36"></script>
+  <link rel="stylesheet" href="./style.css?v=29">
+  <script type="module" src="./app.js?v=40"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
@@ -27,7 +27,7 @@
       <button data-view="settings" data-glyph="⚙">Configuración</button>
     </nav>
     <main id="main" aria-labelledby="title">
-      <header class="heading"><div id="heading-cover" hidden></div><div><h1 id="title" tabindex="-1">Encuentra tu próximo podcast</h1><p id="subtitle">Busca por nombre o añade un feed RSS.</p></div><button id="primary" hidden></button></header>
+      <header class="heading"><button id="episode-back" class="compact-action" type="button" aria-label="Volver a la playlist" hidden></button><div id="heading-cover" hidden></div><div><h1 id="title" tabindex="-1">Encuentra tu próximo podcast</h1><p id="subtitle">Busca por nombre o añade un feed RSS.</p></div><button id="primary" hidden></button></header>
       <div id="status" class="notice" role="status" hidden></div>
       <div id="content"></div>
     </main>
@@ -37,16 +37,22 @@
     <div class="player-heading"><img id="player-cover" alt="" referrerpolicy="no-referrer" hidden><div class="player-track"><strong id="player-title"></strong><div id="player-show" class="muted"></div></div><div class="player-toolbar">
       <button id="player-expand" class="quiet compact-action" data-glyph="⌃" type="button" aria-expanded="false">Ampliar reproductor</button>
       <button id="player-collapse" class="quiet compact-action" data-glyph="⌄" type="button" hidden>Minimizar reproductor</button>
+      <button id="player-speed-open" class="quiet" type="button" aria-haspopup="dialog">1.0×</button>
       <button id="player-close" class="quiet compact-action" data-glyph="×" type="button" aria-label="Cerrar" title="Cerrar">Cerrar</button></div></div>
     <audio id="player-audio" aria-label="Controles de reproducción" controls preload="metadata"></audio>
     <div id="native-player" class="native-player" hidden>
-      <button id="native-player-toggle" class="quiet compact-action" data-glyph="▶" type="button">Reproducir</button>
+      <div id="native-transport" class="native-transport"><button id="native-player-toggle" class="quiet compact-action" data-glyph="▶" type="button">Reproducir</button></div>
       <input id="native-player-position" type="range" min="0" max="0" step="1" value="0" aria-label="Posición de reproducción">
       <span id="native-player-time" class="muted">0:00 / 0:00</span>
     </div>
-    <div class="player-controls"><button id="player-back" class="quiet skip-control" data-glyph="↶" type="button" aria-label="Retroceder 15 segundos">15 s</button><button id="player-forward" class="quiet skip-control" data-glyph="↷" type="button" aria-label="Avanzar 30 segundos">30 s</button><label class="speed">Velocidad <select id="player-speed"><option value="0.75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option></select></label></div>
+    <div class="player-controls"><button id="player-back" class="quiet compact-action skip-control" data-glyph="⏪" type="button" aria-label="Retroceder 15 segundos"></button><button id="player-forward" class="quiet compact-action skip-control" data-glyph="⏩" type="button" aria-label="Avanzar 30 segundos"></button><input type="hidden" id="player-speed" value="1"></div>
     <p id="player-error" class="player-error" role="status" hidden></p>
   </div></aside>
+  <dialog id="player-speed-dialog" aria-labelledby="player-speed-title">
+    <h2 id="player-speed-title">Velocidad de reproducción</h2>
+    <div class="speed-stepper"><button id="player-speed-down" class="quiet" type="button" aria-label="Bajar velocidad">−</button><output id="player-speed-value" aria-live="polite">1.0×</output><button id="player-speed-up" class="quiet" type="button" aria-label="Subir velocidad">+</button></div>
+    <form method="dialog" class="dialog-actions"><button autofocus>Listo</button></form>
+  </dialog>
   <dialog id="dialog" aria-labelledby="dialog-title"><form id="dialog-form">
     <h2 id="dialog-title"></h2><div id="dialog-fields"></div>
     <p id="dialog-message" class="dialog-message" role="status" hidden></p>
