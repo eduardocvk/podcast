@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Garmin 0.3.7 enviada con autorización: ficha Total Podcast, paquete y firma verificados, BETA / App pending. Pendiente prueba en Forerunner 970 físico.
+
 ## Identidad Total Podcast
 
 - [x] Nuevo nombre y símbolo en web, Android y recursos Garmin.

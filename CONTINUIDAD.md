@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Garmin 0.3.7 enviada a la ficha existente con autorización del usuario el 2 de diciembre de 2026. Garmin verificó el paquete y la firma para Forerunner 970; la ficha muestra Total Podcast, versión 0.3.7 y estado BETA / App pending. Pendiente probar instalación y aspecto en el reloj físico.
+
 ## Identidad Total Podcast — 2 de diciembre de 2026
 
 Android 0.26.0 y Garmin 0.3.7 compilan con nombre e icono Total Podcast; web actualiza cabecera y favicon. Se conservaron identificadores y claves de firma. La ficha de Garmin no se ha enviado: el selector de archivos no respondió. Pendiente cargar el IQ y el icono nuevo y comprobar la versión en el reloj físico. APK firmado y ocho pruebas JavaScript superadas. Materiales gráficos en el directorio de entregables de la sesión; el SVG fuente está en `docs/total-podcast.svg` y `garmin/resources/icon.svg`.
