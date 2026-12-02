@@ -113,7 +113,7 @@ const compactActions = new Map([
   ['Marcar escuchado', '✓'], ['Marcar pendiente', '↶'], ['Descargar', '⤓'],
   ['Descargado', '⤓✓'], ['Añadido', '✓'], ['En descarga', '…'], ['Reintentar descarga', '↻'],
   ['Subir', '↑'], ['Bajar', '↓'], ['Quitar', '×'],
-  ['Episodios', '☷'], ['Dejar de seguir', '−'], ['Renombrar', '✎'],
+  ['Episodios', '☷'], ['Dejar de seguir', 'subscription'], ['Renombrar', '✎'],
   ['Biblioteca', '▥'], ['Mis playlists', '☷'], ['Abrir', '›'],
   ['Seguir', '+'], ['Ver episodios', '☷'], ['Actualizar', '↻'],
   ['Actualizar carpeta', '↻'], ['Añadir carpeta de audio', '▱'], ['Cambiar carpeta de audio', '▱'],
@@ -131,6 +131,7 @@ const compactActions = new Map([
 ]);
 
 const iconPaths = {
+  subscription: 'M6 4h12v16l-6-4-6 4zM9 10l2 2 4-4',
   '←': 'M20 12H4m6-6-6 6 6 6',
   '⏪': 'M11 6l-7 6 7 6zm9 0-7 6 7 6z', '⏩': 'M4 6l7 6-7 6zm9 0 7 6-7 6z',
   '▶': 'M8 5l12 7-12 7z', '+': 'M12 5v14M5 12h14', '✓': 'M5 12l4 4L19 6',
@@ -775,13 +776,15 @@ function durationLabel(value) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function row(title, description, actions, { onSelect, marker, artwork, episode = false, inlineActions = false } = {}) {
+function row(title, description, actions, { onSelect, marker, artwork, episode = false, inlineActions = false, coverLabel } = {}) {
   const item = element('li', undefined, episode ? 'row episode' : 'row');
   if (inlineActions) item.classList.add('episode-inline-actions');
   const source = artworkUrl(artwork);
   if (source || marker) {
-    const cover = element('span', marker || title[0]?.toUpperCase(), 'mark');
-    cover.setAttribute('aria-hidden', 'true');
+    const cover = coverLabel ? button(coverLabel, onSelect, 'mark podcast-cover-button') : element('span', undefined, 'mark');
+    cover.textContent = marker || title[0]?.toUpperCase();
+    if (coverLabel) cover.setAttribute('aria-label', coverLabel);
+    else cover.setAttribute('aria-hidden', 'true');
     if (source) {
       const image = element('img', undefined, 'cover');
       image.alt = '';
@@ -883,10 +886,11 @@ function playlists() {
 
 function collection() {
   const order = localStorage.getItem(libraryOrderKey) === 'recent' ? 'recent' : 'title';
-  const label = element('label', 'Ordenar biblioteca', 'episode-filter');
+  const label = element('label', 'Ordenar', 'library-sort');
   const select = element('select');
   select.id = 'library-order';
-  for (const [value, title] of [['title', 'Nombre (A–Z)'], ['recent', 'Episodio más reciente']]) {
+  select.setAttribute('aria-label', 'Ordenar biblioteca');
+  for (const [value, title] of [['title', 'Nombre (A–Z)'], ['recent', 'Más reciente']]) {
     const option = element('option', title);
     option.value = value;
     select.append(option);
@@ -910,15 +914,14 @@ function collection() {
     collator.compare(a.podcast.title, b.podcast.title) || a.podcast.feed.localeCompare(b.podcast.feed));
   const rows = panelRows(podcasts.map(({ podcast }) => {
     const open = () => changeView('podcast', podcast.feed);
-    return row(podcast.title, podcast.author || `${podcast.episodes.length} episodios`,
-      [button('Episodios', open), unfollowButton(podcast)],
-      { marker: podcast.title[0]?.toUpperCase(), artwork: podcast.artwork, onSelect: open });
+    const subscription = unfollowButton(podcast);
+    subscription.classList.add('subscription-action');
+    return row(podcast.title, podcast.author || `${podcast.episodes.length} episodios`, [subscription],
+      { marker: podcast.title[0]?.toUpperCase(), artwork: podcast.artwork, onSelect: open, coverLabel: `Abrir episodios de ${podcast.title}` });
   }), 'Sigue un podcast desde Explorar para ver aquí sus episodios.');
   if (podcasts.length) rows.classList.add('library-covers');
   if (!podcasts.length) return [rows];
-  const controls = element('div', undefined, 'row-actions back');
-  controls.append(label);
-  return [controls, rows];
+  return [label, rows];
 }
 
 function unfollowButton(podcast) {
@@ -929,14 +932,19 @@ function unfollowButton(podcast) {
     }, 'Dejar de seguir');
   });
   control.setAttribute('aria-label', `Dejar de seguir ${podcast.title}`);
+  control.title = 'Suscrito · Dejar de seguir';
   return control;
 }
 
 function podcastView(podcast) {
-  const controls = element('div', undefined, 'row-actions back');
-  controls.append(button('Biblioteca', () => changeView('library')), unfollowButton(podcast));
+  const controls = element('div', undefined, 'row-actions back podcast-episode-tools');
+  controls.append(button('Actualizar', run(async () => {
+    await refreshFeed(podcast);
+    render();
+    notice('Episodios actualizados.');
+  })), unfollowButton(podcast));
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
-  const filter = element('label', 'Filtrar episodios', 'episode-filter');
+  const filter = element('label', 'Mostrar', 'episode-filter');
   const choices = element('select');
   const filters = [['all', 'Todos'], ['pending', 'Por escuchar'], ['started', 'En curso'], ['complete', 'Escuchados']];
   if (downloadsAvailable) filters.push(['downloaded', 'Descargados']);
@@ -1029,7 +1037,7 @@ function listView(list) {
         ui.watch = { lists: [{ name: current.name }], total: result.total, lastSyncAt: null, progressLinked: result.progressLinked };
         notice(`${result.total} episodios enviados. Ahora sincroniza por Wi-Fi en el reloj.`);
       } catch (error) {
-        notice(error.status === 404 || error.status === 401 ? 'Vincula primero el reloj en Garmin. Si ya está vinculado en otro equipo, usa allí la misma biblioteca compartida.' : message(error, 'No se pudo enviar Correr.'), true);
+        notice(error.status === 404 || error.status === 401 ? 'Vincula primero el reloj en Configuración → Garmin. Si ya está vinculado en otro equipo, usa allí la misma biblioteca compartida.' : message(error, 'No se pudo enviar Correr.'), true);
       } finally {
         ui.sendingWatch = false;
         send.disabled = false;
@@ -1379,11 +1387,7 @@ function render() {
       : ['Novedades', '', newsView, 'Actualizar', run(() => refreshNews(true))],
     library: ['Biblioteca', '', collection],
     playlists: ['Mis playlists', '', () => [playlists()], 'Nueva playlist', () => playlistDialog()],
-    podcast: podcast && [podcast.title, podcast.author || `${podcast.episodes.length} episodios`, () => podcastView(podcast), 'Actualizar', run(async () => {
-      await refreshFeed(podcast);
-      render();
-      notice('Episodios actualizados.');
-    })],
+    podcast: podcast && [podcast.title, podcast.author || `${podcast.episodes.length} episodios`, () => podcastView(podcast)],
     playlist: list && (detail ? [detail.title, episodePresentation(detail).podcast, () => episodeDetailView(detail, list.entries, list.id)]
       : [list.name, playlistSummary(list), () => listView(list)]),
     watch: ['Garmin', 'Prepara lo que vas a escuchar sin el móvil.', watchView],
@@ -1393,6 +1397,11 @@ function render() {
   const [title, subtitle, contents, action, callback] = sections[ui.view] || sections.discover;
   const cover = $('heading-cover');
   cover.hidden = ui.view !== 'podcast' || !podcast;
+  const sectionBack = $('section-back');
+  const backLabel = ui.view === 'watch' ? 'Volver a Configuración' : 'Volver a Biblioteca';
+  sectionBack.hidden = cover.hidden && ui.view !== 'watch';
+  sectionBack.setAttribute('aria-label', backLabel);
+  sectionBack.title = backLabel;
   cover.replaceChildren();
   if (!cover.hidden) {
     const url = artworkUrl(podcast.artwork);
@@ -1432,13 +1441,12 @@ function render() {
   $('episode-back').setAttribute('aria-label', ui.view === 'news' ? 'Volver a Novedades' : 'Volver a la playlist');
   heading.classList.toggle('detail-heading', Boolean(detail));
   heading.classList.toggle('playlist-heading', ui.view === 'playlist' && !detail);
-  heading.querySelector('.playlist-controls')?.remove();
-  if (ui.view === 'playlist' && !detail) {
-    const controls = $('content').querySelector('.playlist-controls');
-    if (controls) heading.append(controls);
-  }
+  const headingControls = '.playlist-controls, .library-sort';
+  heading.querySelector(headingControls)?.remove();
+  const controls = $('content').querySelector(headingControls);
+  if (controls) heading.append(controls);
   updatePlaylistPlayback();
-  const nav = { podcast: 'library', playlist: 'playlists' }[ui.view] || ui.view;
+  const nav = { podcast: 'library', playlist: 'playlists', watch: 'settings' }[ui.view] || ui.view;
   document.querySelectorAll('[data-view]').forEach(control => {
     if (control.dataset.view === nav) control.setAttribute('aria-current', 'page');
     else control.removeAttribute('aria-current');
@@ -1612,7 +1620,9 @@ function settingsView() {
     bluetooth.append(element('h2', 'Bluetooth'), button('Elige los dispositivos de reproducción automática', () => window.PodcastBluetooth.open()));
     sections.push(bluetooth);
   }
-  return [...sections, shared, imports];
+  const garmin = element('section', undefined, 'surface stack');
+  garmin.append(element('h2', 'Garmin'), button('Gestionar el reloj', () => changeView('watch')));
+  return [...sections, garmin, shared, imports];
 }
 
 $('connection').onclick = () => changeView('settings');
@@ -1634,6 +1644,8 @@ document.querySelectorAll('nav [data-glyph], #player [data-glyph]:not(#native-pl
 });
 $('episode-back').onclick = () => history.back();
 addIcon($('episode-back'), '←');
+$('section-back').onclick = () => changeView(ui.view === 'watch' ? 'settings' : 'library');
+addIcon($('section-back'), '←');
 if (window.PodcastPlayback?.load) {
   $('native-transport').prepend($('player-back'));
   $('native-transport').append($('player-forward'));

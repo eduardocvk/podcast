@@ -32,7 +32,7 @@ Para compilar el APK en Windows hacen falta JDK 17, Android SDK Platform 35, Bui
 
 ## Enviar episodios al Forerunner 970
 
-Vincula la misma biblioteca compartida en Configuración de la web y de cada móvil u ordenador. Si el reloj ya está vinculado a un equipo, abre Garmin en ese equipo después de conectar la biblioteca: el reloj se asociará a ella y estará disponible en los otros equipos. Si no está vinculado, genera un código en el reloj y úsalo una vez en Garmin desde un equipo que ya tenga la biblioteca conectada.
+Vincula la misma biblioteca compartida en Configuración de la web y de cada móvil u ordenador. Si el reloj ya está vinculado a un equipo, abre **Configuración → Garmin → Gestionar el reloj** en ese equipo después de conectar la biblioteca: el reloj se asociará a ella y estará disponible en los otros equipos. Si no está vinculado, genera un código en el reloj y úsalo una vez en ese apartado desde un equipo que ya tenga la biblioteca conectada.
 
 Abre la playlist **Correr** y pulsa **Sincronizar con el reloj**. El envío sustituye la selección anterior y admite hasta 12 episodios con audio compatible HTTPS. Los archivos locales del móvil no pueden enviarse. En el reloj, pulsa **Sincronizar** por Wi-Fi para descargar y actualizar el progreso. La pantalla Garmin permite consultar el estado y gestionar la vinculación.
 
