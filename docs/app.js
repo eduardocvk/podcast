@@ -806,6 +806,7 @@ function listView(list) {
         }).catch(() => {});
       }
     }, 'episode-cover');
+    details.setAttribute('aria-label', 'Ver detalles del episodio');
     details.replaceChildren(cover);
     item.prepend(details);
     let press, origin;
