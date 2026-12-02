@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Web. Al abrir una playlist se consultan hasta cuatro audios a la vez. Cada resultado se guarda y actualiza la fila y el total sin esperar al resto de la lista. «Consultar duraciones» permite reintentar los datos que sigan pendientes. Verificación: node --test tests/*.test.mjs y abrir Global en la web para observar los primeros resultados mientras sigue la consulta.
+
 Android 0.27.0 y web recuperan duraciones ausentes con «Consultar duraciones» en la playlist y al reproducir un episodio. Android consulta también los archivos locales. El total marca las duraciones que siguen faltando. Para comprobarlo, abre una lista con episodios sin duración, ejecuta la consulta y vuelve a abrirla para confirmar que los datos se conservan. Diez pruebas JavaScript superadas con node --test tests/*.test.mjs y APK compilado y verificado con la clave original. Pendiente comprobar archivos locales en un Android físico.
 
 Garmin 0.3.7 enviada a la ficha existente con autorización del usuario el 2 de diciembre de 2026. Garmin verificó el paquete y la firma para Forerunner 970; la ficha muestra Total Podcast, versión 0.3.7 y estado BETA / App pending. Pendiente probar instalación y aspecto en el reloj físico.

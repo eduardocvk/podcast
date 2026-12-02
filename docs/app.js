@@ -30,6 +30,7 @@ const libraryOrderKey = 'podcast-library-order-v1';
 const day = 24 * 60 * 60 * 1000;
 let downloadPoll;
 let checkingDurations = false;
+const attemptedDurations = new Set();
 const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); };
 const player = typeof window.PodcastPlayback?.load === 'function'
   ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio, (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)))
@@ -199,6 +200,7 @@ function changeView(view, selected = null) {
     }).catch(error => { if (ui.view === 'podcast' && ui.selected === selected) notice(message(error, 'No se pudieron cargar los episodios.'), true); });
   }
   if (view === 'downloads') scheduleDownloadRefresh();
+  if (view === 'playlist') startWebDurationCheck();
 }
 
 window.podcastOpenPlaylist = id => {
@@ -605,20 +607,49 @@ function rememberDurations(durations) {
 
 function rememberDuration(episode, value) {
   if (!validDuration(value)) return;
-  if (rememberDurations(new Map([[episode.audio, Math.floor(value)]])) && ui.view === 'playlist' && !checkingDurations) render();
+  if (rememberDurations(new Map([[episode.audio, Math.floor(value)]]))) updatePlaylistDurations();
 }
 
-async function checkPlaylistDurations(list) {
+function updatePlaylistDurations() {
+  if (ui.view !== 'playlist' || ui.episodeDetails) return;
+  const list = library.playlists.find(item => item.id === ui.selected);
+  if (!list) return;
+  $('subtitle').textContent = playlistSummary(list);
+  const durations = new Map(list.entries.map(entry => [entry.key, episodeDuration(entry)]));
+  for (const row of document.querySelectorAll('.playlist-rows [data-episode-key]')) {
+    const duration = durations.get(row.dataset.episodeKey);
+    const label = row.querySelector('.episode-duration');
+    if (label && validDuration(duration)) label.textContent = durationLabel(duration);
+  }
+  const check = $('check-playlist-durations');
+  if (check) {
+    check.hidden = ![...durations.values()].includes(null);
+    check.disabled = checkingDurations;
+    check.textContent = checkingDurations ? 'Consultando duraciones…' : 'Consultar duraciones';
+  }
+}
+
+function startWebDurationCheck() {
+  if (location.hostname === 'podcast.local' || document.hidden || ui.view !== 'playlist' || ui.episodeDetails) return;
+  const list = library.playlists.find(item => item.id === ui.selected);
+  if (list) checkPlaylistDurations(list, true).catch(error => notice(message(error, 'No se pudieron consultar las duraciones.'), true));
+}
+document.addEventListener('visibilitychange', startWebDurationCheck);
+
+async function checkPlaylistDurations(list, automatic = false) {
   if (checkingDurations) return;
+  const missing = [...new Map(list.entries.filter(entry => episodeDuration(entry) === null &&
+    (!automatic || !attemptedDurations.has(entry.audio))).map(entry => [entry.audio, entry])).values()];
+  if (!missing.length) return;
   checkingDurations = true;
-  render();
-  const missing = new Map(list.entries.filter(entry => episodeDuration(entry) === null).map(entry => [entry.audio, entry]));
-  const found = new Map();
-  try {
-    let checked = 0;
-    for (const entry of missing.values()) {
-      if (ui.view !== 'playlist' || ui.selected !== list.id) break;
-      notice(`Consultando duraciones · ${++checked} de ${missing.size}`);
+  updatePlaylistDurations();
+  let next = 0;
+  let checked = 0;
+  const active = () => ui.view === 'playlist' && ui.selected === list.id && !ui.episodeDetails;
+  async function worker() {
+    while (active() && next < missing.length) {
+      const entry = missing[next++];
+      attemptedDurations.add(entry.audio);
       let duration;
       if (isLocalAudio(entry) && location.hostname === 'podcast.local') {
         try {
@@ -629,14 +660,22 @@ async function checkPlaylistDurations(list) {
         const source = offlineAudio(entry) || (entry.audio.startsWith('https:') && entry.audio);
         if (source) duration = await readAudioDuration(source);
       }
-      if (validDuration(duration)) found.set(entry.audio, Math.floor(duration));
+      rememberDuration(entry, duration);
+      checked++;
+      if (active() && !automatic) notice(`Consultando duraciones · ${checked} de ${missing.length}`);
     }
+  }
+  try {
+    await Promise.allSettled(Array.from({ length: Math.min(4, missing.length) }, worker)).then(results => {
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure) throw failure.reason;
+    });
   } finally {
     checkingDurations = false;
-    rememberDurations(found);
-    if (ui.view === 'playlist') render();
+    updatePlaylistDurations();
+    if (!active()) startWebDurationCheck();
   }
-  if (ui.view === 'playlist' && ui.selected === list.id) {
+  if (active() && !automatic) {
     const current = library.playlists.find(item => item.id === list.id);
     const remaining = current?.entries.filter(entry => episodeDuration(entry) === null).length || 0;
     notice(remaining ? `Episodios cuya duración no se pudo consultar: ${remaining}.` : 'Duración de la playlist actualizada.');
@@ -930,6 +969,7 @@ function listView(list) {
   }
   if (list.entries.some(entry => episodeDuration(entry) === null)) {
     const check = button(checkingDurations ? 'Consultando duraciones…' : 'Consultar duraciones', run(() => checkPlaylistDurations(list)));
+    check.id = 'check-playlist-durations';
     check.disabled = checkingDurations;
     controls.append(check);
   }
@@ -989,8 +1029,11 @@ function listView(list) {
     const match = matchingEpisode(episode, library.podcasts);
     const podcastName = episode.podcast === 'Playlist importada' ? match?.podcast.title || episode.podcast : episode.podcast;
     const length = episodeDuration(episode);
-    const item = row(episode.title, [podcastName, episodeDate(episode.date), length !== null ? durationLabel(length) : 'Duración desconocida', progressText(record)].filter(Boolean).join(' · '),
-      actions, { marker: '♫', episode: true, artwork: episodeArtwork(episode) });
+    const item = row(episode.title, ' ', actions, { marker: '♫', episode: true, artwork: episodeArtwork(episode) });
+    const metadata = item.querySelector('.row-copy > p');
+    const prefix = [podcastName, episodeDate(episode.date)].filter(Boolean).join(' · ');
+    const progressLabel = progressText(record);
+    metadata.replaceChildren(prefix ? `${prefix} · ` : '', element('span', length === null ? 'Duración desconocida' : durationLabel(length), 'episode-duration'), progressLabel ? ` · ${progressLabel}` : '');
     item.classList.toggle('selected-episode', selectedEpisodes.has(selectionKey));
     const play = actions[0];
     play.classList.add('playlist-play');
