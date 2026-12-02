@@ -31,6 +31,7 @@ const day = 24 * 60 * 60 * 1000;
 let downloadPoll;
 let checkingDurations = false;
 const attemptedDurations = new Set();
+const durationFeedRequests = new Map();
 const onListeningChange = () => { if (['news', 'playlist', 'podcast', 'downloads'].includes(ui.view)) render(); };
 const player = typeof window.PodcastPlayback?.load === 'function'
   ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio, (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)))
@@ -636,11 +637,37 @@ function startWebDurationCheck() {
 }
 document.addEventListener('visibilitychange', startWebDurationCheck);
 
+function durationFeed(entry) {
+  const identity = library.podcasts.find(podcast => entry.key === JSON.stringify([podcast.feed, entry.id]));
+  if (identity) return identity;
+  const matches = library.podcasts.filter(podcast => entry.podcast === 'Playlist importada'
+    ? entry.title.startsWith(podcast.title + ' - ')
+    : entry.podcast === podcast.title);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function readFeedDuration(entry, podcast) {
+  let request = durationFeedRequests.get(podcast.feed);
+  if (!request) {
+    request = loadPodcast(podcast).catch(() => null);
+    durationFeedRequests.set(podcast.feed, request);
+  }
+  return request.then(updated => {
+    if (!updated) return null;
+    const match = matchingEpisode(entry, [updated]);
+    if (validDuration(match?.episode.duration)) return match.episode.duration;
+    const title = entry.title.replace(podcast.title + ' - ', '').trim().toLocaleLowerCase('es');
+    const matches = updated.episodes.filter(episode => episode.title.trim().toLocaleLowerCase('es') === title);
+    return matches.length === 1 ? matches[0].duration : null;
+  });
+}
+
 async function checkPlaylistDurations(list, automatic = false) {
   if (checkingDurations) return;
   const missing = [...new Map(list.entries.filter(entry => episodeDuration(entry) === null &&
     (!automatic || !attemptedDurations.has(entry.audio))).map(entry => [entry.audio, entry])).values()];
   if (!missing.length) return;
+  if (!automatic) durationFeedRequests.clear();
   checkingDurations = true;
   updatePlaylistDurations();
   let next = 0;
@@ -650,13 +677,14 @@ async function checkPlaylistDurations(list, automatic = false) {
     while (active() && next < missing.length) {
       const entry = missing[next++];
       attemptedDurations.add(entry.audio);
-      let duration;
-      if (isLocalAudio(entry) && location.hostname === 'podcast.local') {
+      const podcast = durationFeed(entry);
+      let duration = podcast ? await readFeedDuration(entry, podcast) : null;
+      if (!validDuration(duration) && active() && isLocalAudio(entry) && location.hostname === 'podcast.local') {
         try {
           const response = await fetch(`/local-duration?url=${encodeURIComponent(entry.audio)}`, { signal: AbortSignal.timeout(8000) });
           if (response.ok) duration = Number(await response.text());
         } catch { /* The file may have been moved or access revoked. */ }
-      } else {
+      } else if (!validDuration(duration) && active()) {
         const source = offlineAudio(entry) || (entry.audio.startsWith('https:') && entry.audio);
         if (source) duration = await readAudioDuration(source);
       }
