@@ -1,4 +1,5 @@
 <resources>
-    <string id="AppName">Podcast Prueba</string>
+    <string id="AppName">Total Podcast</string>
     <bitmap id="LauncherIcon" filename="icon.svg"/>
 </resources>
+

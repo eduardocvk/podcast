@@ -29,7 +29,7 @@ public final class PlayerWidget extends AppWidgetProvider {
         boolean playing = false;
         try { JSONObject state = new JSONObject(PlaybackService.state); episode = state.optJSONObject("episode"); playing = state.optBoolean("playing"); }
         catch (JSONException ignored) { }
-        view.setTextViewText(R.id.player_title, episode == null ? "Abre Podcast" : episode.optString("title", "Podcast"));
+        view.setTextViewText(R.id.player_title, episode == null ? "Abre Total Podcast" : episode.optString("title", "Podcast"));
         view.setTextViewText(R.id.player_subtitle, episode == null ? "Selecciona un episodio" : episode.optString("podcast", "Podcast"));
         if (episode != null) {
             android.graphics.Bitmap image = WidgetArtwork.get(context, episode.optString("artwork"));

@@ -85,7 +85,7 @@ class PodcastApp extends Application.AudioContentProviderApp {
     }
 
     function getSettingsMenu() as WatchUi.Menu2 {
-        var menu = new WatchUi.Menu2({ :title => "Podcast" });
+        var menu = new WatchUi.Menu2({ :title => "Total Podcast" });
         var key = Storage.getValue("watch-key");
         var code = Storage.getValue("pair-code");
         var error = Storage.getValue("pair-error");
@@ -159,7 +159,7 @@ class PodcastHome extends WatchUi.View {
         var h = dc.getHeight();
         dc.setColor(0x0C2529, 0x0C2529); dc.clear();
         dc.setColor(0x76C8AE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 9 / 100, Graphics.FONT_SMALL, "PODCAST", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, h * 9 / 100, Graphics.FONT_SMALL, "TOTAL PODCAST", Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(0x1C5754, Graphics.COLOR_TRANSPARENT); dc.fillCircle(w / 2, h * 34 / 100, w * 15 / 100);
         dc.setColor(0xC4F1DF, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w / 2, h * 28 / 100, Graphics.FONT_LARGE, "♫", Graphics.TEXT_JUSTIFY_CENTER);

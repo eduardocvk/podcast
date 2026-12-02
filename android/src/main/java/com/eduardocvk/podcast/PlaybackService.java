@@ -89,7 +89,7 @@ public final class PlaybackService extends Service {
             context.startForegroundService(new Intent(context, PlaybackService.class));
         } catch (IllegalStateException | SecurityException exception) {
             pending = null;
-            state = "{\"error\":\"Abre Podcast para iniciar la reproducción.\"}";
+            state = "{\"error\":\"Abre Total Podcast para iniciar la reproducción.\"}";
         }
     }
 

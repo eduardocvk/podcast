@@ -1,5 +1,12 @@
 # Funciones de Podcast
 
+## Identidad Total Podcast
+
+- [x] Nuevo nombre y símbolo en web, Android y recursos Garmin.
+- [x] APK Android 0.26.0 e IQ 0.3.7 compilados con claves anteriores.
+- [ ] Enviar la versión y actualizar la ficha de Garmin; comprobar en dispositivos físicos.
+
+
 ## Actualización 0.25.0
 
 - [x] Duraciones individuales y suma con aviso si faltan datos.

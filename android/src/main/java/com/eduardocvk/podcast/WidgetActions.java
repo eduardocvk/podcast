@@ -28,7 +28,7 @@ public final class WidgetActions extends BroadcastReceiver {
         JSONArray entries = list.optJSONArray("entries");
         if (entries == null || entries.length() == 0) { Toast.makeText(context, "La playlist está vacía.", Toast.LENGTH_SHORT).show(); return; }
         JSONObject firstEntry = entries.optJSONObject(0);
-        if (firstEntry == null) { Toast.makeText(context, "Abre Podcast para actualizar el widget.", Toast.LENGTH_SHORT).show(); return; }
+        if (firstEntry == null) { Toast.makeText(context, "Abre Total Podcast para actualizar el widget.", Toast.LENGTH_SHORT).show(); return; }
         String key = first ? firstEntry.optString("key") : intent.getStringExtra("episode_key");
         if (key == null || key.isEmpty()) return;
         try {
@@ -53,7 +53,7 @@ public final class WidgetActions extends BroadcastReceiver {
             }
             if (position >= 0) {
                 PlaybackService.load(context, queue, position, 1f);
-                if (PlaybackService.state.contains("Abre Podcast para iniciar")) Toast.makeText(context, "Abre Podcast para iniciar la reproducción.", Toast.LENGTH_LONG).show();
+                if (PlaybackService.state.contains("Abre Total Podcast para iniciar")) Toast.makeText(context, "Abre Total Podcast para iniciar la reproducción.", Toast.LENGTH_LONG).show();
             }
         } catch (Exception exception) { Toast.makeText(context, "No se pudo iniciar el episodio.", Toast.LENGTH_SHORT).show(); }
     }

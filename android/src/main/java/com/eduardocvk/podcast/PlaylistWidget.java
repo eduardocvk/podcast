@@ -64,7 +64,7 @@ public final class PlaylistWidget extends AppWidgetProvider {
     private static void update(Context context, AppWidgetManager manager, int id) {
         JSONObject list = selected(context, id);
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.playlist_widget);
-        view.setTextViewText(R.id.list_title, list == null ? "Abre Podcast" : list.optString("name", "Playlist"));
+        view.setTextViewText(R.id.list_title, list == null ? "Abre Total Podcast" : list.optString("name", "Playlist"));
         Intent open = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .setData(Uri.parse("podcast-widget://playlist/" + id));
         if (list != null) open.putExtra("widget_playlist", list.optString("id"));

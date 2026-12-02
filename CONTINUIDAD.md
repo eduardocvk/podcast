@@ -1,5 +1,10 @@
 # Continuar Podcast desde otro equipo
 
+## Identidad Total Podcast — 2 de diciembre de 2026
+
+Android 0.26.0 y Garmin 0.3.7 compilan con nombre e icono Total Podcast; web actualiza cabecera y favicon. Se conservaron identificadores y claves de firma. La ficha de Garmin no se ha enviado: el selector de archivos no respondió. Pendiente cargar el IQ y el icono nuevo y comprobar la versión en el reloj físico. APK firmado y ocho pruebas JavaScript superadas. Materiales gráficos en el directorio de entregables de la sesión; el SVG fuente está en `docs/total-podcast.svg` y `garmin/resources/icon.svg`.
+
+
 ## Entrega Android 0.25.0 — 2 de diciembre de 2026
 
 El minirreproductor queda junto a la navegación. Los widgets solicitan portadas HTTPS; las listas muestran duración por episodio y total, señalando datos faltantes. La función `podcast-library-sync` versión 2 conserva portadas y duraciones incluso con clientes anteriores. Al actualizar los feeds se recuperan metadatos de episodios importados con coincidencia inequívoca; M3U admite duración EXTINF. APK compilado y firmado; pruebas de JavaScript, navegador simulado y servicio real con datos temporales correctas. Pendiente comprobar widgets y diseño en teléfono físico y revisar feeds inaccesibles. Sigue los pasos de compilación de esta guía; nunca subas claves ni datos personales.

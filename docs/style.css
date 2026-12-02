@@ -243,3 +243,5 @@ html[data-theme=dark] .playlist-tabs button[aria-current=true]{background:#284e5
 .news-download{display:inline-flex;align-items:center;justify-content:center;color:var(--teal);border-radius:8px}
 @media(max-width:720px){.player{bottom:var(--actual-nav-height,var(--mobile-nav))}}
 
+.brand-logo{width:38px;height:38px;flex:none}
+
