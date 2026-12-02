@@ -401,7 +401,7 @@ public final class PlaybackService extends Service {
                     .put("speed", speed).put("error", error).toString();
         } catch (JSONException ignored) { }
         String signature = (episode == null ? "" : episode.optString("key") + episode.optString("title") + episode.optString("podcast")) + ":" + (phase == PlaybackState.STATE_PLAYING || wantsPlay);
-        if (!signature.equals(widgetSignature)) { widgetSignature = signature; PlayerWidget.refresh(this); }
+        if (!signature.equals(widgetSignature)) { widgetSignature = signature; PlayerWidget.refresh(this); PlaylistWidget.refresh(this); }
     }
 
     private PendingIntent openApp() {
@@ -441,6 +441,7 @@ public final class PlaybackService extends Service {
         instance = null;
         state = "{}";
         PlayerWidget.refresh(this);
+        PlaylistWidget.refresh(this);
         super.onDestroy();
     }
 }

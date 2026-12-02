@@ -11,9 +11,16 @@ export function readLibrary() {
 export function saveLibrary(library) {
   localStorage.setItem(storageKey, JSON.stringify(library));
   if (typeof globalThis.PodcastWidgets?.savePlaylists === 'function') {
-    try { globalThis.PodcastWidgets.savePlaylists(JSON.stringify(library.playlists.map(list => ({
-      id: list.id, name: list.name, entries: list.entries.slice(0, 3).map(episode => episode.title),
-    })))); } catch { /* The library must remain usable if a launcher rejects a widget update. */ }
+    try {
+      const history = new Map(JSON.parse(localStorage.getItem('podcast-listening-v1') || '[]').map(item => [item.key, item]));
+      globalThis.PodcastWidgets.savePlaylists(JSON.stringify(library.playlists.map(list => ({
+        id: list.id, name: list.name, entries: list.entries.map(episode => {
+          const record = history.get(episode.key);
+          return { key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio,
+            resume: record?.complete ? 0 : record?.position || 0, resumeAt: record?.updatedAt || 0 };
+        }),
+      }))));
+    } catch { /* The library must remain usable if a launcher rejects a widget update. */ }
   }
 }
 

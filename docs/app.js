@@ -1,4 +1,4 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=13';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=14';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=8';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=14';
 import { createNativePlayer } from './native-player.js?v=14';
@@ -57,6 +57,7 @@ function applySharedLibrary(snapshot) {
   saveLibrary(next);
   try { replaceListeningHistory([...snapshot.history.map(withArtwork), ...history.filter(isLocalAudio)].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 250)); }
   catch (error) { saveLibrary(library); throw error; }
+  if (globalThis.PodcastWidgets) saveLibrary(next);
   library = next;
   if (ui.view === 'playlist' && !library.playlists.some(list => list.id === ui.selected)) ui.view = 'playlists';
   if (ui.view === 'podcast' && !library.podcasts.some(podcast => podcast.feed === ui.selected)) ui.view = 'library';

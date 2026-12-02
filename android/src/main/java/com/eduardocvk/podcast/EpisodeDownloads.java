@@ -317,7 +317,7 @@ public final class EpisodeDownloads {
         return value.substring(0, Math.min(value.length(), max));
     }
 
-    private static String sha256(String value) throws NoSuchAlgorithmException {
+    static String sha256(String value) throws NoSuchAlgorithmException {
         byte[] source = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
         StringBuilder id = new StringBuilder(64);
         for (byte item : source) id.append(Character.forDigit((item & 255) >>> 4, 16)).append(Character.forDigit(item & 15, 16));
@@ -329,3 +329,4 @@ public final class EpisodeDownloads {
         catch (JSONException impossible) { return "{\"ok\":false}"; }
     }
 }
+
