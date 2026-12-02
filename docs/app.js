@@ -1,4 +1,4 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration } from './library.js?v=18';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration } from './library.js?v=19';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=16';
 import { createNativePlayer } from './native-player.js?v=16';

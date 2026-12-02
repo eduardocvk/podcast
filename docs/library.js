@@ -9,7 +9,18 @@ export function readLibrary() {
 }
 
 export function saveLibrary(library) {
-  localStorage.setItem(storageKey, JSON.stringify(library));
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(library));
+  } catch (error) {
+    if (error.name !== 'QuotaExceededError') throw error;
+    // RSS descriptions can be retrieved again. Keep playlist entries and their metadata.
+    const podcasts = library.podcasts.map(podcast => ({
+      ...podcast,
+      episodes: podcast.episodes.map(episode => ({ ...episode, description: '' })),
+    }));
+    localStorage.setItem(storageKey, JSON.stringify({ ...library, podcasts }));
+    library.podcasts = podcasts;
+  }
   if (typeof globalThis.PodcastWidgets?.savePlaylists === 'function') {
     try {
       const artworkByAudio = new Map(library.podcasts.flatMap(podcast => podcast.episodes.map(episode => [episode.audio, episode.artwork || podcast.artwork || ''])));

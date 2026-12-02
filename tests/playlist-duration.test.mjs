@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readM3u, readAudioDuration } from '../docs/library.js';
+import { readM3u, readAudioDuration, saveLibrary } from '../docs/library.js';
 
 test('recupera EXTINF para un episodio ya conocido sin perder su identidad', () => {
   const audio = 'https://example.test/episodio.mp3';
@@ -32,4 +32,21 @@ test('lee los metadatos de un audio y libera la carga incluso si el archivo fall
     assert.equal(await readAudioDuration('https://example.test/error'), null);
     assert.equal(released.length, 2);
   } finally { globalThis.Audio = previousAudio; }
+});
+
+test('hace espacio en la caché RSS para guardar duraciones sin tocar la playlist', () => {
+  const previousStorage = globalThis.localStorage;
+  let stored;
+  globalThis.localStorage = { setItem(_, value) {
+    if (value.length > 1000) throw new DOMException('Cuota agotada', 'QuotaExceededError');
+    stored = JSON.parse(value);
+  } };
+  const entry = { key: 'episodio', duration: 125, description: 'Descripción de la playlist' };
+  const library = { podcasts: [{ episodes: [{ duration: 125, description: 'a'.repeat(2000) }] }],
+    playlists: [{ entries: [entry] }] };
+  try {
+    saveLibrary(library);
+    assert.deepEqual(stored.playlists[0].entries, [entry]);
+    assert.deepEqual(stored.podcasts[0].episodes, [{ duration: 125, description: '' }]);
+  } finally { globalThis.localStorage = previousStorage; }
 });
