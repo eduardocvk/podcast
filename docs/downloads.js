@@ -48,7 +48,7 @@ export function playbackAudio(episode) {
 export function downloadStatus(entry) {
   if (entry.state === 'ready') {
     const mb = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(entry.bytes / 1024 ** 2);
-    return `Disponible sin conexión · ${mb} MB`;
+    return `${mb} MB`;
   }
   if (entry.state === 'running') {
     return entry.total > 0 ? `Descargando · ${Math.min(99, Math.max(0, Math.floor(100 * entry.bytes / entry.total)))} %` : 'Descargando…';
