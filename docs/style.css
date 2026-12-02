@@ -241,4 +241,5 @@ html[data-theme=dark] .playlist-tabs button[aria-current=true]{background:#284e5
 .dense-news .row-actions .compact-action{width:32px;height:32px;min-width:32px;min-height:32px;flex:0 0 32px;padding:0}
 .dense-news .control-icon{width:17px;height:17px}
 .news-download{display:inline-flex;align-items:center;justify-content:center;color:var(--teal);border-radius:8px}
+@media(max-width:720px){.player{bottom:var(--actual-nav-height,var(--mobile-nav))}}
 

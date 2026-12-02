@@ -6,12 +6,12 @@ const empty = () => ({ podcasts: [], playlists: [], history: [] });
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function normalizedEpisode(item) {
-  return { id: item.id, title: item.title, date: item.date || '', audio: item.audio, mime: item.mime || '', key: item.key, podcast: item.podcast || '' };
+  return { id: item.id, title: item.title, date: item.date || '', audio: item.audio, mime: item.mime || '', key: item.key, podcast: item.podcast || '', ...(Number.isFinite(item.duration) ? { duration: item.duration } : {}), ...(item.artwork ? { artwork: item.artwork } : {}) };
 }
 
 export function librarySnapshot(library, history) {
   return {
-    podcasts: library.podcasts.map(({ feed, catalogueId, title, author }) => ({ feed, catalogueId: catalogueId || '', title, author: author || '' })),
+    podcasts: library.podcasts.map(({ feed, catalogueId, title, author, artwork }) => ({ feed, catalogueId: catalogueId || '', title, author: author || '', ...(artwork ? { artwork } : {}) })),
     playlists: library.playlists.map(({ id, name, entries }) => ({ id, name, entries: entries.filter(item => !isLocalAudio(item)).map(normalizedEpisode) })),
     history: history.filter(item => !isLocalAudio(item) && Number.isSafeInteger(item.updatedAt) && Number.isFinite(item.position) && typeof item.complete === 'boolean')
       .map(item => ({ ...normalizedEpisode(item), position: item.position, complete: item.complete, updatedAt: item.updatedAt })),
@@ -35,7 +35,11 @@ function mergePlaylist(old, a, b) {
   // An edit to a playlist survives a simultaneous deletion on another device.
   if (!a || !b) return a ?? b;
   const before = old?.entries || [];
-  const entries = mergedItems(before, a.entries, b.entries, 'key', (_, here, there) => here && there ? there : undefined);
+  const entries = mergedItems(before, a.entries, b.entries, 'key', (_, here, there) => {
+    if (!here || !there) return undefined;
+    return { ...there, ...(!there.artwork && here.artwork ? { artwork: here.artwork } : {}),
+      ...(!Number.isFinite(there.duration) && Number.isFinite(here.duration) ? { duration: here.duration } : {}) };
+  });
   const ids = new Set(entries.map(entry => entry.key));
   const common = before.filter(entry => ids.has(entry.key)).map(entry => entry.key);
   const existing = new Set(common);
@@ -209,4 +213,5 @@ export function restoreLocalAudio(playlists, previous) {
     return { ...list, entries };
   });
 }
+
 

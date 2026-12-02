@@ -1,9 +1,9 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=16';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl } from './library.js?v=17';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory } from './player.js?v=15';
 import { createNativePlayer } from './native-player.js?v=15';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, refreshDownloads, removeDownload } from './downloads.js?v=4';
-import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=8';
+import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=9';
 
 const $ = id => document.getElementById(id);
 document.documentElement.dataset.theme = localStorage.getItem('podcast-theme') || 'light';
@@ -50,9 +50,9 @@ function applySharedLibrary(snapshot) {
   const history = listeningHistory();
   const art = new Map([...library.playlists.flatMap(list => list.entries), ...history]
     .filter(episode => episode.artwork).map(episode => [episode.key, episode.artwork]));
-  const withArtwork = entry => art.has(entry.key) ? { ...entry, artwork: art.get(entry.key) } : entry;
+  const withArtwork = entry => art.has(entry.key) && !entry.artwork ? { ...entry, artwork: art.get(entry.key) } : entry;
   const next = ensureDefaultLists(validateLibrary({
-    podcasts: snapshot.podcasts.map(podcast => ({ ...podcast, artwork: cached.get(podcast.feed)?.artwork, episodes: cached.get(podcast.feed)?.episodes || [] })),
+    podcasts: snapshot.podcasts.map(podcast => ({ ...podcast, artwork: podcast.artwork || cached.get(podcast.feed)?.artwork, episodes: cached.get(podcast.feed)?.episodes || [] })),
     playlists: restoreLocalAudio(snapshot.playlists.map(list => ({ ...list, entries: list.entries.map(withArtwork) })), library.playlists),
   }));
   saveLibrary(next);
@@ -381,7 +381,7 @@ function progressText(record) {
 
 function listeningActions(episode, queue, index, record) {
   const actions = [
-    button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue, index)),
+    button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue.map(item => ({ ...item, artwork: episodeArtwork(item) })), index)),
     button(record?.complete ? 'Marcar pendiente' : 'Marcar escuchado', () => player.mark(episode, !record?.complete)),
   ];
   if (downloadsAvailable && ui.view !== 'downloads' && !isLocalAudio(episode)) {
@@ -449,7 +449,16 @@ function refreshFeed(podcast) {
   const pending = inFlightFeeds.get(podcast.feed);
   if (pending) return pending;
   const request = loadPodcast(podcast).then(updated => {
-    persist(next => { next.podcasts = next.podcasts.map(item => item.feed === podcast.feed ? updated : item); });
+    persist(next => {
+      next.podcasts = next.podcasts.map(item => item.feed === podcast.feed ? updated : item);
+      for (const list of next.playlists) for (const entry of list.entries) {
+        const match = matchingEpisode(entry, next.podcasts);
+        if (!match) continue;
+        if (!entry.artwork && (match.episode.artwork || match.podcast.artwork)) entry.artwork = match.episode.artwork || match.podcast.artwork;
+        if (!Number.isFinite(entry.duration) && Number.isFinite(match.episode.duration)) entry.duration = match.episode.duration;
+        if (entry.podcast === 'Playlist importada') entry.podcast = match.podcast.title;
+      }
+    });
     lastChecked.set(podcast.feed, Date.now());
     return updated;
   }).finally(() => inFlightFeeds.delete(podcast.feed));
@@ -556,8 +565,33 @@ function episodeArtwork(episode) {
   try {
     const [feed, id] = JSON.parse(episode.key);
     const podcast = library.podcasts.find(item => item.feed === feed);
-    return podcast?.episodes.find(item => item.id === id)?.artwork || podcast?.artwork;
-  } catch { return ''; }
+    const artwork = podcast?.episodes.find(item => item.id === id)?.artwork || podcast?.artwork;
+    if (artwork) return artwork;
+  } catch { /* Imported episodes may have no feed key. */ }
+  const match = matchingEpisode(episode, library.podcasts);
+  return match?.episode.artwork || match?.podcast.artwork || '';
+}
+
+function matchingEpisode(entry, podcasts) {
+  const all = podcasts.flatMap(podcast => podcast.episodes.map(episode => ({ podcast, episode })));
+  const exact = all.filter(item => item.episode.audio === entry.audio);
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1 || entry.podcast !== 'Playlist importada') return null;
+  const title = entry.title.trim().toLocaleLowerCase('es');
+  const matches = all.filter(item => item.episode.title.trim().toLocaleLowerCase('es') === title);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function episodeDuration(entry) {
+  if (Number.isFinite(entry.duration) && entry.duration > 0) return entry.duration;
+  const duration = matchingEpisode(entry, library.podcasts)?.episode.duration;
+  return Number.isFinite(duration) && duration > 0 ? duration : null;
+}
+function durationLabel(value) {
+  const seconds = Math.floor(value);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const hours = Math.floor(seconds / 3600);
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` : `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function row(title, description, actions, { onSelect, marker, artwork, episode = false } = {}) {
@@ -759,14 +793,8 @@ function activePlaylistEpisode(key) {
 function playlistSummary(list) {
   let total = 0, missing = 0;
   for (const entry of list.entries) {
-    let duration = entry.duration;
-    if (!Number.isFinite(duration)) {
-      for (const podcast of library.podcasts) {
-        const found = podcast.episodes.find(episode => episode.audio === entry.audio);
-        if (Number.isFinite(found?.duration)) { duration = found.duration; break; }
-      }
-    }
-    if (Number.isFinite(duration)) total += duration;
+    const duration = episodeDuration(entry);
+    if (duration !== null) total += duration;
     else missing++;
   }
   const seconds = Math.floor(total);
@@ -774,6 +802,7 @@ function playlistSummary(list) {
     .map(value => String(value).padStart(2, '0')).join(':');
   const count = `${list.entries.length} ${list.entries.length === 1 ? 'episodio' : 'episodios'}`;
   if (!list.entries.length) return count + ', 00:00:00';
+  if (missing === list.entries.length) return `${count}, duración desconocida`;
   return missing ? `${count}, ${time} · duración incompleta` : `${count}, ${time}`;
 }
 function updatePlaylistPlayback() {
@@ -896,7 +925,10 @@ function listView(list) {
       render();
     });
     const actions = [...listeningActions(episode, list.entries, index, record), transfer, up, down, remove];
-    const item = row(episode.title, [episode.podcast, episodeDate(episode.date), progressText(record)].filter(Boolean).join(' · '),
+    const match = matchingEpisode(episode, library.podcasts);
+    const podcastName = episode.podcast === 'Playlist importada' ? match?.podcast.title || episode.podcast : episode.podcast;
+    const length = episodeDuration(episode);
+    const item = row(episode.title, [podcastName, episodeDate(episode.date), length !== null ? durationLabel(length) : 'Duración desconocida', progressText(record)].filter(Boolean).join(' · '),
       actions, { marker: '♫', episode: true, artwork: episodeArtwork(episode) });
     item.classList.toggle('selected-episode', selectedEpisodes.has(selectionKey));
     const play = actions[0];
@@ -1410,6 +1442,12 @@ window.addEventListener('podcast-listening-change', event => sync.schedule(event
 $('connection').dataset.connected = sync.status().code ? 'true' : 'false';
 
 document.querySelectorAll('[data-view]').forEach(control => control.onclick = () => changeView(control.dataset.view));
+const navigation = document.querySelector('nav');
+function measureNavigation() {
+  document.body.style.setProperty('--actual-nav-height', `${navigation.getBoundingClientRect().height}px`);
+}
+new ResizeObserver(measureNavigation).observe(navigation);
+measureNavigation();
 document.addEventListener('pointerdown', event => {
   for (const menu of document.querySelectorAll('.episode-menu[open], .list-options[open]')) {
     if (!menu.contains(event.target)) menu.open = false;

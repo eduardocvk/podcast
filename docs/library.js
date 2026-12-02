@@ -1,4 +1,4 @@
-import { isLocalAudio } from './library-sync.js?v=8';
+import { isLocalAudio } from './library-sync.js?v=9';
 
 const storageKey = 'podcast-library-v1';
 const empty = () => ({ podcasts: [], playlists: [] });
@@ -12,11 +12,12 @@ export function saveLibrary(library) {
   localStorage.setItem(storageKey, JSON.stringify(library));
   if (typeof globalThis.PodcastWidgets?.savePlaylists === 'function') {
     try {
+      const artworkByAudio = new Map(library.podcasts.flatMap(podcast => podcast.episodes.map(episode => [episode.audio, episode.artwork || podcast.artwork || ''])));
       const history = new Map(JSON.parse(localStorage.getItem('podcast-listening-v1') || '[]').map(item => [item.key, item]));
       globalThis.PodcastWidgets.savePlaylists(JSON.stringify(library.playlists.map(list => ({
         id: list.id, name: list.name, entries: list.entries.map(episode => {
           const record = history.get(episode.key);
-          return { key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio,
+          return { key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio, artwork: episode.artwork || artworkByAudio.get(episode.audio) || '',
             resume: record?.complete ? 0 : record?.position || 0, resumeAt: record?.updatedAt || 0 };
         }),
       }))));
@@ -122,12 +123,12 @@ export function readM3u(source, known = new Map()) {
   if (/^\s*#EXT-X-/im.test(source)) throw new Error('Este archivo contiene una emisión HLS. Elige una playlist de episodios.');
   const entries = [];
   let skipped = 0;
-  let title = '';
+  let title = '', duration = null;
   for (const line of source.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim())) {
     if (!line) continue;
     if (line.startsWith('#')) {
-      const match = /^#EXTINF:[^,]*,(.*)$/i.exec(line);
-      if (match) title = text(match[1]);
+      const match = /^#EXTINF:([^,]*),(.*)$/i.exec(line);
+      if (match) { title = text(match[2]); const seconds = Number(match[1]); duration = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : null; }
       continue;
     }
     try {
@@ -135,9 +136,9 @@ export function readM3u(source, known = new Map()) {
       if (audio.length > 2048) throw new Error('Dirección demasiado larga');
       const file = new URL(audio).pathname.split('/').filter(Boolean).at(-1);
       const name = title || text(file) || 'Episodio importado';
-      entries.push(known.get(audio) || { id: audio, key: JSON.stringify(['m3u', audio]), title: name, date: '', audio, mime: '', podcast: 'Playlist importada' });
+      entries.push(known.get(audio) || { id: audio, key: JSON.stringify(['m3u', audio]), title: name, date: '', audio, mime: '', podcast: 'Playlist importada', ...(duration ? { duration } : {}) });
     } catch { skipped++; }
-    title = '';
+    title = ''; duration = null;
   }
   return { entries: unique(entries, 'key'), skipped };
 }

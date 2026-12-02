@@ -1,5 +1,13 @@
 # Funciones de Podcast
 
+## Actualización 0.25.0
+
+- [x] Duraciones individuales y suma con aviso si faltan datos.
+- [x] Sincronización de portadas y duraciones, y recuperación de metadatos de episodios importados cuando la coincidencia es inequívoca.
+- [x] Portadas HTTPS de episodio o programa en ambos widgets.
+- [ ] Verificar widgets y diseño en Android físico y revisar feeds que no respondan.
+
+
 Android 0.24.0 añade episodios descargados desde Novedades a Global y permite moverlos a otra playlist. Garmin beta 0.3.6 abre el reproductor nativo al entrar si hay episodios descargados y prepara la portada durante la sincronización. El servicio podcast-watch-sync versión 4 admite una URL de imagen HTTPS; una portada fallida no debe impedir el audio. El cambio está compilado y probado con servicio y navegación simulados, pendiente comprobar descarga de portada, entrada al reproductor y acceso a opciones en el Forerunner 970 físico. Hay que volver a enviar Correr y sincronizar el reloj para recibir las portadas. Publicación de la beta pendiente.
 
 Android 0.23.0 y web muestran controles compactos junto al título, recuento y suma de duraciones disponibles. RSS iTunes y catálogo aportan duración; cuando faltan valores se indica que el total está incompleto. Novedades muestra descargar y añadir a playlist. APK firmado y pruebas JavaScript y navegador simuladas superadas; pendiente comprobar el diseño y los enlaces de descarga en dispositivos físicos.

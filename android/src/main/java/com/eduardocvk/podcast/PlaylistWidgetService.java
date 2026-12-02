@@ -43,6 +43,8 @@ public final class PlaylistWidgetService extends RemoteViewsService {
             boolean isPlaying = playing && key.equals(currentKey);
             view.setTextViewText(R.id.row_title, entry.optString("title", "Episodio"));
             view.setTextViewText(R.id.row_podcast, entry.optString("podcast", "Podcast"));
+            android.graphics.Bitmap image = WidgetArtwork.get(context, entry.optString("artwork"));
+            if (image != null) view.setImageViewBitmap(R.id.row_artwork, image);
             view.setImageViewResource(R.id.row_play, isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
             view.setContentDescription(R.id.row_play, isPlaying ? "Pausar episodio" : "Reproducir episodio");
             Intent fill = new Intent().putExtra("playlist_id", listId).putExtra("episode_key", key);

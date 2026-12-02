@@ -1,5 +1,10 @@
 # Continuar Podcast desde otro equipo
 
+## Entrega Android 0.25.0 — 2 de diciembre de 2026
+
+El minirreproductor queda junto a la navegación. Los widgets solicitan portadas HTTPS; las listas muestran duración por episodio y total, señalando datos faltantes. La función `podcast-library-sync` versión 2 conserva portadas y duraciones incluso con clientes anteriores. Al actualizar los feeds se recuperan metadatos de episodios importados con coincidencia inequívoca; M3U admite duración EXTINF. APK compilado y firmado; pruebas de JavaScript, navegador simulado y servicio real con datos temporales correctas. Pendiente comprobar widgets y diseño en teléfono físico y revisar feeds inaccesibles. Sigue los pasos de compilación de esta guía; nunca subas claves ni datos personales.
+
+
 Android 0.24.0 añade episodios descargados desde Novedades a Global y permite moverlos a otra playlist. Garmin beta 0.3.6 abre el reproductor nativo al entrar si hay episodios descargados y prepara la portada durante la sincronización. El servicio podcast-watch-sync versión 4 admite una URL de imagen HTTPS; una portada fallida no debe impedir el audio. El cambio está compilado y probado con servicio y navegación simulados, pendiente comprobar descarga de portada, entrada al reproductor y acceso a opciones en el Forerunner 970 físico. Hay que volver a enviar Correr y sincronizar el reloj para recibir las portadas. Beta 0.3.6 enviada a Garmin Developer con aceptación expresa del usuario. Garmin verificó la firma y el formulario de actualización confirma que la última versión es 0.3.6; la ficha pública aún mostraba 0.3.5 inmediatamente después. Pendiente comprobar el 970 físico.
 
 Android 0.23.0 y web muestran controles compactos junto al título, recuento y suma de duraciones disponibles. RSS iTunes y catálogo aportan duración; cuando faltan valores se indica que el total está incompleto. Novedades muestra descargar y añadir a playlist. APK firmado y pruebas JavaScript y navegador simuladas superadas; pendiente comprobar el diseño y los enlaces de descarga en dispositivos físicos.
