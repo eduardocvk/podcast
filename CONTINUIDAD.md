@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Web móvil, estilos v38. Playlists deja más espacio a los títulos y Descargas limita el ancho de las filas y de los menús. Los estilos se aplican hasta 720 px. Pasaron 17 pruebas de Node. Queda la comprobación visual en un teléfono.
+
 Web, interfaz v48. Global mantiene el gesto cuando pierde captura un elemento dentro de la tarjeta. El reproductor se desplaza verticalmente entre las posiciones reales de la vista pequeña y la ampliada, con opacidad constante. Pasaron 17 pruebas de Node, incluida la regresión de captura del gesto. Queda una comprobación táctil en un teléfono físico.
 
 Web, interfaz v47. En Global, arrastra un episodio hasta el borde opuesto para moverlo a Correr hacia la derecha o quitarlo de Global hacia la izquierda. Al terminar de forma natural, se retira de la lista de origen y se borra su descarga local si estaba disponible. Se conserva el historial. Pruebas: `node --test tests/*.test.mjs`, 16 casos con las comprobaciones del umbral, la ausencia de duplicados y el evento de final natural.
