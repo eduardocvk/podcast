@@ -3,7 +3,6 @@ import Toybox.Communications;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Media;
-import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
@@ -77,11 +76,7 @@ class PodcastApp extends Application.AudioContentProviderApp {
     function initialize() { AudioContentProviderApp.initialize(); }
 
     function getPlaybackConfigurationView() {
-        if (Storage.getValue("open-options") == true || resumeSelection() == null) {
-            Storage.deleteValue("open-options");
-            return [getSettingsMenu(), new PodcastMenuDelegate()];
-        }
-        return [new PodcastHome(), new PodcastHomeDelegate()];
+        return [getPlaylistsMenu(), new PlaylistMenuDelegate()];
     }
 
     function getSettingsMenu() as WatchUi.Menu2 {
@@ -122,8 +117,6 @@ class PodcastApp extends Application.AudioContentProviderApp {
     }
 }
 
-// Garmin owns the actual media player. This screen resumes the last downloaded
-// episode and keeps library and synchronisation behind the options menu.
 function resumeSelection() as Dictionary or Null {
     var lists = storedArray("watch-lists");
     var lastId = Storage.getValue("last-episode-id");
@@ -140,70 +133,29 @@ function resumeSelection() as Dictionary or Null {
     return fallback;
 }
 
-function shortLabel(value as String, limit as Number) as String {
-    return value.length() > limit ? value.substring(0, limit - 1) + "…" : value;
-}
+function getPlaylistsMenu() as WatchUi.Menu2 {
+    var menu = new WatchUi.Menu2({ :title => "Playlists" });
+    var selection = resumeSelection();
+    if (selection != null) {
+        var episode = savedEpisode(selection["id"]);
+        menu.addItem(new WatchUi.MenuItem("Continuar", episode == null ? null : episode["title"], :resume, {}));
+    }
 
-class PodcastHome extends WatchUi.View {
-    function initialize() { View.initialize(); }
-    function onShow() as Void {
-        var selection = resumeSelection();
-        if (selection != null) {
-            Storage.setValue("open-options", true);
-            Storage.setValue("last-episode-id", selection["id"]);
-            Media.startPlayback({ "list" => selection["list"], "index" => selection["index"] });
+    var lists = storedArray("watch-lists");
+    if (lists.size() == 0) {
+        menu.addItem(new WatchUi.MenuItem("Sin listas", "Primero sincroniza", :empty, {}));
+    }
+    for (var index = 0; index < lists.size(); index += 1) {
+        var list = lists[index];
+        var ids = list["ids"] as Array;
+        var ready = 0;
+        for (var itemIndex = 0; itemIndex < ids.size(); itemIndex += 1) {
+            if (cachedReference(ids[itemIndex]) != null) { ready += 1; }
         }
+        menu.addItem(new WatchUi.MenuItem(list["name"], ready + "/" + ids.size() + " descargados", index, {}));
     }
-    function onUpdate(dc as Graphics.Dc) as Void {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        dc.setColor(0x0C2529, 0x0C2529); dc.clear();
-        dc.setColor(0x76C8AE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 9 / 100, Graphics.FONT_SMALL, "TOTAL PODCAST", Graphics.TEXT_JUSTIFY_CENTER);
-        dc.setColor(0x1C5754, Graphics.COLOR_TRANSPARENT); dc.fillCircle(w / 2, h * 34 / 100, w * 15 / 100);
-        dc.setColor(0xC4F1DF, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 28 / 100, Graphics.FONT_LARGE, "♫", Graphics.TEXT_JUSTIFY_CENTER);
-        var selection = resumeSelection();
-        var title = "Sin episodios";
-        var subtitle = "Sincroniza para empezar";
-        if (selection != null) {
-            var episode = savedEpisode(selection["id"]);
-            if (episode != null) {
-                title = shortLabel(episode["title"], 26);
-                subtitle = shortLabel(episode["podcast"], 29);
-            }
-        }
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 53 / 100, Graphics.FONT_SMALL, title, Graphics.TEXT_JUSTIFY_CENTER);
-        dc.setColor(0xA7C9C0, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 61 / 100, Graphics.FONT_TINY, subtitle, Graphics.TEXT_JUSTIFY_CENTER);
-        dc.setColor(0x80D4B8, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 72 / 100, Graphics.FONT_SMALL, selection == null ? "START  ·  Opciones" : "START  ·  Reproducir", Graphics.TEXT_JUSTIFY_CENTER);
-        dc.setColor(0xA7C9C0, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 81 / 100, Graphics.FONT_TINY, "MENU  ·  Listas y ajustes", Graphics.TEXT_JUSTIFY_CENTER);
-    }
-}
-
-class PodcastHomeDelegate extends WatchUi.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
-    function onSelect() as Boolean {
-        var selection = resumeSelection();
-        if (selection == null) { return onMenu(); }
-        Storage.setValue("last-episode-id", selection["id"]);
-        Media.startPlayback({ "list" => selection["list"], "index" => selection["index"] });
-        return true;
-    }
-    function onMenu() as Boolean {
-        var app = Application.getApp() as PodcastApp;
-        WatchUi.pushView(app.getSettingsMenu(), new PodcastMenuDelegate(), WatchUi.SLIDE_LEFT);
-        return true;
-    }
-    function onNextPage() as Boolean { return onMenu(); }
-    function onTap(event as WatchUi.ClickEvent) as Boolean {
-        var point = event.getCoordinates();
-        if (point[1] > System.getDeviceSettings().screenHeight * 79 / 100) { return onMenu(); }
-        return onSelect();
-    }
+    menu.addItem(new WatchUi.MenuItem("Ajustes", "Sincronizar o vincular", :settings, {}));
+    return menu;
 }
 
 class PodcastMenuDelegate extends WatchUi.Menu2InputDelegate {
@@ -216,19 +168,7 @@ class PodcastMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :relink) {
             WatchUi.pushView(new WatchUi.Confirmation("¿Generar otro código?"), new RelinkDelegate(), WatchUi.SLIDE_UP);
         } else if (id == :playlists) {
-            var lists = storedArray("watch-lists");
-            var menu = new WatchUi.Menu2({ :title => "Playlists" });
-            if (lists.size() == 0) { menu.addItem(new WatchUi.MenuItem("Sin listas", "Primero sincroniza", :empty, {})); }
-            for (var index = 0; index < lists.size(); index += 1) {
-                var list = lists[index];
-                var ids = list["ids"] as Array;
-                var ready = 0;
-                for (var itemIndex = 0; itemIndex < ids.size(); itemIndex += 1) {
-                    if (cachedReference(ids[itemIndex]) != null) { ready += 1; }
-                }
-                menu.addItem(new WatchUi.MenuItem(list["name"], ready + "/" + ids.size() + " descargados", index, {}));
-            }
-            WatchUi.pushView(menu, new PlaylistMenuDelegate(), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(getPlaylistsMenu(), new PlaylistMenuDelegate(), WatchUi.SLIDE_LEFT);
         }
     }
 }
@@ -238,6 +178,19 @@ class PlaylistMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
+        if (id == :resume) {
+            var selection = resumeSelection();
+            if (selection != null) {
+                Storage.setValue("last-episode-id", selection["id"]);
+                Media.startPlayback({ "list" => selection["list"], "index" => selection["index"] });
+            }
+            return;
+        }
+        if (id == :settings) {
+            var app = Application.getApp() as PodcastApp;
+            WatchUi.pushView(app.getSettingsMenu(), new PodcastMenuDelegate(), WatchUi.SLIDE_LEFT);
+            return;
+        }
         if (id instanceof Number) {
             var list = storedArray("watch-lists")[id];
             var ids = list["ids"] as Array;
@@ -291,6 +244,7 @@ class EpisodeMenuDelegate extends WatchUi.Menu2InputDelegate {
 class PodcastSync extends Communications.SyncDelegate {
     private var _receivedBytes as Number = 0;
     private var _expectedBytes as Number or Null;
+    private var _retriedAudio as Boolean = false;
     private var _key as String or Null;
     private var _index as Number = 0;
     private var _active as Boolean = false;
@@ -475,6 +429,11 @@ class PodcastSync extends Communications.SyncDelegate {
             downloadArtwork();
             return;
         }
+        _retriedAudio = false;
+        requestAudio();
+    }
+
+    private function requestAudio() as Void {
         var episode = _episodes[_index];
         var fileFormat = episode["format"];
         var encoding = Media.ENCODING_MP3;
@@ -576,12 +535,29 @@ class PodcastSync extends Communications.SyncDelegate {
     function onDownloaded(code as Number, body as Communications.ContentType or Null) as Void {
         if (!_active) { return; }
         if (code != 200 || !(body instanceof Media.ContentRef)) {
-            finish("Error de audio " + (_index + 1) + " · " + code);
+            var retryable = code == Communications.NETWORK_REQUEST_TIMED_OUT ||
+                code == Communications.REQUEST_CONNECTION_DROPPED ||
+                code == Communications.UNABLE_TO_PROCESS_MEDIA ||
+                code == 408 || code == 500 || code == 502 || code == 503 || code == 504;
+            if (retryable && !_retriedAudio) {
+                _retriedAudio = true;
+                requestAudio();
+            } else {
+                finish("Error de audio " + (_index + 1) + " · " + code);
+            }
             return;
         }
         if (_expectedBytes != null && _receivedBytes < _expectedBytes) {
-            try { Media.deleteCachedItem(body); } catch (error) {}
-            finish("Descarga incompleta · audio " + (_index + 1));
+            try { Media.deleteCachedItem(body); } catch (error) {
+                finish("No se pudo retirar el audio incompleto " + (_index + 1));
+                return;
+            }
+            if (!_retriedAudio) {
+                _retriedAudio = true;
+                requestAudio();
+            } else {
+                finish("Descarga incompleta · audio " + (_index + 1));
+            }
             return;
         }
         try {
@@ -681,6 +657,16 @@ class EpisodeIterator extends Media.ContentIterator {
 
     function getPlaybackProfile() as Media.PlaybackProfile or Null {
         var profile = new Media.PlaybackProfile();
+        profile.playbackControls = [
+            Media.PLAYBACK_CONTROL_VOLUME,
+            Media.PLAYBACK_CONTROL_LIBRARY,
+            Media.PLAYBACK_CONTROL_PLAYBACK,
+            Media.PLAYBACK_CONTROL_SKIP_BACKWARD,
+            Media.PLAYBACK_CONTROL_SKIP_FORWARD,
+            Media.PLAYBACK_CONTROL_PREVIOUS,
+            Media.PLAYBACK_CONTROL_NEXT,
+            Media.PLAYBACK_CONTROL_SOURCE
+        ];
         profile.requirePlaybackNotification = true;
         profile.playbackNotificationThreshold = 10;
         return profile;

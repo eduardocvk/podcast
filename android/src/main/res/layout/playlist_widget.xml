@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp" android:background="@drawable/widget_background">
-  <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:orientation="horizontal" android:gravity="center_vertical">
-    <TextView android:id="@+id/list_title" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center_vertical" android:maxLines="1" android:ellipsize="end" android:text="Playlist" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold"/>
-    <ImageButton android:id="@+id/list_back" android:layout_width="38dp" android:layout_height="44dp" android:background="@android:color/transparent" android:src="@android:drawable/ic_media_rew" android:contentDescription="Retroceder 15 segundos"/>
-    <ImageButton android:id="@+id/list_toggle" android:layout_width="40dp" android:layout_height="44dp" android:background="@android:color/transparent" android:src="@android:drawable/ic_media_play" android:contentDescription="Reproducir"/>
-    <ImageButton android:id="@+id/list_forward" android:layout_width="38dp" android:layout_height="44dp" android:background="@android:color/transparent" android:src="@android:drawable/ic_media_ff" android:contentDescription="Avanzar 30 segundos"/>
-    <ImageButton android:id="@+id/list_next" android:layout_width="38dp" android:layout_height="44dp" android:background="@android:color/transparent" android:src="@android:drawable/ic_popup_sync" android:contentDescription="Cambiar playlist"/>
-  </LinearLayout>
+  <TextView android:id="@+id/list_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="26dp" android:gravity="center_vertical" android:maxLines="1" android:ellipsize="end" android:text="@string/app_name" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold"/>
   <TextView android:id="@+id/list_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="No hay episodios en esta playlist" android:textColor="#C8E1D9" android:textSize="13sp"/>
   <ListView android:id="@+id/list_items" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="#446B67" android:dividerHeight="1dp" android:scrollbars="vertical"/>
 </LinearLayout>

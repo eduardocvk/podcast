@@ -82,6 +82,7 @@ final class PlaybackBridge {
             String key = item.getString("key");
             item.remove("resume");
             item.remove("download");
+            if (!complete) item.remove("playlistId");
             JSONObject previous = new JSONObject(journal.getString(key, "{}"));
             item.put("position", position / 1000.0).put("complete", complete)
                     .put("updatedAt", Math.max(System.currentTimeMillis(), previous.optLong("updatedAt") + 1));

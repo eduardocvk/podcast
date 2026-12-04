@@ -4,9 +4,25 @@ Web y Android. Global permite mover un episodio a Correr con un gesto completo a
 
 Web y Android. Las descargas añaden el episodio a la playlist elegida en Configuración → Descargas. Las pestañas están en la parte superior de Playlists, Novedades muestra hasta tres líneas por título y las descargas terminadas indican el tamaño. Desliza desde el minirreproductor para ampliarlo. Desde la parte superior del reproductor ampliado desliza hacia abajo para minimizarlo. La velocidad queda a la derecha de los mandos.
 
+Android 0.31.3. Configuración → Widgets permite elegir la playlist del widget. Tocar «Total Podcast» abre esa playlist. Las nuevas descargas de Android se gestionan desde la app sin notificación de descarga del sistema. Los tres mandos están a la derecha del episodio activo y su barra de progreso ocupa el ancho de la ficha, con el tiempo restante al final.
+
+Android 0.31.2 ofrece retroceso y avance de 30 s en los controles multimedia del sistema. Pendiente comprobar la barra de bloqueo de Samsung y los mandos Bluetooth en hardware.
+
 Web. Correr queda protegida y tiene primero el botón destacado «Sincronizar con el reloj». En Biblioteca, cada capítulo muestra a la derecha los accesos directos para escuchar, marcar, descargar y añadir a una playlist. Toca la portada para abrir el podcast. El selector de orden está junto al título de Biblioteca, y la vinculación del reloj está en Configuración → Garmin. Biblioteca se abre al iniciar. En Explorar, el botón «RSS» abre el formulario para añadir un feed.
 
+Android 0.31.1. El widget Global sitúa los controles multimedia en la ficha ampliada del episodio activo.
+
 Web. Novedades permite abrir la ficha y distingue «Añadido» de «Descargado». Los episodios terminados se distinguen en otras playlists. Los nombres largos de programa y episodio se desplazan en una sola línea, con soporte de reducción de movimiento.
+
+Android 0.31.0 incluye esos cambios. El widget de Global muestra el progreso y el tiempo restante del episodio activo. Tras pausar, la app deja la sesión disponible hasta que se cierre o el sistema la detenga.
+
+Android 0.30.0 quita el episodio de la playlist de origen al terminar, recupera programa y portada y ofrece un selector de velocidad accesible de 0,5× a 2×. La ordenación por duración queda aplazada. La barra integrada de Google Maps depende de las aplicaciones que Maps ofrece.
+
+Android 0.29.0 implementa anterior y siguiente mediante mandos multimedia, portada y cola que Android expone a equipos compatibles, y reproducción automática para equipos Bluetooth autorizados. Añade ordenación por duración. Pendiente verificar el flujo en hardware real. Siguen pendientes la edición de la cola temporal, el temporizador y Android Auto.
+
+Android 0.28.0. El widget de playlist muestra Global. El widget de reproducción indica el progreso y el tiempo restante. El reproductor pequeño usa iconos de salto y los detalles incluyen una flecha de vuelta. Pendiente comprobar los widgets en un móvil físico.
+
+Garmin 0.3.8 añade controles nativos de reproducción y saltos de 30 segundos, cambio de episodio y acceso a las playlists descargadas. El paquete está preparado para el Forerunner 970. Pendiente comprobar los iconos y su funcionamiento en el reloj físico.
 
 Garmin 0.3.7 enviada con autorización: ficha Total Podcast, paquete y firma verificados, BETA / App pending. Pendiente prueba en Forerunner 970 físico.
 
@@ -55,7 +71,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 | Cola «A continuación» | Después | Parcial | Se reproduce la playlist en orden. Falta una cola temporal editable. |
 | Reproducir después o al final | Después | Pendiente | Insertar al principio o al final de la cola con un toque. |
 | Acciones en bloque | Después | Pendiente | Seleccionar episodios para mover, descargar o marcar como escuchados. |
-| Orden automático | Después | Parcial | Orden guardado por título, fecha, programa o estado de escucha. Queda duración. |
+| Orden automático | Después | Parcial | Orden por título, fecha, programa y estado de escucha. La ordenación por duración queda aplazada. |
 | Listas inteligentes | Después | Pendiente | Ejemplo: episodios sin escuchar de hasta 40 minutos de tres programas. |
 | Añadir novedades automáticamente | Después | Pendiente | Por programa, elige la lista de destino y cuántos episodios conservar. |
 | Quitar escuchados de una lista | Después | Pendiente | Mantenerlos, ocultarlos o quitarlos según la lista. |
@@ -84,12 +100,12 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
-| Reproducir en streaming | Primera versión | Verificado en web | Audio HTTPS verificado en navegador. Incluido en el APK 0.2.0 para probar en móvil. |
+| Reproducir en streaming | Primera versión | Por probar en Android | El APK 0.31.8 reintenta una vez el arranque en streaming ante un fallo recuperable. |
 | Reproducir en segundo plano | Primera versión | Por probar en Android | APK 0.5.0. El servicio mantiene la cola y guarda la posición. Falta prueba con pantalla apagada. |
-| Controles del sistema y auriculares | Primera versión | Por probar en Android | APK 0.5.0. Sesión multimedia con pausa, reanudación y saltos. Falta probar en pantalla bloqueada y con auriculares. |
+| Controles del sistema y auriculares | Primera versión | Por probar en Android | APK 0.29.0. Pausa, reanudación, episodio anterior y siguiente, y salto de segundos mediante los mandos compatibles. Falta probar en hardware con pantalla bloqueada. |
 | Saltar segundos | Primera versión | Verificado en web | −15 s y +30 s verificados en navegador e incluidos en el APK. |
-| Velocidad variable | Primera versión | Verificado en web | De 0,75× a 2×, con preferencia local. Incluida en el APK. |
-| Seguir con el siguiente episodio | Primera versión | Verificado en web | Probado el paso automático al siguiente de la playlist. Incluido en el APK. |
+| Velocidad variable | Primera versión | Verificado en web | De 0,5× a 2× en pasos de 0,1×, con preferencia local. Incluida en el APK. |
+| Seguir con el siguiente episodio | Primera versión | Por probar en Android | El APK 0.31.8 prepara el siguiente episodio de la cola si no está descargado y aprovecha la precarga al llegar a él de forma automática o manual. |
 | Temporizador de apagado | Después | Pendiente | Parar tras N minutos o al terminar el episodio. |
 | Saltar silencios | Después | Pendiente | Activarlo globalmente o solo en determinados podcasts. |
 | Ajustar volumen de voces | Después | Pendiente | Nivelar el volumen o realzar la voz, según lo que necesites. |
@@ -119,7 +135,7 @@ Estado de desarrollo de la entrega Android 0.5.0, web y Garmin beta 0.3.0. Las p
 
 | Función | Prioridad | Estado | Detalle |
 | --- | --- | --- | --- |
-| Descarga manual de episodios | Primera versión | Por probar en Android | APK 0.3.0. Descarga desde podcast o playlist y reproducción del archivo local. Falta prueba en modo avión. |
+| Descarga manual de episodios | Primera versión | Por probar en Android | El APK 0.31.9 reintenta la descarga desde la dirección final si Android agota su límite de redirecciones. Falta comprobar el episodio afectado en el móvil. |
 | Vista de descargas | Primera versión | Por probar en Android | APK 0.3.0. Muestra progreso y permite abrir, reintentar, cancelar y quitar archivos. Probada con puente simulado. |
 | Descarga automática por podcast | Después | Pendiente | Descargar los episodios nuevos solo de los programas que elijas. |
 | Descargar una lista completa | Después | Pendiente | Descargar todos los episodios actuales con una sola acción. |
@@ -140,7 +156,7 @@ La versión 0.3.5 incorpora una pantalla inicial de reanudación y un menú de o
 | Descargar al reloj por Wi‑Fi | Probar en Garmin | Por probar en reloj | Incluido en el IQ 0.3.0. Falta descargar en el 970 físico. |
 | Escuchar offline sin el móvil | Probar en Garmin | Por probar en reloj | Reproductor nativo preparado. Falta prueba en el 970 físico. |
 | Ver listas y episodios en el reloj | Primera versión | Por probar en reloj | Beta 0.3.3. Apartado Playlists y estados de descarga y reanudación. Falta probar en el 970 físico. |
-| Actualizar las listas manualmente | Primera versión | Por probar en reloj | Botón Sincronizar en el reloj. El servicio acepta y confirma la selección. |
+| Actualizar las listas manualmente | Beta 0.3.10 disponible | Por probar en reloj | Botón Sincronizar en el reloj. Reintenta una vez el audio si hay un fallo temporal o la descarga queda incompleta y reaprovecha los episodios ya descargados. |
 | Aviso de episodios pendientes | Probar en Garmin | Parcial | La web indica si hay una selección pendiente. Falta un aviso automático en Garmin. |
 | Descarga automática en Garmin | Probar en Garmin | Pendiente | Comprobar cuándo permite el reloj iniciar una descarga y qué interacción exige. |
 | Enviar un solo episodio al reloj | Después | Verificado en web | La selección de la web permite enviar un solo episodio. |

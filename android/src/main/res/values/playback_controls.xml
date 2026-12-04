@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_rewind_30">Retroceder 30 segundos</string>
+    <string name="system_forward_30">Avanzar 30 segundos</string>
+</resources>

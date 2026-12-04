@@ -53,7 +53,7 @@ test('transfiere cola, reanudación, archivo descargado y controles a Android', 
   const fixture = setup();
   fixture.setProgress([{ ...second, position: 15, complete: false, updatedAt: 100 }]);
   const player = createNativePlayer(fixture.bridge, () => {}, episode => episode === second ? '/offline-audio/file' : null);
-  player.play([first, second], 1);
+  player.play([{ ...first, description: 'Texto del episodio que no necesita el servicio nativo.' }, second], 1);
   assert.deepEqual(fixture.calls[1], ['load', [{ ...first, resume: 0, download: '' }, { ...second, resume: 15, download: 'file' }], 1, 1]);
   fixture.setState({ episode: second, playing: true, offline: true, duration: 95, position: 15 });
   fixture.tick();
@@ -81,4 +81,19 @@ test('recupera la posición nativa y conserva las marcas de escucha posteriores'
   fixture.tick();
   assert.equal(fixture.history()[0].complete, true);
   assert.deepEqual(fixture.calls[2], ['acknowledge', { first: 101 }]);
+});
+
+test('solo solicita retirar finales naturales de una playlist y conserva la lista de origen', () => {
+  const fixture = setup();
+  const removals = [];
+  createNativePlayer(fixture.bridge, () => {}, () => null, () => {}, records => removals.push(...records));
+  fixture.setProgress([
+    { ...first, playlistId: 'global', position: 0, complete: true, updatedAt: 200 },
+    { ...second, playlistId: 'otra', position: 20, complete: false, updatedAt: 201 },
+    { ...first, key: 'fuera-de-playlist', position: 0, complete: true, updatedAt: 202 },
+  ]);
+  fixture.tick();
+  fixture.tick();
+  assert.deepEqual(removals.map(({ key, playlistId }) => [key, playlistId]), [['first', 'global']]);
+  assert.equal(fixture.history().find(item => item.key === 'second').position, 20);
 });

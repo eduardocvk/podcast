@@ -62,6 +62,7 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(new LibraryFiles(), "PodcastFiles");
         web.addJavascriptInterface(downloads, "PodcastDownloads");
         web.addJavascriptInterface(new PlaybackBridge(this), "PodcastPlayback");
+        web.addJavascriptInterface(new BluetoothSettings(), "PodcastBluetooth");
         web.addJavascriptInterface(new WidgetBridge(this), "PodcastWidgets");
         web.setWebViewClient(new LocalClient());
         web.setWebChromeClient(new FileChooser());
@@ -110,6 +111,12 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private final class BluetoothSettings {
+        @android.webkit.JavascriptInterface public void open() {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, BluetoothSettingsActivity.class)));
+        }
+    }
+
     private final class LocalClient extends WebViewClient {
         @Override public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
@@ -135,7 +142,7 @@ public final class MainActivity extends Activity {
             String mime;
             if ("/index.html".equals(path)) mime = "text/html";
             else if ("/style.css".equals(path)) mime = "text/css";
-            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/native-player.js".equals(path) || "/downloads.js".equals(path) || "/library-sync.js".equals(path)) mime = "text/javascript";
+            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/native-player.js".equals(path) || "/downloads.js".equals(path) || "/browser-downloads.js".equals(path) || "/library-sync.js".equals(path)) mime = "text/javascript";
             else return error(404, "Not found");
             try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }
             catch (IOException exception) { return error(404, "Not found"); }

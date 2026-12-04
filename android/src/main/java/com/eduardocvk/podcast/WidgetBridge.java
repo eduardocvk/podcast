@@ -12,6 +12,37 @@ final class WidgetBridge {
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     WidgetBridge(Context context) { this.context = context.getApplicationContext(); }
+
+    @JavascriptInterface public String selectedPlaylist() {
+        JSONObject list = PlaylistWidget.selectedPlaylist(context);
+        return list == null ? "" : list.optString("id");
+    }
+
+    @JavascriptInterface public boolean selectPlaylist(String id) {
+        if (!PlaylistWidget.selectPlaylist(context, id)) return false;
+        main.post(() -> PlaylistWidget.refresh(context));
+        return true;
+    }
+
+    static void removeFinished(Context context, String listId, String key) {
+        if (listId.isEmpty() || key.isEmpty()) return;
+        android.content.SharedPreferences prefs = context.getSharedPreferences("podcast-widgets", Context.MODE_PRIVATE);
+        try {
+            JSONArray lists = new JSONArray(prefs.getString("lists", "[]"));
+            for (int i = 0; i < lists.length(); i++) {
+                JSONObject list = lists.getJSONObject(i);
+                if (!listId.equals(list.optString("id"))) continue;
+                JSONArray entries = list.getJSONArray("entries");
+                for (int row = entries.length() - 1; row >= 0; row--) {
+                    if (key.equals(entries.getJSONObject(row).optString("key"))) entries.remove(row);
+                }
+                prefs.edit().putString("lists", lists.toString()).apply();
+                PlaylistWidget.refresh(context);
+                return;
+            }
+        } catch (JSONException ignored) { }
+    }
+
     @JavascriptInterface public void savePlaylists(String payload) {
         if (payload == null || payload.length() > 16000000) return;
         try {
@@ -27,6 +58,7 @@ final class WidgetBridge {
                     if (key.isEmpty() || key.length() > 12000 || audio.isEmpty() || audio.length() > 4000) continue;
                     String title = item.optString("title", "Episodio"), podcast = item.optString("podcast", "Podcast");
                     output.put(new JSONObject().put("key", key).put("audio", audio)
+                            .put("id", item.optString("id"))
                             .put("title", title.substring(0, Math.min(300, title.length())))
                             .put("podcast", podcast.substring(0, Math.min(300, podcast.length())))
                             .put("artwork", item.optString("artwork", ""))

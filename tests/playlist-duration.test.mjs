@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { playbackSpeed } from '../docs/player.js';
 import { readM3u, readAudioDuration, saveLibrary } from '../docs/library.js';
 
 test('recupera EXTINF para un episodio ya conocido sin perder su identidad', () => {
@@ -49,4 +50,12 @@ test('hace espacio en la caché RSS para guardar duraciones sin tocar la playlis
     assert.deepEqual(stored.playlists[0].entries, [entry]);
     assert.deepEqual(stored.podcasts[0].episodes, [{ duration: 125, description: '' }]);
   } finally { globalThis.localStorage = previousStorage; }
+});
+
+test('ajusta la velocidad a décimas y respeta los límites de 0,5 y 2', () => {
+  assert.equal(playbackSpeed(0.5 - 0.1), 0.5);
+  assert.equal(playbackSpeed(0.8 + 0.1), 0.9);
+  assert.equal(playbackSpeed(1 + 0.1), 1.1);
+  assert.equal(playbackSpeed(2 + 0.1), 2);
+  assert.equal(playbackSpeed(null), 1);
 });

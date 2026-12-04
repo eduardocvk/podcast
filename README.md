@@ -14,13 +14,13 @@ En Android y en la web, **Ordenar** guarda un nuevo orden de reproducción por t
 
 La [web](https://eduardocvk.github.io/podcast/) se publica desde `main:/docs` en GitHub Pages. El proyecto de Android en `android/` incluye esa misma interfaz dentro del APK, con acceso directo a feeds RSS públicos por HTTPS desde el móvil.
 
-Desde la versión 0.2.0 de Android y de la web, **Novedades** reúne los episodios recientes de los podcasts que sigues. Al entrar, revisa los feeds que llevan más de 24 horas sin consultar. También puedes pulsar **Actualizar**. En cada episodio puedes pulsar **Escuchar**, ajustar la velocidad o marcarlo como escuchado. La app guarda el punto de reproducción en ese dispositivo. Al escuchar desde una playlist, pasa al siguiente episodio de la lista.
+Desde la versión 0.2.0 de Android y de la web, **Novedades** reúne los episodios recientes de los podcasts que sigues. Al entrar, revisa los feeds que llevan más de 24 horas sin consultar. También puedes pulsar **Actualizar**. En cada episodio puedes pulsar **Escuchar**, ajustar la velocidad o marcarlo como escuchado. La app guarda el punto de reproducción en ese dispositivo. Al escuchar desde una playlist, pasa al siguiente episodio de la lista. Desde Android 0.30.0, al terminar un episodio se retira de esa playlist y se conserva en el historial. En el reproductor ampliado, pulsa la velocidad en la parte superior para ajustarla de 0,5× a 2×.
 
-En Android 0.3.0, pulsa **Descargar** en un episodio y espera a que **Descargas** lo muestre como disponible sin conexión. Puedes reproducirlo desde allí, desde una playlist o desde la ficha del podcast. El episodio se añade a Global al iniciar la descarga. Puedes elegir otra lista en **Configuración → Descargas**. Al terminar de escuchar un episodio se borra su descarga y se conserva la marca de escuchado. También puedes usar **Quitar descarga** para liberar espacio. La aplicación conserva el episodio, las playlists y el punto de escucha. Los archivos los gestiona Android y solo se guardan en el móvil.
+En Android 0.3.0, pulsa **Descargar** en un episodio y espera a que **Descargas** lo muestre como disponible sin conexión. Puedes reproducirlo desde allí, desde una playlist o desde la ficha del podcast. El episodio se añade a Global al iniciar la descarga. Puedes elegir otra lista en **Configuración → Descargas**. Al terminar de escuchar un episodio se borra su descarga y se conserva la marca de escuchado. También puedes usar **Quitar descarga** para liberar espacio. La aplicación conserva el episodio, las playlists y el punto de escucha. Los archivos los guarda Android en el móvil o la web en el navegador que hizo la descarga. La descarga web requiere que el editor permita acceder a su archivo desde el navegador.
 
 Desde Android 0.4.0 y en la web, abre **Biblioteca local → Crear biblioteca compartida**. Luego, en **Biblioteca compartida → Ver código privado**, copia el código y pégalo en el otro dispositivo mediante **Biblioteca local → Usar un código**. Las suscripciones, listas y posiciones se sincronizan mientras la app está abierta y hay conexión. El menú incluye **Sincronizar ahora** para forzar una consulta. Guarda el código en privado: quien lo tenga puede leer y editar la biblioteca compartida.
 
-Desde Android 0.5.0, al iniciar un episodio puedes salir de la app o bloquear el móvil y usar los controles del sistema para pausar, reanudar o saltar. El servicio de audio reproduce los archivos descargados sin conexión y conserva la posición hasta que vuelvas a abrir la app. Una pausa de diez minutos cierra la sesión. Puedes seguir desde **Novedades → Continuar escuchando**. [Reproducción en segundo plano en Android](https://developer.android.com/media/media3/session/background-playback)
+Desde Android 0.5.0, al iniciar un episodio puedes salir de la app o bloquear el móvil y usar los controles del sistema para pausar, reanudar o saltar. El servicio de audio reproduce los archivos descargados sin conexión y conserva la posición hasta que vuelvas a abrir la app. La sesión permanece disponible al pausar y puedes cerrarla desde el reproductor. Puedes seguir desde **Novedades → Continuar escuchando**. [Reproducción en segundo plano en Android](https://developer.android.com/media/media3/session/background-playback)
 
 Las dos bibliotecas se combinan la primera vez. Si ambos dispositivos cambian una misma playlist, se conservan las adiciones de ambos. Si ambos modifican el orden a la vez, se usa el orden que llegó primero al servicio para los episodios comunes. Los archivos descargados siguen en cada móvil. Puedes desvincular un dispositivo sin borrar sus datos locales. El código de la API está en `backend/library-sync/`.
 
@@ -29,6 +29,18 @@ La app abre **Biblioteca** al iniciar. Usa **Explorar** para buscar por nombre o
 En web, la lectura directa de un RSS depende de que el editor permita peticiones desde otros orígenes. En la búsqueda por nombre, el sitio puede consultar los episodios disponibles en el catálogo como alternativa. Android puede leer feeds públicos HTTPS directamente.
 
 Para compilar el APK en Windows hacen falta JDK 17, Android SDK Platform 35, Build Tools 35.0.0 y un almacén de claves. Define `PODCAST_SIGNING_PASSWORD` en la sesión y usa `android/build.ps1 -Platform <carpeta-android-35> -BuildTools <carpeta-build-tools> -SigningKey <archivo-keystore> -Output <archivo-apk>`. Conserva el mismo almacén para actualizar el APK de prueba instalado.
+
+## Widget de playlist (Android)
+
+En **Configuración → Widgets**, elige qué playlist quieres ver. Toca **Total Podcast** en el widget para abrirla en la app.
+
+## Mandos y reproducción por Bluetooth (Android)
+
+En Android 0.31.2, los controles de reproducción del sistema incluyen los saltos de 30 segundos en ambas direcciones. En Samsung Galaxy, la Now bar de la pantalla de bloqueo decide cómo muestra los controles multimedia ofrecidos por la app.
+
+Los botones de episodio siguiente y anterior de la radio, el altavoz o los auriculares cambian de episodio. Si el mando ofrece controles específicos de avance y rebobinado, saltan 30 y 15 segundos respectivamente. Android pone la portada y la cola actual a disposición de los equipos que puedan mostrarlas.
+
+Abre **Configuración → Bluetooth → Elige los dispositivos de reproducción automática**. Concede el permiso para dispositivos cercanos y activa solo los equipos que quieras usar. Android puede pedir que confirmes cada asociación. Al volver a conectar una salida elegida, Total Podcast intenta recuperar la cola y la posición anterior. Si todavía no hay una cola guardada, puede iniciar Global. El inicio está sujeto al permiso de Android y a que la aplicación obtenga el control del audio.
 
 ## Enviar episodios al Forerunner 970
 
@@ -49,7 +61,7 @@ El progreso se intercambia a través de la biblioteca compartida. Si una descarg
 3. Apaga el móvil y sal del alcance del Wi‑Fi. Inicia una actividad y reproduce **Audio largo** con los auriculares o con el altavoz del reloj.
 4. Elige **Probar inicio a 60 s**, escucha otros 20 segundos y pausa. Sal del reproductor y vuelve a abrir el proveedor. Compara los segundos mostrados junto a **Audio largo** con la posición que indicaba el reproductor. Abre el audio otra vez y comprueba dónde empieza.
 5. Deja terminar **Audio corto** y comprueba si aparece **Escuchado**. Reinicia el reloj y comprueba que el archivo y el estado siguen disponibles.
-6. Si una descarga falla, anota el texto y el código que muestra Garmin. Vuelve a pulsar **Sincronizar** para comprobar que puede completarse sin volver a descargar el audio que ya está listo.
+6. Desde la beta 0.3.10, el reloj reintenta una vez la descarga del episodio ante un fallo temporal o un archivo incompleto. Si vuelve a fallar, anota el texto y el código de Garmin. Al volver a pulsar **Sincronizar**, el reloj reutiliza los audios que ya descargó.
 
 La red, el reproductor nativo y los eventos de pausa y final deben verificarse en el reloj. El inicio a 60 segundos aproxima una posición futura importada desde Android. El intercambio de estado con Android y la web se construirá después de medir ese comportamiento.
 

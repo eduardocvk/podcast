@@ -35,7 +35,11 @@ final class WidgetArtwork {
                 if (image == null) FAILED.add(address);
                 else CACHE.put(address, image);
             }
-            if (image != null) MAIN.post(() -> { PlayerWidget.refresh(app); PlaylistWidget.refresh(app); });
+            if (image != null) MAIN.post(() -> {
+                PlaybackService.refreshArtwork(address);
+                PlayerWidget.refresh(app);
+                PlaylistWidget.refresh(app);
+            });
         });
         return null;
     }

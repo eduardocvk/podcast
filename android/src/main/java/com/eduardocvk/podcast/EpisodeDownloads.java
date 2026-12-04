@@ -18,6 +18,7 @@ import java.io.FileInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,9 +26,13 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 public final class EpisodeDownloads {
@@ -37,6 +42,8 @@ public final class EpisodeDownloads {
     private final Context context;
     private final DownloadManager manager;
     private final SharedPreferences metadata;
+    private final ExecutorService redirectResolver = Executors.newFixedThreadPool(2);
+    private final Set<Long> resolving = new HashSet<>();
 
     static synchronized EpisodeDownloads get(Context context) {
         if (instance == null) instance = new EpisodeDownloads(context);
@@ -56,6 +63,7 @@ public final class EpisodeDownloads {
             String key = raw.getString("key");
             String url = raw.getString("audio");
             URI remote = new URI(url);
+            if ("http".equalsIgnoreCase(remote.getScheme())) remote = new URI("https" + url.substring(4));
             if (key.isEmpty() || key.length() > 12000 || url.length() > 4000 || !"https".equalsIgnoreCase(remote.getScheme()) ||
                     remote.getRawUserInfo() != null || remote.getHost() == null) return result(false, "El editor debe ofrecer el audio por HTTPS.");
             if (remote.getPath() != null && remote.getPath().toLowerCase(Locale.ROOT).endsWith(".m3u8")) {
@@ -69,26 +77,19 @@ public final class EpisodeDownloads {
                 Job old = job(previous.getLong("job"));
                 promote(previous, old);
                 if (local.length() > 0 || old != null && old.status != DownloadManager.STATUS_FAILED && old.status != DownloadManager.STATUS_SUCCESSFUL) return result(true, null);
+                if (recoverRedirect(previous, old)) return result(true, null);
                 manager.remove(previous.getLong("job"));
+                if (!discardTransfer(transfer(previous))) return result(false, "No se pudo sustituir la descarga anterior.");
             }
             File partial = file(id, ".transfer");
             if (partial != null && partial.exists() && !partial.delete()) return result(false, "No se pudo sustituir la descarga anterior.");
+            if (local.exists() && local.length() == 0 && !local.delete()) return result(false, "No se pudo sustituir la descarga vacía.");
             String title = bounded(raw, "title", 300);
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url))
-                    .setTitle(title)
-                    .setDescription("Podcast")
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_PODCASTS, id + ".transfer");
             JSONObject entry = new JSONObject().put("id", id).put("key", key).put("audio", url)
                     .put("title", title).put("podcast", bounded(raw, "podcast", 300))
                     .put("date", bounded(raw, "date", 40)).put("mime", bounded(raw, "mime", 80))
                     .put("created", System.currentTimeMillis());
-            long job = manager.enqueue(request);
-            entry.put("job", job);
-            if (!metadata.edit().putString(id, entry.toString()).commit()) {
-                manager.remove(job);
-                return result(false, "No se pudo guardar la descarga.");
-            }
+            if (!submit(entry, remote)) return result(false, "No se pudo guardar la descarga.");
             return result(true, null);
         } catch (Exception exception) { return result(false, "No se pudo iniciar la descarga."); }
     }
@@ -115,11 +116,15 @@ public final class EpisodeDownloads {
             File file = file(entry.optString("id"), ".audio");
             try {
                 String state = state(job, file);
+                if ("error".equals(state) && recoverRedirect(entry, job)) state = "waiting";
+                String redirectError = entry.optString("redirectError");
+                entry.remove("redirectError");
+                entry.remove("redirectRetried");
                 entry.remove("job");
                 long downloaded = "ready".equals(state) ? file.length() : job == null ? 0 : job.bytes;
                 entry.put("state", state).put("bytes", downloaded)
                         .put("total", "ready".equals(state) ? downloaded : job == null ? -1 : job.total);
-                if ("error".equals(state)) entry.put("error", errorText(job));
+                if ("error".equals(state)) entry.put("error", redirectError.isEmpty() ? errorText(job) : redirectError);
                 out.put(entry);
             } catch (JSONException ignored) { /* Ignore corrupt metadata. */ }
         }
@@ -131,13 +136,23 @@ public final class EpisodeDownloads {
         if (entry == null) return result(true, null);
         try {
             if (manager != null) manager.remove(entry.getLong("job"));
-            for (String extension : new String[]{ ".audio", ".transfer" }) {
+            for (String extension : new String[]{ ".audio", ".transfer", ".resolved.transfer" }) {
                 File local = file(id, extension);
                 if (local != null && local.exists() && !local.delete()) return result(false, "No se pudo borrar el archivo.");
             }
             if (!metadata.edit().remove(id).commit()) return result(false, "No se pudo actualizar la lista de descargas.");
             return result(true, null);
         } catch (JSONException | RuntimeException exception) { return result(false, "No se pudo quitar la descarga."); }
+    }
+
+    synchronized void removeFinishedEpisode(String key) {
+        if (key.isEmpty()) return;
+        try {
+            String id = sha256(key);
+            if (readyFile(id) == null) return;
+            if (new JSONObject(remove(id)).optBoolean("ok")) return;
+        } catch (JSONException | NoSuchAlgorithmException ignored) { }
+        android.util.Log.w("EpisodeDownloads", "Could not remove the finished episode download.");
     }
 
     synchronized WebResourceResponse serve(String id, WebResourceRequest request) {
@@ -212,17 +227,90 @@ public final class EpisodeDownloads {
 
     synchronized void complete(long completedId) {
         Job job = job(completedId);
-        if (job == null || job.status != DownloadManager.STATUS_SUCCESSFUL) return;
+        if (job == null || (job.status != DownloadManager.STATUS_SUCCESSFUL && job.reason != DownloadManager.ERROR_TOO_MANY_REDIRECTS)) return;
         for (String id : metadata.getAll().keySet()) {
             JSONObject entry = record(id);
-            if (entry != null && entry.optLong("job") == completedId) { promote(entry, job); return; }
+            if (entry != null && entry.optLong("job") == completedId) {
+                if (job.status == DownloadManager.STATUS_SUCCESSFUL) promote(entry, job);
+                else recoverRedirect(entry, job);
+                return;
+            }
         }
     }
 
+    private boolean submit(JSONObject entry, URI remote) throws JSONException {
+        File part = transfer(entry);
+        if (part == null) return false;
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(remote.toString()))
+                .setTitle(entry.optString("title"))
+                .setDescription("Podcast")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
+                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_PODCASTS, part.getName());
+        long job = manager.enqueue(request);
+        entry.put("job", job);
+        if (metadata.edit().putString(entry.optString("id"), entry.toString()).commit()) return true;
+        manager.remove(job);
+        return false;
+    }
+
+    private boolean recoverRedirect(JSONObject entry, Job job) {
+        if (job == null || job.status != DownloadManager.STATUS_FAILED || job.reason != DownloadManager.ERROR_TOO_MANY_REDIRECTS
+                || entry.optBoolean("redirectRetried") || entry.has("redirectError")) return false;
+        long failedId = entry.optLong("job");
+        if (resolving.add(failedId)) {
+            String id = entry.optString("id"), audio = entry.optString("audio");
+            redirectResolver.execute(() -> resolveRedirect(id, failedId, audio));
+        }
+        return true;
+    }
+
+    private void resolveRedirect(String id, long failedId, String audio) {
+        URI remote = null;
+        String error = "No se pudo encontrar el audio tras las redirecciones. Puedes reintentar.";
+        try {
+            URI start = URI.create(audio);
+            if ("http".equalsIgnoreCase(start.getScheme())) start = URI.create("https" + audio.substring(4));
+            URI resolved = AudioRedirects.resolve(start, url -> (HttpURLConnection) url.toURL().openConnection());
+            if (resolved.getPath().toLowerCase(Locale.ROOT).endsWith(".m3u8")) {
+                error = "Esta emisión no se puede guardar como un archivo de audio.";
+            } else remote = resolved;
+        } catch (AudioRedirects.Failure failure) {
+            error = failure.getMessage();
+        } catch (IOException | RuntimeException ignored) { /* Show a retryable error without exposing the audio URL. */ }
+        finishRedirect(id, failedId, remote, error);
+    }
+
+    private synchronized void finishRedirect(String id, long failedId, URI remote, String error) {
+        resolving.remove(failedId);
+        JSONObject entry = record(id);
+        // The user may have removed the download or started another one while resolving the URL.
+        if (entry == null || entry.optLong("job") != failedId) return;
+        if (remote != null) {
+            File oldTransfer = transfer(entry);
+            boolean submitted = false;
+            try {
+                entry.put("redirectRetried", true);
+                submitted = discardTransfer(transfer(entry)) && submit(entry, remote);
+            } catch (JSONException | RuntimeException ignored) { /* Preserve the failed download for a manual retry. */ }
+            if (submitted) {
+                try { manager.remove(failedId); }
+                catch (RuntimeException ignored) { /* The new job is already stored. */ }
+                discardTransfer(oldTransfer);
+                return;
+            }
+            entry.remove("redirectRetried");
+            error = "No se pudo reiniciar la descarga. Puedes reintentar.";
+        }
+        try {
+            entry.put("job", failedId).put("redirectError", error);
+            metadata.edit().putString(id, entry.toString()).commit();
+        } catch (JSONException ignored) { }
+    }
+
     private void promote(JSONObject entry, Job job) {
-        if (job == null || job.status != DownloadManager.STATUS_SUCCESSFUL) return;
+        if (job == null || job.status != DownloadManager.STATUS_SUCCESSFUL || isNonAudio(job.mime)) return;
         String id = entry.optString("id");
-        File source = file(id, ".transfer");
+        File source = transfer(entry);
         File target = file(id, ".audio");
         // Android can purge DownloadManager's non-public destinations. Keep the final file at a different path.
         if (source != null && target != null && !target.exists() && source.length() > 0 && source.renameTo(target)) {
@@ -238,6 +326,14 @@ public final class EpisodeDownloads {
         return directory == null ? null : new File(directory, id + extension);
     }
 
+    private File transfer(JSONObject entry) {
+        return file(entry.optString("id"), entry.optBoolean("redirectRetried") ? ".resolved.transfer" : ".transfer");
+    }
+
+    private static boolean discardTransfer(File part) {
+        return part == null || !part.exists() || part.delete();
+    }
+
     private static String state(Job job, File file) {
         if (file != null && file.length() > 0) return "ready";
         if (job == null || job.status == DownloadManager.STATUS_FAILED) return "error";
@@ -247,9 +343,22 @@ public final class EpisodeDownloads {
     }
 
     private static String errorText(Job job) {
-        if (job != null && job.reason == DownloadManager.ERROR_INSUFFICIENT_SPACE) return "No hay espacio suficiente.";
-        if (job != null && job.reason >= 400 && job.reason < 600) return "El servidor devolvió un error " + job.reason + ".";
-        return "La descarga no está disponible. Puedes reintentarlo.";
+        if (job == null) return "Android ya no encuentra esta descarga. Puedes reintentar.";
+        if (isNonAudio(job.mime)) return "El editor no devolvió un archivo de audio descargable.";
+        if (job.status == DownloadManager.STATUS_SUCCESSFUL) return "Android no pudo guardar el audio. Puedes reintentar.";
+        if (job.reason == DownloadManager.ERROR_INSUFFICIENT_SPACE) return "No hay espacio suficiente.";
+        if (job.reason == DownloadManager.ERROR_TOO_MANY_REDIRECTS) return "El enlace del editor tiene demasiadas redirecciones.";
+        if (job.reason == DownloadManager.ERROR_CANNOT_RESUME) return "El servidor no permite continuar la descarga interrumpida. Puedes reiniciarla.";
+        if (job.reason >= 400 && job.reason < 600) return "El servidor del editor devolvió un error " + job.reason + ".";
+        return "Android no pudo descargar el audio (código " + job.reason + ").";
+    }
+
+    private static boolean isNonAudio(String mime) {
+        if (mime == null) return false;
+        String type = mime.toLowerCase(Locale.ROOT);
+        return type.startsWith("text/html") || type.startsWith("application/json") ||
+                type.startsWith("application/vnd.apple.mpegurl") || type.startsWith("audio/mpegurl") ||
+                type.startsWith("audio/x-mpegurl") || type.startsWith("application/x-mpegurl");
     }
 
     private static Job read(Cursor cursor) {
