@@ -1,4 +1,4 @@
-import { isLocalAudio } from './library-sync.js?v=9';
+import { isLocalAudio } from './library-sync.js?v=10';
 
 const storageKey = 'podcast-library-v1';
 const empty = () => ({ podcasts: [], playlists: [] });
@@ -28,7 +28,7 @@ export function saveLibrary(library) {
       globalThis.PodcastWidgets.savePlaylists(JSON.stringify(library.playlists.map(list => ({
         id: list.id, name: list.name, entries: list.entries.map(episode => {
           const record = history.get(episode.key);
-          return { key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio, artwork: episode.artwork || artworkByAudio.get(episode.audio) || '',
+          return { id: episode.id, key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio, artwork: episode.artwork || artworkByAudio.get(episode.audio) || '',
             resume: record?.complete ? 0 : record?.position || 0, resumeAt: record?.updatedAt || 0 };
         }),
       }))));

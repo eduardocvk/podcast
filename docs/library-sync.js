@@ -6,7 +6,17 @@ const empty = () => ({ podcasts: [], playlists: [], history: [] });
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function normalizedEpisode(item) {
-  return { id: item.id, title: item.title, date: item.date || '', audio: item.audio, mime: item.mime || '', key: item.key, podcast: item.podcast || '', ...(Number.isFinite(item.duration) ? { duration: item.duration } : {}), ...(item.artwork ? { artwork: item.artwork } : {}) };
+  let id = item.id;
+  if (typeof id !== 'string' || !id.trim()) {
+    try {
+      const parts = JSON.parse(item.key);
+      if (Array.isArray(parts) && typeof parts[1] === 'string') id = parts[1];
+    } catch { /* Older keys can be plain strings. */ }
+    if (typeof id !== 'string' || !id.trim()) id = item.key;
+  }
+  return { id: id.slice(0, 2048), title: item.title.slice(0, 300), date: (item.date || '').slice(0, 40), audio: item.audio,
+    mime: (item.mime || '').slice(0, 80), key: item.key, podcast: (item.podcast || '').slice(0, 300),
+    ...(Number.isFinite(item.duration) ? { duration: item.duration } : {}), ...(item.artwork ? { artwork: item.artwork } : {}) };
 }
 
 export function librarySnapshot(library, history) {

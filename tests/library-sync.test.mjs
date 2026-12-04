@@ -11,7 +11,7 @@ const library = (playlists = [], history = []) => ({ playlists, history, podcast
 const keys = result => result.playlists[0].entries.map(item => item.key);
 
 test('mantiene el audio local en Android y omite sus datos de la biblioteca compartida', () => {
-  const normal = { key: 'podcast' };
+  const normal = { key: 'podcast', id: 'one', title: 'Episodio', audio: 'https://example.test/one.mp3' };
   const local = { key: 'local', audio: 'https://podcast.local/local-audio/00000000-0000-0000-0000-000000000000' };
   const playlists = [{ id: 'list-1', name: 'Correr', entries: [normal, local] }];
   const history = [{ ...local, position: 15, complete: false, updatedAt: 100 }];
@@ -20,6 +20,16 @@ test('mantiene el audio local en Android y omite sus datos de la biblioteca comp
   assert.deepEqual(shared.history, []);
   assert.deepEqual(restoreLocalAudio([{ ...playlists[0], name: 'Viaje', entries: [normal] }], playlists),
     [{ ...playlists[0], name: 'Viaje' }]);
+});
+
+test('recupera el ID del historial antiguo generado por el widget para sincronizar Correr', () => {
+  const key = JSON.stringify(['https://example.test/feed', 'guid-del-episodio']);
+  const old = { key, title: 'Episodio', audio: 'https://example.test/one.mp3', position: 15, complete: false, updatedAt: 100 };
+  const shared = librarySnapshot(library([list([])], [old]), [old]);
+  assert.equal(shared.history[0].id, 'guid-del-episodio');
+  assert.equal(shared.history[0].key, key);
+  assert.equal(shared.history[0].position, 15);
+  assert.equal(old.id, undefined);
 });
 
 test('preserva el orden remoto y las adiciones de ambos dispositivos', () => {

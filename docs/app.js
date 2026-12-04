@@ -1,9 +1,9 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=20';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=21';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed } from './player.js?v=19';
-import { createNativePlayer } from './native-player.js?v=17';
+import { createNativePlayer } from './native-player.js?v=18';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=6';
-import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=9';
+import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=10';
 
 const $ = id => document.getElementById(id);
 document.documentElement.dataset.theme = localStorage.getItem('podcast-theme') || 'light';
@@ -421,10 +421,19 @@ function listeningActions(episode, queue, index, record, playlistId) {
   ];
   if (downloadsAvailable && ui.view !== 'downloads' && !isLocalAudio(episode)) {
     const entry = downloadFor(episode);
-    if (!entry || entry.state === 'error') actions.push(button(entry ? 'Reintentar descarga' : 'Descargar', run(() => startDownload(episode))));
+    if (!entry || entry.state === 'error') actions.push(downloadAction(episode, entry));
     else actions.push(button(entry.state === 'ready' ? 'Descargado' : 'En descarga', () => changeView('downloads')));
   }
   return actions;
+}
+
+function downloadAction(episode, entry) {
+  const control = button(entry ? 'Reintentar descarga' : 'Descargar', run(() => startDownload(episode)));
+  if (entry?.error) {
+    control.title = `Reintentar descarga. ${entry.error}`;
+    control.setAttribute('aria-label', control.title);
+  }
+  return control;
 }
 
 function scheduleDownloadRefresh() {
@@ -613,7 +622,7 @@ function newsView() {
       const downloading = current && ['waiting', 'running'].includes(current.state);
       const download = ready || downloading
         ? button(ready ? 'Descargado' : 'En descarga', () => changeView('downloads'))
-        : button(current ? 'Reintentar descarga' : 'Descargar', run(() => startDownload(play)));
+        : downloadAction(play, current);
       download.classList.toggle('episode-state-download', ready);
       controls.append(download);
     }

@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Web, interfaz v49. La sincronización de biblioteca recupera el ID del episodio a partir de la clave en registros antiguos del widget. Esto permite el paso previo al envío de Correr. Se comprobó el caso con node --test tests/*.test.mjs. Pendiente probar el envío de la biblioteca real desde el móvil.
+
 Web móvil, estilos v38. Playlists deja más espacio a los títulos y Descargas limita el ancho de las filas y de los menús. Los estilos se aplican hasta 720 px. Pasaron 17 pruebas de Node. Queda la comprobación visual en un teléfono.
 
 Web, interfaz v48. Global mantiene el gesto cuando pierde captura un elemento dentro de la tarjeta. El reproductor se desplaza verticalmente entre las posiciones reales de la vista pequeña y la ampliada, con opacidad constante. Pasaron 17 pruebas de Node, incluida la regresión de captura del gesto. Queda una comprobación táctil en un teléfono físico.

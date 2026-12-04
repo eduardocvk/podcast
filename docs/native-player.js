@@ -100,12 +100,13 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
     if (!episode) return;
     importProgress();
     const history = new Map(listeningHistory().map(record => [record.key, record]));
-    const queue = episodes.map(item => {
+    const queue = episodes.map(episode => {
+      const { description, ...item } = episode;
       const previous = history.get(item.key);
       return {
         ...item,
         resume: previous?.complete ? 0 : previous?.position || 0,
-        download: offlineAudio(item)?.slice(downloadPrefix.length) || '',
+        download: offlineAudio(episode)?.slice(downloadPrefix.length) || '',
       };
     });
     manualSeek = false;
