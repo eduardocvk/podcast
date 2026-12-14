@@ -25,7 +25,7 @@ public final class PlaylistWidget extends AppWidgetProvider {
             manager.notifyAppWidgetViewDataChanged(id, R.id.list_items);
         }
     }
-    static void refreshProgress(Context context) {
+    static void refreshRows(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, PlaylistWidget.class));
         if (ids.length > 0) manager.notifyAppWidgetViewDataChanged(ids, R.id.list_items);

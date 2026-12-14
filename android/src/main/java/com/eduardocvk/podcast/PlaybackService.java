@@ -16,7 +16,7 @@ import android.media.AudioManager;
 import android.graphics.Bitmap;
 import android.media.MediaDescription;
 import android.media.MediaMetadata;
-import android.media.MediaPlayer;
+import android.net.Uri;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
@@ -24,11 +24,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
@@ -42,7 +40,7 @@ public final class PlaybackService extends Service {
     private static final int NOTICE_ID = 350;
     private static final long FIRST_LOAD_TIMEOUT = 12_000, RETRY_LOAD_TIMEOUT = 30_000;
     private static final int PLAY = 1, BACK = 2, FORWARD = 3, CLOSE = 4;
-    private static final int SYSTEM_SKIP_SECONDS = 30;
+    private static final int SYSTEM_SKIP_SECONDS = TransportPress.SKIP_SECONDS;
     private static final String SYSTEM_REWIND = "rewind", SYSTEM_FORWARD = "advance";
     private static final AudioAttributes AUDIO = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
@@ -54,12 +52,15 @@ public final class PlaybackService extends Service {
     private final Runnable bufferTimeout = () -> loadFailed("No se pudo cargar el audio a tiempo.", true);
     private final Runnable preloadNext = this::preloadNextEpisode;
     private final Runnable preloadTimeout = this::clearPreload;
+    private final TransportPress transport = new TransportPress();
+    private final Runnable missingKeyUp = () -> handleTransport(transport.timeout());
     private AudioManager audio;
     private AudioFocusRequest focus;
     private MediaSession session;
     private NotificationManager notices;
-    private MediaPlayer player;
-    private MediaPlayer preloadedPlayer;
+    private long loadStarted;
+    private EpisodePlayer player;
+    private EpisodePlayer preloadedPlayer;
     private JSONObject preloadedEpisode;
     private List<JSONObject> queue;
     private JSONObject episode;
@@ -70,6 +71,32 @@ public final class PlaybackService extends Service {
     private boolean prepared, wantsPlay, seeking, resumeAfterFocus, offline, hasFocus;
     private boolean saveAfterSeek, finished, closing;
     private boolean preloadReady, startedEpisode, retriedLoad;
+    private long sampleAt, samplePosition, playedMillis, audioMillis;
+
+    private void beginSample() {
+        sampleAt = SystemClock.elapsedRealtime();
+        samplePosition = position;
+    }
+
+    private void sample(long current, boolean flush, boolean complete) {
+        long now = SystemClock.elapsedRealtime();
+        if (sampleAt != 0 && !seeking && phase == PlaybackState.STATE_PLAYING) {
+            long delta = Math.max(0, current - samplePosition);
+            long elapsed = now - sampleAt;
+            // Do not count buffering, pauses or discontinuities as listening.
+            if (delta <= elapsed * speed + 500) {
+                playedMillis += Math.min(elapsed, Math.round(delta / speed));
+                audioMillis += delta;
+            }
+        }
+        sampleAt = now;
+        samplePosition = current;
+        if (flush || playedMillis >= 15000 || complete) {
+            ListeningLog.get(this).add(episode, playedMillis, audioMillis, complete);
+            playedMillis = audioMillis = 0;
+        }
+    }
+
     private long position, duration, lastSaved, savedPosition;
     private String error = "";
     private String widgetSignature = "";
@@ -83,10 +110,11 @@ public final class PlaybackService extends Service {
         @Override public void run() {
             if (phase == PlaybackState.STATE_PLAYING && !seeking) {
                 position = player.getCurrentPosition();
+                sample(position, false, false);
                 if (SystemClock.elapsedRealtime() - lastSaved >= 5000) remember(false);
                 publish();
             }
-            timer.postDelayed(this, 1000);
+            if (phase == PlaybackState.STATE_PLAYING) timer.postDelayed(this, 1000);
         }
     };
 
@@ -164,25 +192,27 @@ public final class PlaybackService extends Service {
             @Override public void onPause() { pause(); }
             @Override public void onStop() { close(true); }
             @Override public void onSeekTo(long millis) { seek(millis); }
-            @Override public void onRewind() { skip(-15); }
-            @Override public void onFastForward() { skip(30); }
-            @Override public void onSkipToNext() { playQueueItem(index + 1); }
-            @Override public void onSkipToPrevious() {
-                if (index > 0) playQueueItem(index - 1);
-                else seek(0);
-            }
+            @Override public void onRewind() { skip(-SYSTEM_SKIP_SECONDS); }
+            @Override public void onFastForward() { skip(SYSTEM_SKIP_SECONDS); }
+            @Override public void onSkipToNext() { onFastForward(); }
+            @Override public void onSkipToPrevious() { onRewind(); }
             @Override public boolean onMediaButtonEvent(Intent intent) {
                 KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
                 if (key == null) return super.onMediaButtonEvent(intent);
                 int code = key.getKeyCode();
-                if (code != KeyEvent.KEYCODE_MEDIA_NEXT && code != KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+                boolean ahead = code == KeyEvent.KEYCODE_MEDIA_NEXT || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
+                if (!ahead && code != KeyEvent.KEYCODE_MEDIA_PREVIOUS && code != KeyEvent.KEYCODE_MEDIA_REWIND) {
                     return super.onMediaButtonEvent(intent);
                 }
-                // Handle hardware keys directly so the visible system slots can show time skips.
-                if (key.getAction() == KeyEvent.ACTION_DOWN && key.getRepeatCount() == 0) {
-                    if (code == KeyEvent.KEYCODE_MEDIA_NEXT) onSkipToNext();
-                    else onSkipToPrevious();
+                if (key.getAction() == KeyEvent.ACTION_DOWN) {
+                    handleTransport(transport.down(code, ahead, key.getEventTime(),
+                            key.getRepeatCount() > 0, key.isLongPress()));
+                } else if (key.getAction() == KeyEvent.ACTION_UP) {
+                    handleTransport(transport.up(code, key.getEventTime(), key.isCanceled()));
                 }
+                // A missing UP is not evidence that the user held the button.
+                timer.removeCallbacks(missingKeyUp);
+                if (transport.pending()) timer.postDelayed(missingKeyUp, 2500);
                 return true;
             }
             @Override public void onSkipToQueueItem(long id) {
@@ -197,7 +227,6 @@ public final class PlaybackService extends Service {
         IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(unplugged, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(unplugged, filter);
-        timer.post(pulse);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -230,7 +259,17 @@ public final class PlaybackService extends Service {
         speed = rate;
         mediaQueueFrom = mediaQueueTo = 0;
         PlaybackResume.queue(this, queue, index, speed);
-        prepareEpisode(queue.get(index));
+        prepareEpisode(queue.get(index), rate);
+    }
+
+    private void handleTransport(TransportPress.Action action) {
+        switch (action) {
+            case BACK: skip(-SYSTEM_SKIP_SECONDS); break;
+            case FORWARD: skip(SYSTEM_SKIP_SECONDS); break;
+            case PREVIOUS: playQueueItem(index - 1); break;
+            case NEXT: playQueueItem(index + 1); break;
+            default: break;
+        }
     }
 
     private void playQueueItem(int target) {
@@ -272,6 +311,13 @@ public final class PlaybackService extends Service {
     }
 
     private void prepareEpisode(JSONObject item) {
+        prepareEpisode(item, PlaybackResume.defaultRate(this, item));
+    }
+
+    private void prepareEpisode(JSONObject item, float rate) {
+        loadStarted = SystemClock.elapsedRealtime();
+        speed = rate;
+        PlaybackResume.speed(this, speed);
         clearPlayer();
         episode = item;
         position = Math.max(0, Math.round(item.optDouble("resume", 0) * 1000));
@@ -284,10 +330,10 @@ public final class PlaybackService extends Service {
         retriedLoad = false;
         File local = EpisodeDownloads.get(this).readyFile(item.optString("download"));
         offline = local != null || LocalAudio.isLocal(item.optString("audio"));
-        boolean usePreload = !offline && preloadedEpisode != null
+        boolean usePreload = !offline && preloadedEpisode != null && PlayerFactory.accepts(this, preloadedPlayer)
                 && item.optString("key").equals(preloadedEpisode.optString("key"))
                 && item.optString("audio").equals(preloadedEpisode.optString("audio"));
-        MediaPlayer warmPlayer = usePreload ? preloadedPlayer : null;
+        EpisodePlayer warmPlayer = usePreload ? preloadedPlayer : null;
         boolean warmReady = usePreload && preloadReady;
         if (usePreload) preloadedPlayer = null;
         clearPreload();
@@ -299,6 +345,7 @@ public final class PlaybackService extends Service {
             openAudio(local);
         } else {
             player = warmPlayer;
+            if (player instanceof EpisodePlayer.Probe) ((EpisodePlayer.Probe) player).selected(loadStarted, false, true, false);
             timer.postDelayed(bufferTimeout, FIRST_LOAD_TIMEOUT);
             if (warmReady) ready(warmPlayer);
         }
@@ -323,22 +370,15 @@ public final class PlaybackService extends Service {
             return;
         }
         try {
-            MediaPlayer candidate = new MediaPlayer();
-            player = candidate;
-            configurePlayer(candidate);
-            if (localDocument) {
-                android.net.Uri uri = LocalAudio.resolve(this, audioUrl);
-                if (uri == null) {
-                    fail("Vuelve a añadir el archivo desde la playlist.");
-                    return;
-                }
-                candidate.setDataSource(this, uri);
-            } else if (local != null) {
-                try (FileInputStream input = new FileInputStream(local)) { candidate.setDataSource(input.getFD()); }
-            } else {
-                candidate.setDataSource(remote);
+            Uri uri = localDocument ? LocalAudio.resolve(this, audioUrl)
+                    : local != null ? Uri.fromFile(local) : Uri.parse(remote);
+            if (uri == null) {
+                fail("Vuelve a añadir el archivo desde la playlist.");
+                return;
             }
-            candidate.prepareAsync();
+            player = PlayerFactory.create(this, AUDIO, events);
+            if (player instanceof EpisodePlayer.Probe) ((EpisodePlayer.Probe) player).selected(loadStarted, offline, false, retriedLoad);
+            player.prepare(uri);
             timer.postDelayed(bufferTimeout, !offline && !retriedLoad ? FIRST_LOAD_TIMEOUT : RETRY_LOAD_TIMEOUT);
         } catch (IOException | RuntimeException exception) {
             loadFailed(localDocument ? "No se pudo abrir el archivo. Comprueba que sigue disponible."
@@ -346,24 +386,20 @@ public final class PlaybackService extends Service {
         }
     }
 
-    private void configurePlayer(MediaPlayer candidate) {
-        candidate.setAudioAttributes(AUDIO);
-        candidate.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-        candidate.setOnPreparedListener(source -> {
+    private final EpisodePlayer.Listener events = new EpisodePlayer.Listener() {
+        public void prepared(EpisodePlayer source) {
             if (source == preloadedPlayer) {
                 preloadReady = true;
                 timer.removeCallbacks(preloadTimeout);
             } else ready(source);
-        });
-        candidate.setOnSeekCompleteListener(this::seekFinished);
-        candidate.setOnCompletionListener(this::completed);
-        candidate.setOnErrorListener((source, what, extra) -> {
+        }
+        public void sought(EpisodePlayer source) { seekFinished(source); }
+        public void ended(EpisodePlayer source) { completed(source); }
+        public void failed(EpisodePlayer source, boolean retryable) {
             if (source == preloadedPlayer) clearPreload();
-            else if (source == player) loadFailed("No se pudo cargar el audio de este episodio.",
-                    extra != MediaPlayer.MEDIA_ERROR_UNSUPPORTED && extra != MediaPlayer.MEDIA_ERROR_MALFORMED);
-            return true;
-        });
-    }
+            else if (source == player) loadFailed("No se pudo cargar el audio de este episodio.", retryable);
+        }
+    };
 
     private void preloadNextEpisode() {
         if (phase != PlaybackState.STATE_PLAYING || preloadedPlayer != null || index + 1 >= queue.size()) return;
@@ -371,11 +407,9 @@ public final class PlaybackService extends Service {
         String remote = httpsAudio(next);
         if (remote == null || EpisodeDownloads.get(this).readyFile(next.optString("download")) != null) return;
         try {
-            preloadedPlayer = new MediaPlayer();
+            preloadedPlayer = PlayerFactory.create(this, AUDIO, events);
             preloadedEpisode = next;
-            configurePlayer(preloadedPlayer);
-            preloadedPlayer.setDataSource(remote);
-            preloadedPlayer.prepareAsync();
+            preloadedPlayer.prepare(Uri.parse(remote));
             timer.postDelayed(preloadTimeout, FIRST_LOAD_TIMEOUT);
         } catch (IOException | RuntimeException exception) {
             clearPreload();
@@ -400,14 +434,14 @@ public final class PlaybackService extends Service {
         } else fail(message);
     }
 
-    private void ready(MediaPlayer source) {
+    private void ready(EpisodePlayer source) {
         if (source != player) return;
         prepared = true;
         duration = Math.max(0, source.getDuration());
         publishMetadata();
         if (duration > 0 && position < duration - 1000 && position > 0) {
             seeking = true;
-            try { source.seekTo(position, MediaPlayer.SEEK_CLOSEST); }
+            try { source.seekTo(position); }
             catch (RuntimeException exception) { loadFailed("No se pudo retomar el audio.", true); }
         } else {
             timer.removeCallbacks(bufferTimeout);
@@ -419,15 +453,22 @@ public final class PlaybackService extends Service {
         }
     }
 
-    private void seekFinished(MediaPlayer source) {
+    private void seekFinished(EpisodePlayer source) {
         if (source != player) return;
         timer.removeCallbacks(bufferTimeout);
         seeking = false;
         position = source.getCurrentPosition();
+        beginSample();
         if (saveAfterSeek) remember(false);
         saveAfterSeek = false;
         if (wantsPlay && phase != PlaybackState.STATE_PLAYING) play();
-        else publish();
+        else {
+            if (phase == PlaybackState.STATE_PLAYING) {
+                timer.removeCallbacks(confirmRate);
+                timer.postDelayed(confirmRate, 400);
+            }
+            publish();
+        }
     }
 
     void toggle() {
@@ -440,7 +481,7 @@ public final class PlaybackService extends Service {
         if (finished || phase == PlaybackState.STATE_ERROR) {
             double retry = finished ? 0 : position / 1000.0;
             try { episode.put("resume", retry); } catch (JSONException ignored) { }
-            prepareEpisode(episode);
+            prepareEpisode(episode, speed);
             return;
         }
         wantsPlay = true;
@@ -455,8 +496,10 @@ public final class PlaybackService extends Service {
             return;
         }
         try {
-            player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
             player.start();
+            applyRate(speed);
+            timer.removeCallbacks(confirmRate);
+            timer.postDelayed(confirmRate, 400);
             startedEpisode = true;
             error = "";
             setPhase(PlaybackState.STATE_PLAYING);
@@ -473,6 +516,7 @@ public final class PlaybackService extends Service {
 
     private void pause(boolean temporary) {
         if (episode == null || finished || phase == PlaybackState.STATE_ERROR) return;
+        if (player instanceof EpisodePlayer.Probe) ((EpisodePlayer.Probe) player).cancelMeasurement();
         resumeAfterFocus = temporary && (wantsPlay || resumeAfterFocus);
         wantsPlay = false;
         clearPreload();
@@ -490,30 +534,59 @@ public final class PlaybackService extends Service {
         else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) pause(true);
     }
 
-    void skip(int seconds) { seek(position + seconds * 1000L); }
+    void skip(int seconds) {
+        if (!prepared || duration <= 0) return;
+        // Accumulate rapid taps from the requested position until seek completes.
+        long base = seeking ? position : player.getCurrentPosition();
+        long target = TransportPress.target(base, duration, seconds);
+        if (target != base) seek(target);
+    }
 
     void seek(long millis) {
         if (!prepared || duration <= 0) return;
+        sample(player.getCurrentPosition(), true, false);
         finished = false;
         position = Math.min(duration, Math.max(0, millis));
         seeking = true;
         saveAfterSeek = true;
-        player.seekTo(position, MediaPlayer.SEEK_CLOSEST);
-        publish();
+        try {
+            player.seekTo(position);
+            publish();
+        } catch (IllegalStateException exception) {
+            fail("No se pudo cambiar la posición del audio.");
+        }
+    }
+
+    // Some audio paths reset the playback parameters while starting the decoder.
+    private final Runnable confirmRate = () -> {
+        if (phase != PlaybackState.STATE_PLAYING || !prepared || seeking) return;
+        try {
+            applyRate(speed);
+        } catch (RuntimeException exception) {
+            fail("No se pudo mantener la velocidad de reproducción.");
+        }
+    };
+
+    private void applyRate(float rate) {
+        float applied = player.applyRate(rate);
+        if (Math.abs(applied - rate) > 0.01f) throw new IllegalStateException("Unsupported playback rate");
     }
 
     void setSpeed(float rate) {
+        if (prepared && !seeking) sample(player.getCurrentPosition(), true, false);
         speed = rate;
         PlaybackResume.speed(this, rate);
         if (phase == PlaybackState.STATE_PLAYING) {
-            try { player.setPlaybackParams(player.getPlaybackParams().setSpeed(rate)); }
+            try { applyRate(rate); }
             catch (RuntimeException exception) { fail("No se pudo cambiar la velocidad."); return; }
         }
         publish();
     }
 
-    private void completed(MediaPlayer source) {
+    private void completed(EpisodePlayer source) {
         if (source != player) return;
+        sample(duration > 0 ? duration : position, true, true);
+        sampleAt = 0;
         remember(true);
         String key = episode.optString("key");
         WidgetBridge.removeFinished(this, episode.optString("playlistId"), key);
@@ -544,6 +617,7 @@ public final class PlaybackService extends Service {
     }
 
     private void fail(String message) {
+        if (player instanceof EpisodePlayer.Probe) ((EpisodePlayer.Probe) player).startupFailed();
         clearPlayer();
         clearPreload();
         abandonFocus();
@@ -553,6 +627,12 @@ public final class PlaybackService extends Service {
     }
 
     private void clearPlayer() {
+        timer.removeCallbacks(confirmRate);
+        if (sampleAt != 0) sample(position, true, false);
+        sampleAt = 0;
+        timer.removeCallbacks(pulse);
+        transport.reset();
+        timer.removeCallbacks(missingKeyUp);
         timer.removeCallbacks(bufferTimeout);
         if (player != null) player.release();
         player = null;
@@ -568,6 +648,10 @@ public final class PlaybackService extends Service {
     }
 
     private void setPhase(int next) {
+        timer.removeCallbacks(pulse);
+        if (next == PlaybackState.STATE_PLAYING) timer.postDelayed(pulse, 1000);
+        if (phase == PlaybackState.STATE_PLAYING && next != phase) sample(position, true, false);
+        if (next == PlaybackState.STATE_PLAYING && phase != next) beginSample();
         phase = next;
         publish();
         startForeground(NOTICE_ID, notification());
@@ -598,7 +682,7 @@ public final class PlaybackService extends Service {
             PlayerWidget.refreshProgress(this, position, duration);
             // Refresh the collection less often than the standalone player widget.
             if (duration != widgetDuration || seeking || position / 5000 != widgetPosition / 5000) {
-                PlaylistWidget.refreshProgress(this);
+                PlaylistWidget.refreshRows(this);
             }
         }
         widgetPosition = position;

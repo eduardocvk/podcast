@@ -48,8 +48,7 @@ public final class PlaylistWidgetService extends RemoteViewsService {
                     R.id.row_progress_group, R.id.row_progress, R.id.row_remaining);
             view.setTextViewText(R.id.row_title, entry.optString("title", "Episodio"));
             view.setTextViewText(R.id.row_podcast, entry.optString("podcast", "Podcast"));
-            android.graphics.Bitmap image = WidgetArtwork.get(context, entry.optString("artwork"));
-            if (image != null) view.setImageViewBitmap(R.id.row_artwork, image);
+            WidgetArtwork.bind(context, view, R.id.row_artwork, entry.optString("artwork"));
             view.setViewVisibility(R.id.row_play, active ? View.GONE : View.VISIBLE);
             view.setViewVisibility(R.id.row_transport, active ? View.VISIBLE : View.GONE);
             Intent fill = new Intent().putExtra("playlist_id", listId).putExtra("episode_key", key);

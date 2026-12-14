@@ -56,7 +56,7 @@ public final class WidgetActions extends BroadcastReceiver {
                 queue.add(copy);
             }
             if (position >= 0) {
-                PlaybackService.load(context, queue, position, 1f);
+                PlaybackService.load(context, queue, position, PlaybackResume.defaultRate(context, queue.get(position)));
                 if (PlaybackService.state.contains("Abre Total Podcast para iniciar")) Toast.makeText(context, "Abre Total Podcast para iniciar la reproducción.", Toast.LENGTH_LONG).show();
             }
         } catch (Exception exception) { Toast.makeText(context, "No se pudo iniciar el episodio.", Toast.LENGTH_SHORT).show(); }

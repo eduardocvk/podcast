@@ -5,6 +5,46 @@ export function playbackSpeed(value) {
   return Number.isFinite(rate) ? Math.min(20, Math.max(5, Math.round(rate * 10))) / 10 : 1;
 }
 
+const ratesKey = 'podcast-rates-v1';
+
+export function podcastRates() {
+  try { return JSON.parse(localStorage.getItem(ratesKey) || '{}') || {}; }
+  catch { return {}; }
+}
+
+export function episodeFeed(episode) {
+  if (episode?.speedFeed) return episode.speedFeed;
+  try { return JSON.parse(episode.key)[0]; } catch { return null; }
+}
+
+export function episodeSpeed(episode) {
+  return playbackSpeed(podcastRates()[episodeFeed(episode)] ?? localStorage.getItem(speedKey));
+}
+
+export function syncRates() {
+  window.PodcastPlayback?.defaults?.(playbackSpeed(localStorage.getItem(speedKey)), JSON.stringify(podcastRates()));
+}
+
+export function savePodcastRate(feed, value) {
+  const rates = podcastRates();
+  if (value) rates[feed] = playbackSpeed(value);
+  else delete rates[feed];
+  localStorage.setItem(ratesKey, JSON.stringify(rates));
+  syncRates();
+}
+
+export function rememberSpeed(episode, value) {
+  if (!podcastRates()[episodeFeed(episode)]) {
+    localStorage.setItem(speedKey, String(playbackSpeed(value)));
+    syncRates();
+  }
+}
+
+export function showRate(speed, value) {
+  speed.value = String(playbackSpeed(value));
+  speed.dispatchEvent?.(new Event('ratechange'));
+}
+
 export function listeningHistory() {
   try {
     const data = JSON.parse(localStorage.getItem(progressKey));
@@ -30,6 +70,7 @@ export function feedEpisode(podcast, episode) {
 }
 
 export function updatePlayerCover(episode) {
+  document.dispatchEvent(new CustomEvent('podcast-player-episode', { detail: episode }));
   const image = document.getElementById('player-cover');
   const sources = [...new Set([episode.artwork, episode.showArtwork].flatMap(value => {
     try {
@@ -94,6 +135,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     audio.pause();
     if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
     current = episode;
+    showRate(speed, episodeSpeed(episode));
     lastSaved = 0;
     const history = listeningHistory().find(item => item.key === episode.key);
     startAt = history && !history.complete && Number.isFinite(history.position) ? Math.max(history.position, 0) : 0;
@@ -117,6 +159,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
       }
       if (offline) get('player-show').textContent += ' · Sin conexión';
       if (offline?.startsWith('blob:')) objectUrl = offline;
+      audio.defaultPlaybackRate = Number(speed.value);
       audio.src = offline || episode.audio;
       audio.playbackRate = Number(speed.value);
       audio.play().catch(problem => {
@@ -168,7 +211,8 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
   speed.value = String(playbackSpeed(localStorage.getItem(speedKey)));
   speed.onchange = () => {
     audio.playbackRate = Number(speed.value);
-    localStorage.setItem(speedKey, speed.value);
+    audio.defaultPlaybackRate = Number(speed.value);
+    rememberSpeed(current, speed.value);
   };
   get('player-back').onclick = () => seek(-15);
   get('player-forward').onclick = () => seek(30);

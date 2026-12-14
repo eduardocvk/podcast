@@ -14,6 +14,22 @@ final class PlaybackResume {
         return context.getSharedPreferences("podcast-playback-session", Context.MODE_PRIVATE);
     }
 
+    static void defaults(Context context, float rate, String rates) {
+        prefs(context).edit().putFloat("defaultRate", rate).putString("feedRates", rates).apply();
+    }
+
+    static float defaultRate(Context context, JSONObject episode) {
+        SharedPreferences saved = prefs(context);
+        float fallback = saved.getFloat("defaultRate", saved.getFloat("speed", 1f));
+        try {
+            String feed = episode.optString("speedFeed");
+            if (feed.isEmpty()) feed = new JSONArray(episode.getString("key")).optString(0);
+            float rate = (float) new JSONObject(saved.getString("feedRates", "{}")).optDouble(feed, fallback);
+            if (PlaybackService.validSpeed(rate)) return rate;
+        } catch (JSONException ignored) { /* Local audio has no RSS identifier. */ }
+        return PlaybackService.validSpeed(fallback) ? fallback : 1f;
+    }
+
     static void queue(Context context, List<JSONObject> entries, int index, float speed) {
         long initial = Math.max(0, Math.round(entries.get(index).optDouble("resume", 0) * 1000));
         prefs(context).edit().putString("queue", new JSONArray(entries).toString())
@@ -59,7 +75,9 @@ final class PlaybackResume {
                     item.put("resume", Math.max(0, position) / 1000.0);
                 queue.add(item);
             }
-            float rate = saved.getFloat("speed", 1f);
+            float preferred = defaultRate(context, queue.get(start));
+            float rate = previousQueue != null && !saved.getBoolean("complete", false)
+                    ? saved.getFloat("speed", preferred) : preferred;
             PlaybackService.load(context, queue, start, PlaybackService.validSpeed(rate) ? rate : 1f);
         } catch (JSONException | NoSuchAlgorithmException ignored) {
             // An unreadable snapshot is ignored. The user can start an episode in the app.

@@ -12,7 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-final class PlaybackBridge {
+class PlaybackBridge {
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -37,6 +37,13 @@ final class PlaybackBridge {
         }
     }
 
+    @JavascriptInterface public void defaults(float rate, String rates) {
+        if (PlaybackService.validSpeed(rate) && rates != null && rates.length() <= 1000000) {
+            PlaybackResume.defaults(context, rate, rates);
+        }
+    }
+
+    @JavascriptInterface public String statistics() { return ListeningLog.get(context).read(); }
     @JavascriptInterface public String state() { return PlaybackService.state; }
     @JavascriptInterface public void toggle() { main.post(() -> PlaybackService.control(PlaybackService::toggle)); }
     @JavascriptInterface public void close(boolean save) { main.post(() -> PlaybackService.close(save)); }

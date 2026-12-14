@@ -3,6 +3,8 @@ package com.eduardocvk.podcast;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -20,6 +22,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -43,13 +47,22 @@ public final class MainActivity extends Activity {
     private String pendingExport;
     private String pendingAudioList;
     private String pendingWidgetPlaylist;
+    private boolean pendingNews;
+    private final SharedPreferences.OnSharedPreferenceChangeListener newsUpdates = (preferences, key) -> {
+        if (DailyNews.PENDING.equals(key) && preferences.contains(key) && this.pageReady) {
+            web.evaluateJavascript("window.podcastImportDailyNews?.()", null);
+        }
+    };
     private boolean pageReady;
     private boolean readingAudio;
+    private boolean detailsOpen;
+    private OnBackInvokedCallback podcastBack;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (saved != null) pendingAudioList = saved.getString("pendingAudioList");
         pendingWidgetPlaylist = getIntent().getStringExtra("widget_playlist");
+        pendingNews = DailyNews.OPEN.equals(getIntent().getAction());
         web = new WebView(this);
         downloads = EpisodeDownloads.get(this);
         web.setBackgroundColor(Color.rgb(238, 244, 243));
@@ -61,9 +74,12 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new LibraryFiles(), "PodcastFiles");
         web.addJavascriptInterface(downloads, "PodcastDownloads");
-        web.addJavascriptInterface(new PlaybackBridge(this), "PodcastPlayback");
+        web.addJavascriptInterface(PlayerFactory.bridge(this), "PodcastPlayback");
         web.addJavascriptInterface(new BluetoothSettings(), "PodcastBluetooth");
         web.addJavascriptInterface(new WidgetBridge(this), "PodcastWidgets");
+        web.addJavascriptInterface(new LibraryNavigation(), "PodcastNavigation");
+        web.addJavascriptInterface(new NewsSettings(), "PodcastNews");
+        DailyNews.prefs(this).registerOnSharedPreferenceChangeListener(newsUpdates);
         web.setWebViewClient(new LocalClient());
         web.setWebChromeClient(new FileChooser());
         FrameLayout root = new FrameLayout(this);
@@ -96,19 +112,86 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (detailsOpen) backFromDetail();
+        else if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
 
+    private void backFromDetail() {
+        web.evaluateJavascript("window.podcastBackFromDetail?.()", null);
+    }
+
+    private void updatePodcastBack(boolean active) {
+        if (detailsOpen == active || isDestroyed()) return;
+        detailsOpen = active;
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (active) {
+            podcastBack = this::backFromDetail;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, podcastBack);
+        } else {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(podcastBack);
+            podcastBack = null;
+        }
+    }
+
     @Override protected void onDestroy() {
+        updatePodcastBack(false);
         if (pendingFiles != null) pendingFiles.onReceiveValue(null);
         web.removeJavascriptInterface("PodcastFiles");
         web.removeJavascriptInterface("PodcastDownloads");
         web.removeJavascriptInterface("PodcastPlayback");
         web.removeJavascriptInterface("PodcastWidgets");
+        web.removeJavascriptInterface("PodcastNavigation");
+        web.removeJavascriptInterface("PodcastNews");
+        DailyNews.prefs(this).unregisterOnSharedPreferenceChangeListener(newsUpdates);
         ((ViewGroup) web.getParent()).removeView(web);
         web.destroy();
         super.onDestroy();
+    }
+
+    private final class LibraryNavigation {
+        @JavascriptInterface public void setDetailOpen(boolean active) {
+            runOnUiThread(() -> updatePodcastBack(active));
+        }
+    }
+
+    private final class NewsSettings {
+        @JavascriptInterface public boolean enabled() { return DailyNews.prefs(MainActivity.this).getBoolean("enabled", false); }
+        @JavascriptInterface public int minutes() { return DailyNews.prefs(MainActivity.this).getInt("minutes", 480); }
+        @JavascriptInterface public boolean notificationsAllowed() { return DailyNews.notificationsAllowed(MainActivity.this); }
+
+        @JavascriptInterface public boolean save(boolean enabled, int minutes) {
+            if (minutes < 0 || minutes >= 1440) return false;
+            SharedPreferences prefs = DailyNews.prefs(MainActivity.this);
+            boolean previousEnabled = enabled();
+            int previousMinutes = minutes();
+            if (!prefs.edit().putBoolean("enabled", enabled).putInt("minutes", minutes).commit()) return false;
+            if (!DailyNews.schedule(MainActivity.this)) {
+                prefs.edit().putBoolean("enabled", previousEnabled).putInt("minutes", previousMinutes).apply();
+                return false;
+            }
+            if (enabled && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 25));
+            }
+            return true;
+        }
+
+        @JavascriptInterface public String pending() { return DailyNews.prefs(MainActivity.this).getString(DailyNews.PENDING, ""); }
+
+        @JavascriptInterface public void acknowledge(String id) {
+            runOnUiThread(() -> {
+                try {
+                    if (id.equals(new org.json.JSONObject(pending()).optString("id"))) {
+                        DailyNews.prefs(MainActivity.this).edit().remove(DailyNews.PENDING).apply();
+                    }
+                } catch (org.json.JSONException ignored) { }
+            });
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == 25 && pageReady) web.evaluateJavascript("window.podcastNewsPermissionChanged?.()", null);
     }
 
     private final class BluetoothSettings {
@@ -122,6 +205,7 @@ public final class MainActivity extends Activity {
             super.onPageFinished(view, url);
             pageReady = true;
             openWidgetPlaylist();
+            openNews();
         }
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
@@ -142,7 +226,7 @@ public final class MainActivity extends Activity {
             String mime;
             if ("/index.html".equals(path)) mime = "text/html";
             else if ("/style.css".equals(path)) mime = "text/css";
-            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/native-player.js".equals(path) || "/downloads.js".equals(path) || "/browser-downloads.js".equals(path) || "/library-sync.js".equals(path)) mime = "text/javascript";
+            else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/native-player.js".equals(path) || "/downloads.js".equals(path) || "/browser-downloads.js".equals(path) || "/library-sync.js".equals(path) || "/daily-news.js".equals(path)) mime = "text/javascript";
             else return error(404, "Not found");
             try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }
             catch (IOException exception) { return error(404, "Not found"); }
@@ -153,7 +237,8 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         pendingWidgetPlaylist = intent.getStringExtra("widget_playlist");
-        if (pageReady) openWidgetPlaylist();
+        pendingNews = DailyNews.OPEN.equals(intent.getAction());
+        if (pageReady) { openWidgetPlaylist(); openNews(); }
     }
 
     private void openWidgetPlaylist() {
@@ -163,7 +248,13 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("if(window.podcastOpenPlaylist)window.podcastOpenPlaylist(" + org.json.JSONObject.quote(id) + ")", null);
     }
 
-    private WebResourceResponse openFeed(String address) {
+    private void openNews() {
+        if (!pendingNews) return;
+        pendingNews = false;
+        web.evaluateJavascript("window.podcastOpenNews?.()", null);
+    }
+
+    static WebResourceResponse openFeed(String address) {
         HttpURLConnection connection = null;
         try {
             URL url = new URL(address);
@@ -206,7 +297,7 @@ public final class MainActivity extends Activity {
         return error(502, "Feed unavailable");
     }
 
-    private static WebResourceResponse error(int status, String label) {
+    static WebResourceResponse error(int status, String label) {
         return new WebResourceResponse("text/plain", "UTF-8", status, label, Collections.emptyMap(),
                 new ByteArrayInputStream(label.getBytes(StandardCharsets.UTF_8)));
     }

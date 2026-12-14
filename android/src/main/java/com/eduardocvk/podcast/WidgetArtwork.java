@@ -3,9 +3,11 @@ package com.eduardocvk.podcast;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Icon;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
+import android.widget.RemoteViews;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -21,6 +23,14 @@ final class WidgetArtwork {
     private static final Set<String> FAILED = new HashSet<>();
     private static final ExecutorService WORKERS = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static boolean playlistRefreshPending;
+
+    static void bind(Context context, RemoteViews view, int imageView, String address) {
+        Bitmap image = get(context, address);
+        // A reused host row must also receive an image action while its own cover is unavailable.
+        view.setImageViewIcon(imageView, image == null ? Icon.createWithResource(context, R.drawable.podcast_icon)
+                : Icon.createWithBitmap(image));
+    }
 
     static synchronized Bitmap get(Context context, String address) {
         if (address == null || address.isEmpty()) return null;
@@ -38,7 +48,13 @@ final class WidgetArtwork {
             if (image != null) MAIN.post(() -> {
                 PlaybackService.refreshArtwork(address);
                 PlayerWidget.refresh(app);
-                PlaylistWidget.refresh(app);
+                if (!playlistRefreshPending) {
+                    playlistRefreshPending = true;
+                    MAIN.postDelayed(() -> {
+                        playlistRefreshPending = false;
+                        PlaylistWidget.refreshRows(app);
+                    }, 250);
+                }
             });
         });
         return null;

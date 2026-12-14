@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' version '8.8.2' }
+
+android {
+    namespace 'com.eduardocvk.podcast'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.eduardocvk.podcast.lab'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.40.0-lab.1'
+    }
+    sourceSets {
+        main {
+            manifest.srcFile '../src/main/AndroidManifest.xml'
+            java.srcDir '../src/main/java'
+            java.exclude '**/PlayerFactory.java'
+            assets.srcDir '../../docs'
+            res.srcDirs = ['../src/main/res']
+        }
+        release.res.srcDir 'src/main/res'
+    }
+    testOptions.unitTests.includeAndroidResources = true
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'lab.pro'
+        }
+    }
+}
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.6.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}

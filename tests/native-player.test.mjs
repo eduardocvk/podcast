@@ -7,7 +7,7 @@ function setup() {
   const document = new EventTarget();
   document.getElementById = id => {
     if (!elements.has(id)) elements.set(id, {
-      hidden: true, setAttribute() {},
+      hidden: true, classList: new Set(), setAttribute() {},
       value: '1', options: [{ value: '1' }, { value: '1.5' }],
     });
     return elements.get(id);
@@ -65,7 +65,7 @@ test('transfiere cola, reanudación, archivo descargado y controles a Android', 
   fixture.get('player-back').onclick();
   fixture.get('native-player-position').value = '41';
   fixture.get('native-player-position').onchange();
-  assert.deepEqual(fixture.calls.slice(2), [['toggle'], ['skip', 30], ['skip', -15], ['seek', 41]]);
+  assert.deepEqual(fixture.calls.slice(2), [['toggle'], ['skip', 30], ['skip', -30], ['seek', 41]]);
 });
 
 test('recupera la posición nativa y conserva las marcas de escucha posteriores', () => {
@@ -96,4 +96,62 @@ test('solo solicita retirar finales naturales de una playlist y conserva la list
   fixture.tick();
   assert.deepEqual(removals.map(({ key, playlistId }) => [key, playlistId]), [['first', 'global']]);
   assert.equal(fixture.history().find(item => item.key === 'second').position, 20);
+});
+
+test('actualiza el tiempo sin reconstruir la ficha y vuelve a resolverla al cambiar la biblioteca', () => {
+  const fixture = setup();
+  let version = 0, presentations = 0, durations = 0;
+  fixture.setState({ episode: first, playing: true, duration: 120, position: 1 });
+  createNativePlayer(fixture.bridge, () => {}, () => null, () => durations++, () => {},
+    episode => { presentations++; return { ...episode, podcast: 'Programa ' + version }; }, () => version);
+  for (let position = 2; position <= 60; position++) {
+    fixture.setState({ episode: first, playing: true, duration: 120, position });
+    fixture.tick();
+  }
+  assert.equal(presentations, 1);
+  assert.equal(durations, 1);
+  assert.equal(fixture.get('native-player-time').textContent, '1:00 / 2:00');
+  version++;
+  fixture.tick();
+  assert.equal(fixture.get('player-show').textContent, 'Programa 1');
+  fixture.setState({ episode: second, playing: false, duration: 90, position: 0 });
+  fixture.tick();
+  assert.equal(fixture.get('player-title').textContent, 'Segundo');
+  assert.equal(fixture.get('native-player-toggle').textContent, 'Reproducir');
+});
+
+test('si Android rechaza la cola, conserva el audio actual y explica el error', () => {
+  const fixture = setup();
+  fixture.setState({ episode: first, playing: true, duration: 60, position: 11 });
+  fixture.bridge.load = () => false;
+  const player = createNativePlayer(fixture.bridge, () => {}, () => null);
+  player.play([second]);
+  fixture.tick();
+  assert.equal(fixture.get('player-title').textContent, first.title);
+  assert.equal(fixture.get('native-player-toggle').disabled, false);
+  assert.equal(fixture.get('status').hidden, false);
+  assert.match(fixture.get('status').textContent, /No se pudo preparar/);
+});
+
+test('usa la velocidad del programa sin sobrescribirla al cambiar un episodio y refleja el servicio', () => {
+  const fixture = setup();
+  const feed = 'https://example.test/series';
+  const episode = { ...first, key: JSON.stringify([feed, first.id]) };
+  localStorage.setItem('podcast-speed-v1', '1.2');
+  localStorage.setItem('podcast-rates-v1', JSON.stringify({ [feed]: 1.6 }));
+  const player = createNativePlayer(fixture.bridge, () => {}, () => null);
+  const speed = fixture.get('player-speed');
+  player.play([episode,second]);
+  assert.equal(fixture.calls.at(-1)[3],1.6);
+  speed.value = '1.8';
+  speed.onchange();
+  assert.deepEqual(fixture.calls.at(-1),['speed',1.8]);
+  assert.equal(localStorage.getItem('podcast-speed-v1'),'1.2');
+  fixture.setState({ episode:second, playing:true, speed:1.2, duration:40, position:5 });
+  fixture.tick();
+  assert.equal(speed.value,'1.2');
+  player.play([second]);
+  assert.equal(fixture.calls.at(-1)[3],1.2);
+  player.play([episode]);
+  assert.equal(fixture.calls.at(-1)[3],1.6);
 });

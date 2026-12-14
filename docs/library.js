@@ -23,12 +23,26 @@ export function saveLibrary(library) {
   }
   if (typeof globalThis.PodcastWidgets?.savePlaylists === 'function') {
     try {
-      const artworkByAudio = new Map(library.podcasts.flatMap(podcast => podcast.episodes.map(episode => [episode.audio, episode.artwork || podcast.artwork || ''])));
+      const byEpisodeKey = new Map();
+      const artworkByAudio = new Map();
+      const feedByAudio = new Map();
+      for (const podcast of library.podcasts) for (const episode of podcast.episodes) {
+        byEpisodeKey.set(JSON.stringify([podcast.feed, episode.id]), { episode: episode.artwork, podcast: podcast.artwork });
+        if (!feedByAudio.has(episode.audio)) feedByAudio.set(episode.audio, podcast.feed);
+        else if (feedByAudio.get(episode.audio) !== podcast.feed) feedByAudio.set(episode.audio, null);
+        const artwork = episode.artwork || podcast.artwork || '';
+        // Imported entries can fall back to their audio URL only when it identifies a single cover.
+        if (!artworkByAudio.has(episode.audio)) artworkByAudio.set(episode.audio, artwork);
+        else if (artworkByAudio.get(episode.audio) !== artwork) artworkByAudio.set(episode.audio, '');
+      }
       const history = new Map(JSON.parse(localStorage.getItem('podcast-listening-v1') || '[]').map(item => [item.key, item]));
       globalThis.PodcastWidgets.savePlaylists(JSON.stringify(library.playlists.map(list => ({
         id: list.id, name: list.name, entries: list.entries.map(episode => {
           const record = history.get(episode.key);
-          return { id: episode.id, key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio, artwork: episode.artwork || artworkByAudio.get(episode.audio) || '',
+          const knownArt = byEpisodeKey.get(episode.key);
+          return { id: episode.id, key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio,
+            speedFeed: knownArt ? undefined : feedByAudio.get(episode.audio) || undefined,
+            artwork: knownArt?.episode || episode.artwork || knownArt?.podcast || artworkByAudio.get(episode.audio) || '',
             resume: record?.complete ? 0 : record?.position || 0, resumeAt: record?.updatedAt || 0 };
         }),
       }))));
@@ -257,7 +271,7 @@ export function parseFeed(xml, feed, catalogueId = '') {
       return [{ id: value(item, isAtom ? 'id' : 'guid') || audio, title, audio, description: text(value(item, 'encoded') || value(item, 'description') || value(item, 'summary') || value(item, 'content'), 12000), ...(duration !== null ? { duration } : {}), ...(artwork ? { artwork } : {}), mime: type.split(';')[0].trim().toLowerCase(), date: Number.isNaN(date.valueOf()) ? '' : date.toISOString() }];
     } catch { return []; }
   }), 'id').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 120);
-  return { feed, catalogueId, title: text(value(channel, 'title')), author: text(value(channel, 'author') || value(channel, 'managingeditor')), artwork: feedArtwork(channel, feed), episodes };
+  return { feed, catalogueId, title: text(value(channel, 'title')), author: text(value(channel, 'author') || value(channel, 'managingeditor')), artwork: feedArtwork(channel, feed), description: value(channel, 'description') || value(channel, 'subtitle'), episodes };
 }
 
 async function catalogEpisodes(podcast) {

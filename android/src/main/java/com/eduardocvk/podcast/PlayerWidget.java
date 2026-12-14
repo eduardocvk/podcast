@@ -67,10 +67,7 @@ public final class PlayerWidget extends AppWidgetProvider {
         showProgress(view, position, duration);
         view.setTextViewText(R.id.player_title, episode == null ? "Abre Total Podcast" : episode.optString("title", "Podcast"));
         view.setTextViewText(R.id.player_subtitle, episode == null ? "Selecciona un episodio" : episode.optString("podcast", "Podcast"));
-        if (episode != null) {
-            android.graphics.Bitmap image = WidgetArtwork.get(context, episode.optString("artwork"));
-            if (image != null) view.setImageViewBitmap(R.id.player_artwork, image);
-        }
+        WidgetArtwork.bind(context, view, R.id.player_artwork, episode == null ? "" : episode.optString("artwork"));
         view.setImageViewResource(R.id.player_toggle, playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
         view.setContentDescription(R.id.player_toggle, playing ? "Pausar" : "Reproducir");
         PendingIntent open = PendingIntent.getActivity(context, id, new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

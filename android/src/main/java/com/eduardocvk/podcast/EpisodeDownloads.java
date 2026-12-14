@@ -88,7 +88,7 @@ public final class EpisodeDownloads {
             JSONObject entry = new JSONObject().put("id", id).put("key", key).put("audio", url)
                     .put("title", title).put("podcast", bounded(raw, "podcast", 300))
                     .put("date", bounded(raw, "date", 40)).put("mime", bounded(raw, "mime", 80))
-                    .put("created", System.currentTimeMillis());
+                    .put("wifiOnly", raw.optBoolean("wifiOnly", false)).put("created", System.currentTimeMillis());
             if (!submit(entry, remote)) return result(false, "No se pudo guardar la descarga.");
             return result(true, null);
         } catch (Exception exception) { return result(false, "No se pudo iniciar la descarga."); }
@@ -246,6 +246,7 @@ public final class EpisodeDownloads {
                 .setDescription("Podcast")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
                 .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_PODCASTS, part.getName());
+        if (entry.optBoolean("wifiOnly")) request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI);
         long job = manager.enqueue(request);
         entry.put("job", job);
         if (metadata.edit().putString(entry.optString("id"), entry.toString()).commit()) return true;

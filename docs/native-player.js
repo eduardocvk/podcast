@@ -1,4 +1,4 @@
-import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover, playbackSpeed } from './player.js?v=18';
+import { listeningHistory, replaceListeningHistory, saveProgress, updatePlayerCover, playbackSpeed, episodeSpeed, syncRates, rememberSpeed, showRate } from './player.js?v=20';
 
 const speedKey = 'podcast-speed-v1';
 const downloadPrefix = '/offline-audio/';
@@ -11,7 +11,7 @@ function time(seconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
 }
 
-export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDuration = () => {}, onFinished = () => {}, presentEpisode = episode => episode) {
+export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDuration = () => {}, onFinished = () => {}, presentEpisode = episode => episode, libraryVersion = () => null) {
   const get = id => document.getElementById(id);
   const panel = get('player');
   const controls = get('native-player');
@@ -23,6 +23,12 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
   let current = null;
   let pending = false;
   let manualSeek = false;
+  let presentationKey, lastLibrary, reportedDuration, lastPlaying;
+  let lastState;
+  function resetView() {
+    presentationKey = lastLibrary = reportedDuration = lastPlaying = lastState = undefined;
+    manualSeek = false;
+  }
   get('player-audio').hidden = true;
   controls.hidden = false;
 
@@ -61,6 +67,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
   }
 
   function hide() {
+    resetView();
     current = null;
     panel.hidden = true;
     document.body.classList.remove('is-playing');
@@ -68,31 +75,54 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
 
   function refresh() {
     importProgress();
-    const state = JSON.parse(bridge.state());
+    if (document.hidden) return;
+    const raw = bridge.state();
+    const version = libraryVersion();
+    if (raw === lastState && version === lastLibrary && !manualSeek) return;
+    lastState = raw;
+    const changed = version !== lastLibrary;
+    lastLibrary = version;
+    const state = JSON.parse(raw);
     if (!state.episode) {
       if (state.error && current) {
         error.textContent = state.error;
         error.hidden = false;
         toggle.disabled = true;
-      } else if (!pending) hide();
+      } else if (!pending && current) hide();
       return;
     }
     pending = false;
-    show(presentEpisode(state.episode), state.offline);
-    if (!state.loading) onDuration(state.episode, state.duration);
-    toggle.textContent = state.playing ? 'Pausar' : 'Reproducir';
-    toggle.setAttribute('data-glyph', state.playing ? 'Ⅱ' : '▶');
-    toggle.setAttribute('aria-label', toggle.textContent);
+    if (state.speed && Number(speed.value) !== playbackSpeed(state.speed)) showRate(speed, state.speed);
+    const { key, title, podcast, artwork, showArtwork, audio } = state.episode;
+    const signature = JSON.stringify([key, title, podcast, artwork, showArtwork, audio, state.offline]);
+    if (signature !== presentationKey || changed) {
+      if (current?.key !== key) manualSeek = false;
+      show(presentEpisode(state.episode), state.offline);
+      presentationKey = signature;
+      reportedDuration = undefined;
+    }
+    if (!state.loading && state.duration > 0 && state.duration !== reportedDuration) {
+      onDuration(state.episode, state.duration);
+      reportedDuration = state.duration;
+    }
+    if (state.playing !== lastPlaying) {
+      toggle.textContent = state.playing ? 'Pausar' : 'Reproducir';
+      toggle.setAttribute('data-glyph', state.playing ? 'Ⅱ' : '▶');
+      toggle.setAttribute('aria-label', toggle.textContent);
+      lastPlaying = state.playing;
+    }
     toggle.disabled = false;
     seek.disabled = !state.duration || state.loading;
+    panel.style?.setProperty('--played', (state.duration ? Math.min(100, 100 * state.position / state.duration) : 0) + '%');
     if (!manualSeek) {
       seek.max = state.duration || 0;
       seek.value = state.position;
       seek.setAttribute('aria-valuetext', `${time(state.position)} de ${time(state.duration)}`);
       clock.textContent = `${time(state.position)} / ${time(state.duration)}`;
     }
-    error.textContent = state.error || (state.loading ? 'Cargando audio…' : '');
-    error.hidden = !error.textContent;
+    const message = state.error || (state.loading ? 'Cargando audio…' : '');
+    if (error.textContent !== message) error.textContent = message;
+    if (error.hidden !== !message) error.hidden = !message;
   }
 
   function play(episodes, position = 0) {
@@ -109,15 +139,25 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
         download: offlineAudio(episode)?.slice(downloadPrefix.length) || '',
       };
     });
-    manualSeek = false;
+    const rate = episodeSpeed(episode);
+    const accepted = bridge.load(JSON.stringify(queue), position, rate);
+    if (!accepted) {
+      const status = get('status');
+      status.textContent = 'No se pudo preparar esta lista. Comprueba los enlaces de audio.';
+      status.classList.add('error');
+      status.hidden = false;
+      return;
+    }
+    resetView();
+    panel.style?.setProperty('--played', '0%');
+    showRate(speed, rate);
     show(episode, Boolean(queue[position].download));
-    const accepted = bridge.load(JSON.stringify(queue), position, Number(speed.value));
     pending = true;
     toggle.disabled = true;
     seek.disabled = true;
     seek.value = 0;
     clock.textContent = '0:00 / 0:00';
-    error.textContent = accepted ? 'Cargando audio…' : 'No se pudo preparar esta lista.';
+    error.textContent = 'Cargando audio…';
     error.hidden = false;
   }
 
@@ -129,8 +169,9 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
   }
 
   speed.value = String(playbackSpeed(localStorage.getItem(speedKey)));
+  syncRates();
   speed.onchange = () => {
-    localStorage.setItem(speedKey, speed.value);
+    rememberSpeed(current, speed.value);
     bridge.speed(Number(speed.value));
   };
   toggle.onclick = () => bridge.toggle();
@@ -142,9 +183,11 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
   seek.onchange = () => {
     bridge.seek(Number(seek.value));
     manualSeek = false;
+    lastState = undefined;
   };
-  seek.onpointercancel = () => { manualSeek = false; };
-  get('player-back').onclick = () => bridge.skip(-15);
+  seek.onpointercancel = () => { manualSeek = false; lastState = undefined; refresh(); };
+  get('player-back').setAttribute('aria-label', 'Retroceder 30 segundos');
+  get('player-back').onclick = () => bridge.skip(-30);
   get('player-forward').onclick = () => bridge.skip(30);
   get('player-close').onclick = () => close();
   window.setInterval(refresh, 1000);

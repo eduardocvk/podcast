@@ -4,6 +4,25 @@ El objetivo es preparar varias listas de podcasts en Android o la web, elegir cu
 
 Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de continuidad](CONTINUIDAD.md) y el [estado de las funciones](FUNCIONES.md).
 
+## Total Podcast Lab 0.40.0-lab.1
+
+Variante experimental de Android con icono morado y datos independientes. Para probar con las mismas listas sin modificar la biblioteca compartida, exporta la biblioteca desde Configuración → Importar y exportar → Importar o exportar JSON de la app habitual e importa el archivo únicamente en Lab, sin vincularla a la nube. El JSON contiene datos de escucha. Los audios descargados se guardan por separado.
+
+En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Android MediaPlayer (referencia). La selección se aplica al abrir otro episodio. Repite la misma serie con ambos motores y compara las medianas de cada categoría, fallos y reintentos. El reloj comienza al preparar el episodio y termina al primer avance de posición observado cada 25 ms. La medición excluye el inicio de la aplicación y la latencia de salida. Se conservan en local hasta 60 resultados sin nombres ni enlaces.
+
+## Android 0.40.0 y Garmin 0.4.0
+
+- En Android con barra inferior, toca la portada circular o desliza el óvalo hacia arriba para ampliar el reproductor. El botón contiguo pausa o reanuda el episodio. Si no hay episodio cargado, se muestran únicamente las secciones.
+
+- En el reproductor ampliado, desliza la portada hacia la izquierda para leer la descripción del episodio y hacia la derecha para volver. También puedes tocar los dos puntos.
+- En **Biblioteca → programa → Velocidad por defecto** elige de 0,5× a 2× en pasos de 0,1× o deja **General**. La preferencia se guarda en el dispositivo para los próximos episodios. Con velocidad propia, los cambios desde el reproductor solo afectan a la escucha actual. Con General, cambian la velocidad compartida.
+
+- Abre **Configuración → Mi escucha → Historial** para consultar una fecha o reproducir de nuevo un capítulo con audio disponible. **Estadísticas** muestra hoy, 7 días, 30 días o todo el periodo medido. Las escuchas se agrupan por fecha local y episodio. Los tiempos se registran en el móvil desde la versión 0.32.0, sin reconstruir el pasado a partir de posiciones sincronizadas.
+- En **Biblioteca**, abre un podcast y despliega **Descarga automática** para elegir su playlist. Elige «No descargar» para desactivarlo. Cada programa permite ajustar «Solo por Wi-Fi» y hereda la preferencia anterior hasta que la cambies. Se consideran episodios fechados desde la activación cuando el programa ya tiene una referencia de episodios. Las descargas manuales mantienen su configuración.
+- Activa **Configuración → Novedades → Actualizar a diario** para iniciar descargas con la aplicación cerrada. Los resultados se incorporan a las playlists cuando la aplicación importa la actualización. Para enviarlos al reloj sigue usando **Correr → Sincronizar con el reloj**.
+- En el Forerunner 970, abre una vez las playlists de Total Podcast para registrar la comprobación periódica. **Ajustes → Auto al cargar** está activada inicialmente. Con el reloj vinculado y cargando, se solicita una comprobación cada 15 minutos y se intenta sincronizar por Wi-Fi si ha pasado una hora desde el último inicio. Garmin gestiona la ejecución. El botón manual permite sincronizar en cualquier momento.
+- **Ajustes → Descargas** muestra el último intento, el recuento y el resultado por episodio. Si hay una interrupción, consulta el último porcentaje registrado o los MB recibidos. Durante la transferencia el reloj usa la barra global del sistema.
+
 ## Biblioteca y playlists
 
 En Android 0.9.0 y en la web, abre **Biblioteca local → Importar de Podcast Addict**. El OPML añade suscripciones a las que ya sigues. Exporta cada playlist como M3U desde su menú en Podcast Addict e impórtala para conservar el orden de los episodios con URL de audio. Para archivos locales, usa el selector de audio de Android. La copia integral `.backup` contiene más datos y requiere un importador propio. [Exportación M3U](https://github.com/AntennaPod/MigrationScripts) · [Copia integral de Podcast Addict](https://podcastaddict.com/faq/20)
@@ -14,7 +33,7 @@ En Android y en la web, **Ordenar** guarda un nuevo orden de reproducción por t
 
 La [web](https://eduardocvk.github.io/podcast/) se publica desde `main:/docs` en GitHub Pages. El proyecto de Android en `android/` incluye esa misma interfaz dentro del APK, con acceso directo a feeds RSS públicos por HTTPS desde el móvil.
 
-Desde la versión 0.2.0 de Android y de la web, **Novedades** reúne los episodios recientes de los podcasts que sigues. Al entrar, revisa los feeds que llevan más de 24 horas sin consultar. También puedes pulsar **Actualizar**. En cada episodio puedes pulsar **Escuchar**, ajustar la velocidad o marcarlo como escuchado. La app guarda el punto de reproducción en ese dispositivo. Al escuchar desde una playlist, pasa al siguiente episodio de la lista. Desde Android 0.30.0, al terminar un episodio se retira de esa playlist y se conserva en el historial. En el reproductor ampliado, pulsa la velocidad en la parte superior para ajustarla de 0,5× a 2×.
+Desde la versión 0.2.0 de Android y de la web, **Novedades** reúne los episodios recientes de los podcasts que sigues. Al entrar, revisa los feeds que llevan más de 24 horas sin consultar. También puedes pulsar **Actualizar**. En cada episodio puedes pulsar **Escuchar**, ajustar la velocidad o marcarlo como escuchado. La app guarda el punto de reproducción en ese dispositivo. Al escuchar desde una playlist, pasa al siguiente episodio de la lista. Desde Android 0.30.0, al terminar un episodio se retira de esa playlist y se conserva en el historial. En el reproductor ampliado, pulsa la velocidad junto a los controles de reproducción para ajustarla de 0,5× a 2×.
 
 En Android 0.3.0, pulsa **Descargar** en un episodio y espera a que **Descargas** lo muestre como disponible sin conexión. Puedes reproducirlo desde allí, desde una playlist o desde la ficha del podcast. El episodio se añade a Global al iniciar la descarga. Puedes elegir otra lista en **Configuración → Descargas**. Al terminar de escuchar un episodio se borra su descarga y se conserva la marca de escuchado. También puedes usar **Quitar descarga** para liberar espacio. La aplicación conserva el episodio, las playlists y el punto de escucha. Los archivos los guarda Android en el móvil o la web en el navegador que hizo la descarga. La descarga web requiere que el editor permita acceder a su archivo desde el navegador.
 
@@ -24,7 +43,11 @@ Desde Android 0.5.0, al iniciar un episodio puedes salir de la app o bloquear el
 
 Las dos bibliotecas se combinan la primera vez. Si ambos dispositivos cambian una misma playlist, se conservan las adiciones de ambos. Si ambos modifican el orden a la vez, se usa el orden que llegó primero al servicio para los episodios comunes. Los archivos descargados siguen en cada móvil. Puedes desvincular un dispositivo sin borrar sus datos locales. El código de la API está en `backend/library-sync/`.
 
-La app abre **Biblioteca** al iniciar. Usa **Explorar** para buscar por nombre o pulsa **RSS** para añadir un feed. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Importar o exportar JSON** permite guardar una copia con suscripciones, playlists e historial. Los archivos JSON anteriores también se pueden importar.
+La app abre **Biblioteca** al iniciar. Toca la **lupa** de la cabecera para buscar por nombre o pulsa **RSS** en el buscador para añadir un feed. Después puedes seguir el podcast, elegir episodios, añadirlos a varias playlists y cambiar su orden. **Importar o exportar JSON** permite guardar una copia con suscripciones, playlists e historial. Los archivos JSON anteriores también se pueden importar.
+
+Toca una ficha de resultados para ver el programa y sus episodios antes de seguirlo. La búsqueda usa el catálogo de Apple Podcasts. Si un programa de Amazon Music tiene un RSS público, puedes añadirlo desde **RSS**.
+
+En Android, abre **Configuración → Novedades**, activa **Actualizar a diario**, elige una hora y guarda. Concede el permiso de notificaciones para recibir el recuento en un aviso silencioso que abre **Novedades**. La hora se interpreta en la zona del teléfono. Android puede retrasar la consulta por batería o falta de conexión.
 
 En web, la lectura directa de un RSS depende de que el editor permita peticiones desde otros orígenes. En la búsqueda por nombre, el sitio puede consultar los episodios disponibles en el catálogo como alternativa. Android puede leer feeds públicos HTTPS directamente.
 
@@ -38,7 +61,7 @@ En **Configuración → Widgets**, elige qué playlist quieres ver. Toca **Total
 
 En Android 0.31.2, los controles de reproducción del sistema incluyen los saltos de 30 segundos en ambas direcciones. En Samsung Galaxy, la Now bar de la pantalla de bloqueo decide cómo muestra los controles multimedia ofrecidos por la app.
 
-Los botones de episodio siguiente y anterior de la radio, el altavoz o los auriculares cambian de episodio. Si el mando ofrece controles específicos de avance y rebobinado, saltan 30 y 15 segundos respectivamente. Android pone la portada y la cola actual a disposición de los equipos que puedan mostrarlas.
+Desde Android 0.31.15, una pulsación de siguiente o anterior en el coche, el altavoz o los auriculares avanza o retrocede 30 segundos. Mantén pulsado alrededor de un segundo para cambiar de episodio si el mando comunica la duración o envía una pulsación larga. Si envía órdenes simples, cada orden salta 30 segundos. La selección directa de la cola sigue abriendo el episodio elegido. Android comparte la portada y la cola con equipos compatibles.
 
 Abre **Configuración → Bluetooth → Elige los dispositivos de reproducción automática**. Concede el permiso para dispositivos cercanos y activa solo los equipos que quieras usar. Android puede pedir que confirmes cada asociación. Al volver a conectar una salida elegida, Total Podcast intenta recuperar la cola y la posición anterior. Si todavía no hay una cola guardada, puede iniciar Global. El inicio está sujeto al permiso de Android y a que la aplicación obtenga el control del audio.
 

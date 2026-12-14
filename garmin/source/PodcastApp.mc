@@ -1,4 +1,6 @@
 import Toybox.Application;
+import Toybox.Background;
+import Toybox.System;
 import Toybox.Communications;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -62,20 +64,64 @@ function beginLink() as Void {
     startPodcastSync();
 }
 
+(:background)
+function autoEnabled() as Boolean {
+    return Storage.getValue("auto-sync") != false;
+}
+
+(:background)
+function autoDue() as Boolean {
+    if (!autoEnabled() || Storage.getValue("watch-key") == null || Storage.getValue("pair-code") != null) { return false; }
+    var last = Storage.getValue("last-attempt");
+    var now = Time.now().value();
+    return !(last instanceof Number) || last > now || now - last >= 3600;
+}
+
+(:background)
+class ChargeCheck extends System.ServiceDelegate {
+    function initialize() { ServiceDelegate.initialize(); }
+    function onTemporalEvent() as Void {
+        if (System.getSystemStats().charging && autoDue()) {
+            try {
+                Communications.startSync();
+            } catch (error) {
+                Storage.setValue("sync-summary", "Wi-Fi no disponible");
+            }
+        }
+        Background.exit(null);
+    }
+}
+
+function scheduleCheck() as Void {
+    try {
+        if (autoEnabled()) {
+            if (Background.getTemporalEventRegisteredTime() == null) {
+                Background.registerForTemporalEvent(new Time.Duration(900));
+            }
+        } else { Background.deleteTemporalEvent(); }
+    } catch (error) { Storage.setValue("sync-summary", "Sin temporizador"); }
+}
+
 function startPodcastSync() as Void {
+    Storage.setValue("manual-sync", Time.now().value());
     Storage.deleteValue("pair-error");
     try {
-        Communications.startSync();
+        Communications.startSync2({ :message => "Total Podcast · Correr" });
     } catch (error) {
+        Storage.deleteValue("manual-sync");
         Storage.setValue("pair-error", "No se pudo iniciar Wi-Fi");
         WatchUi.pushView(new WatchUi.Confirmation("Revisa el Wi-Fi"), new WatchUi.ConfirmationDelegate(), WatchUi.SLIDE_UP);
     }
 }
 
+(:background)
 class PodcastApp extends Application.AudioContentProviderApp {
     function initialize() { AudioContentProviderApp.initialize(); }
 
+    function getServiceDelegate() { return [new ChargeCheck()]; }
+
     function getPlaybackConfigurationView() {
+        scheduleCheck();
         return [getPlaylistsMenu(), new PlaylistMenuDelegate()];
     }
 
@@ -95,6 +141,9 @@ class PodcastApp extends Application.AudioContentProviderApp {
             menu.addItem(new WatchUi.MenuItem("Nuevo código", "El anterior ha caducado", :relink, {}));
         } else {
             menu.addItem(new WatchUi.MenuItem("Sincronizar", "Actualizar por Wi-Fi", :sync, {}));
+            menu.addItem(new WatchUi.MenuItem("Auto al cargar", autoEnabled() ? "Activada" : "Desactivada", :automatic, {}));
+            var summary = Storage.getValue("sync-summary");
+            menu.addItem(new WatchUi.MenuItem("Descargas", summary instanceof String ? summary : "Sin registro", :downloads, {}));
         }
 
         var lists = storedArray("watch-lists");
@@ -165,6 +214,28 @@ class PodcastMenuDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         if (id == :sync) {
             startPodcastSync();
+        } else if (id == :automatic) {
+            Storage.setValue("auto-sync", !autoEnabled());
+            scheduleCheck();
+            item.setSubLabel(autoEnabled() ? "Activada" : "Desactivada");
+            WatchUi.requestUpdate();
+        } else if (id == :downloads) {
+            var menu = new WatchUi.Menu2({ :title => "Descargas" });
+            var summary = Storage.getValue("sync-summary");
+            var stamp = Storage.getValue("last-attempt");
+            var when = "Sin intentos";
+            if (stamp instanceof Number) {
+                var info = Time.Gregorian.info(new Time.Moment(stamp), Time.FORMAT_SHORT);
+                when = info.day + "/" + info.month + " · " + info.hour + ":" + info.min.format("%02d");
+            }
+            menu.addItem(new WatchUi.MenuItem(summary instanceof String ? summary : "Sin registro", when, :info, {}));
+            var titles = storedArray("sync-titles");
+            for (var i = 0; i < titles.size(); i += 1) {
+                var status = Storage.getValue("sync-item-" + i);
+                menu.addItem(new WatchUi.MenuItem((i+1) + "/" + titles.size() + " " + titles[i],
+                    status instanceof String ? status : "Pendiente", :info, {}));
+            }
+            WatchUi.pushView(menu, new PodcastMenuDelegate(), WatchUi.SLIDE_LEFT);
         } else if (id == :relink) {
             WatchUi.pushView(new WatchUi.Confirmation("¿Generar otro código?"), new RelinkDelegate(), WatchUi.SLIDE_UP);
         } else if (id == :playlists) {
@@ -260,9 +331,26 @@ class PodcastSync extends Communications.SyncDelegate {
 
     function initialize() { SyncDelegate.initialize(); }
 
-    function isSyncNeeded() as Boolean { return true; }
+    private var _percent as Number = -1;
+    private var _newCount as Number = 0;
+
+    function isSyncNeeded() as Boolean {
+        var manual = Storage.getValue("manual-sync");
+        var now = Time.now().value();
+        if (manual instanceof Number && now >= manual && now - manual < 300) { return true; }
+        return System.getSystemStats().charging && autoDue();
+    }
+
+    private function recordItem(status as String) as Void {
+        if (_index < _episodes.size()) { Storage.setValue("sync-item-" + _index, status); }
+    }
 
     function onStartSync() as Void {
+        Storage.deleteValue("manual-sync");
+        Storage.setValue("last-attempt", Time.now().value());
+        Storage.setValue("sync-summary", "Consultando listas");
+        Storage.deleteValue("sync-titles");
+        _newCount = 0;
         _active = true;
         _index = 0;
         _targetIds = [];
@@ -281,12 +369,22 @@ class PodcastSync extends Communications.SyncDelegate {
 
     function onStopSync() as Void {
         _active = false;
+        Storage.setValue("sync-summary", "Cancelada · " + _index + "/" + _episodes.size());
         Communications.cancelAllRequests();
         Communications.notifySyncComplete(null);
     }
 
     private function finish(error as String or Null) as Void {
         _active = false;
+        if (error == null) {
+            Storage.setValue("sync-summary", _index + "/" + _episodes.size() + " · " + _newCount + " nuevos");
+        } else {
+            Storage.setValue("sync-summary", error);
+            if (_index < _episodes.size()) {
+                var previous = Storage.getValue("sync-item-" + _index);
+                recordItem((previous instanceof String ? previous + " · " : "") + error);
+            }
+        }
         if (_key == null && error != null) { Storage.setValue("pair-error", error); }
         if (error == null) { Communications.notifySyncProgress(100); }
         Communications.notifySyncComplete(error);
@@ -353,6 +451,12 @@ class PodcastSync extends Communications.SyncDelegate {
         _episodes = body["episodes"] as Array;
         _lists = body["lists"] as Array;
         _revision = body["revision"] as String;
+        var titles = [];
+        for (var t = 0; t < _episodes.size(); t += 1) {
+            titles.add(_episodes[t]["title"]);
+            Storage.deleteValue("sync-item-" + t);
+        }
+        Storage.setValue("sync-titles", titles);
         for (var index = 0; index < _episodes.size(); index += 1) {
             _targetIds.add(_episodes[index]["id"]);
         }
@@ -421,6 +525,7 @@ class PodcastSync extends Communications.SyncDelegate {
                 }
                 break;
             }
+            recordItem("Ya disponible");
             saveDownloaded(_episodes[_index], null);
             _index += 1;
         }
@@ -440,6 +545,9 @@ class PodcastSync extends Communications.SyncDelegate {
         if (fileFormat.equals("m4a")) { encoding = Media.ENCODING_M4A; }
         else if (fileFormat.equals("wav")) { encoding = Media.ENCODING_WAV; }
         Communications.notifySyncProgress(5 + (90 * _index / _episodes.size()));
+        _percent = -1;
+        Storage.setValue("sync-summary", "Audio " + (_index+1) + "/" + _episodes.size());
+        recordItem(_retriedAudio ? "Reintentando" : "Iniciando");
         _receivedBytes = 0;
         _expectedBytes = null;
         try {
@@ -523,11 +631,19 @@ class PodcastSync extends Communications.SyncDelegate {
 
     function onAudioProgress(bytes as Number, total as Number or Null) as Void {
         if (!_active) { return; }
+        if (total == null && (bytes / 5242880) > (_receivedBytes / 5242880)) {
+            recordItem((bytes / 1048576) + " MB");
+        }
         _receivedBytes = bytes;
         if (total != null && total > 0) {
             _expectedBytes = total;
             var fraction = bytes.toFloat() / total;
             if (fraction > 1.0) { fraction = 1.0; }
+            var percent = (fraction * 100).toNumber();
+            if (percent >= _percent + 5 || (percent == 100 && _percent != 100)) {
+                _percent = percent;
+                recordItem((_retriedAudio ? "Reintento · " : "") + percent + "% · " + (bytes / 1048576) + " MB");
+            }
             Communications.notifySyncProgress(5 + (90 * (_index + fraction) / _episodes.size()).toNumber());
         }
     }
@@ -568,6 +684,8 @@ class PodcastSync extends Communications.SyncDelegate {
             return;
         }
         saveDownloaded(_episodes[_index], body);
+        _newCount += 1;
+        recordItem((_retriedAudio ? "Listo tras reintento" : "Descargado") + (_receivedBytes > 0 ? " · " + (_receivedBytes / 1048576) + " MB" : ""));
         _index += 1;
         downloadNext();
     }

@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Total Podcast · Biblioteca</title>
   <link rel="icon" type="image/svg+xml" href="./total-podcast.svg">
-  <link rel="stylesheet" href="./style.css?v=38">
-  <script type="module" src="./app.js?v=49"></script>
+  <link rel="stylesheet" href="./style.css?v=47">
+  <script type="module" src="./app.js?v=59"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
@@ -18,9 +18,17 @@
   </div></header>
   <div class="wrap shell">
     <nav aria-label="Secciones de la biblioteca">
-      <button data-view="discover" data-glyph="⌕">Explorar</button>
-      <button data-view="news" data-glyph="◷">Novedades</button>
+      <div id="dock-player" role="group" aria-label="Reproductor" hidden>
+        <button id="dock-open" type="button" aria-controls="player" aria-label="Ampliar reproductor">
+          <img alt="" referrerpolicy="no-referrer" draggable="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17V6l10-2v11M10 17a3 3 0 1 1-3-3h3m10 1a3 3 0 1 1-3-3h3"/></svg>
+        </button>
+        <button id="dock-toggle" type="button" aria-label="Reproducir">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+        </button>
+      </div>
       <button aria-current="page" data-view="library" data-glyph="▥">Biblioteca</button>
+      <button data-view="news" data-glyph="◷">Novedades</button>
       <button data-view="playlists" data-glyph="☷">Playlists</button>
       <button data-view="downloads" data-glyph="⤓" id="downloads-nav" hidden>Descargas</button>
       <button data-view="settings" data-glyph="⚙">Configuración</button>
@@ -33,7 +41,18 @@
   </div>
   <aside id="player" aria-label="Reproductor" class="player" hidden><div class="wrap player-content">
     <button id="player-handle" type="button" aria-expanded="false" aria-label="Ampliar reproductor" title="Ampliar reproductor"></button>
-    <div class="player-heading"><img id="player-cover" alt="" referrerpolicy="no-referrer" hidden><div class="player-track"><strong id="player-title"></strong><div id="player-show" class="muted"></div></div><div class="player-toolbar">
+    <div class="player-heading">
+      <div id="player-pages">
+        <div id="player-slides">
+          <div id="player-art"><img id="player-cover" alt="" referrerpolicy="no-referrer" draggable="false" hidden></div>
+          <div id="player-description" role="region" aria-label="Descripción" tabindex="0"></div>
+        </div>
+        <div id="player-dots" role="group" aria-label="Contenido del reproductor">
+          <button type="button" aria-label="Portada" aria-controls="player-art" aria-pressed="true"></button>
+          <button type="button" aria-label="Descripción" aria-controls="player-description" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="player-track"><strong id="player-title"></strong><div id="player-show" class="muted"></div></div><div class="player-toolbar">
       <button id="player-expand" class="quiet compact-action" data-glyph="⌃" type="button" aria-expanded="false">Ampliar reproductor</button>
       <button id="player-close" class="quiet compact-action" data-glyph="×" type="button" aria-label="Cerrar" title="Cerrar">Cerrar</button></div></div>
     <audio id="player-audio" aria-label="Controles de reproducción" controls preload="metadata"></audio>

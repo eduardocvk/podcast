@@ -61,6 +61,7 @@ final class WidgetBridge {
                             .put("id", item.optString("id"))
                             .put("title", title.substring(0, Math.min(300, title.length())))
                             .put("podcast", podcast.substring(0, Math.min(300, podcast.length())))
+                            .put("speedFeed", item.optString("speedFeed", ""))
                             .put("artwork", item.optString("artwork", ""))
                             .put("resume", Math.max(0, item.optDouble("resume", 0)))
                             .put("resumeAt", item.optLong("resumeAt", 0)));
