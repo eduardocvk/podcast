@@ -211,11 +211,11 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
         }
     }
 }
-@Composable internal fun Play(e:Ep,queue:List<Ep>,id:String?,size:Int=40) {
+@Composable internal fun Play(e:Ep,queue:List<Ep>,id:String?,size:Int=40,offline:Boolean=false) {
     val s=ui.s
     val current=s.now.episode?.key==e.key
     val pause=current && s.now.playing
-    Tool(if(pause)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,if(pause)"Pausar" else "Reproducir",current,size=size) { s.play(queue,e,id) }
+    Tool(if(pause)Icons.Rounded.Pause else Icons.Rounded.PlayArrow,if(pause)"Pausar" else "Reproducir",current,size=size) { s.play(queue,e,id,offline) }
 }
 @Composable internal fun Description(e:Ep) {
     val s=ui.s
@@ -372,10 +372,12 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
         if(ep!=null) {
             Row(Modifier.clip(CircleShape).background(mint).pointerInput(ep.key) {
                 detectVerticalDragGestures { _,delta -> if(delta< -4 && s.now.episode!=null)u.full=true }
-            }.padding(4.dp),verticalAlignment=Alignment.CenterVertically) {
+            }.padding(start=4.dp,end=7.dp,top=4.dp,bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                 Art(ep.art,Modifier.size(35.dp).clickable { if(now.episode==null) s.play(listOf(ep),ep);u.full=true },true)
-                Tool(if(now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,if(now.playing)"Pausar" else "Reproducir",true,size=34) {
+                Box(Modifier.size(38.dp).clip(CircleShape).clickable {
                     if(now.episode==null) s.play(listOf(ep),ep) else s.playback.toggle()
+                },contentAlignment=Alignment.Center) {
+                    Icon(if(now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,if(now.playing)"Pausar" else "Reproducir",Modifier.size(22.dp),tint=MaterialTheme.colorScheme.background)
                 }
             }
         }

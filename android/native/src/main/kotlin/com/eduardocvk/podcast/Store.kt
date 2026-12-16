@@ -20,6 +20,21 @@ internal data class FileItem(val episode:Ep,val id:String,val state:String,val b
 internal data class Playing(val episode:Ep?=null,val playing:Boolean=false,val position:Double=0.0,val length:Double=0.0,
                             val speed:Float=1f,val next:Ep?=null,val loading:Boolean=false,val error:String="")
 
+internal fun Library.resumeList(key:String,preferred:String?):Playlist? =
+    lists.filter { l -> l.entries.any { it.key==key } }.minByOrNull {
+        when { it.id==preferred -> 0; it.global -> 1; else -> 2 }
+    }
+
+internal fun Library.audioItems(entries:List<Ep>,id:String?,offline:Boolean):List<JSONObject> {
+    val h=progress
+    return entries.map { item ->
+        val record=h[item.key]
+        item.json(false).put("resume",if(record?.complete==false) record.position else 0.0)
+            .put("speedFeed",item.feed).put("playlistId",id).put("offlineOnly",offline)
+            .put("download",EpisodeDownloads.sha256(item.key))
+    }
+}
+
 internal class Store private constructor(val app:Context) {
     companion object {
         private var instance: Store?=null
@@ -101,7 +116,21 @@ internal class Store private constructor(val app:Context) {
     }
     fun change(next:Library,ack:String?=null,send:Boolean=true) {
         check(ready)
+        val previous=library
         library=next
+        if(previous.lists!=next.lists) {
+            PlaybackService.widgetSession()?.let { session ->
+                val playing=session.widgetQueue()[session.queueIndex()]
+                val id=playing.str("playlistId")
+                val list=next.lists.find { it.id==id }
+                if(list!=null && previous.lists.find { it.id==id }?.entries!=list.entries) {
+                    val entries=if(playing.optBoolean("offlineOnly")) list.entries.filter { item ->
+                        item.local || files.any { it.ready && it.episode.key==item.key }
+                    } else list.entries
+                    revise(session,entries,playing.str("key"),id,playing.optBoolean("offlineOnly"))
+                }
+            }
+        }
         save(ack)
         if(send && linked.isNotBlank() && scheduled?.isActive!=true) scheduled=task {
             delay(3000)
@@ -168,18 +197,28 @@ internal class Store private constructor(val app:Context) {
             }
         } finally { refreshing=false }
     }
-    fun play(queue:List<Ep>,e:Ep,playlist:String?=null) {
-        if(now.episode?.key==e.key) { playback.toggle(); return }
-        val h=library.progress
+    private fun revise(session:PlaybackService,entries:List<Ep>,key:String,id:String,offline:Boolean) {
+        val at=entries.indexOfFirst { it.key==key }
+        if(at<0) return
+        val old=session.widgetQueue()
+        if(old.size==entries.size && old.indices.all { old[it].str("key")==entries[it].key }
+            && old[at].str("playlistId")==id && old[at].optBoolean("offlineOnly")==offline) return
+        session.reviseQueue(library.audioItems(entries,id,offline),at)
+    }
+    fun play(queue:List<Ep>,e:Ep,playlist:String?=null,offline:Boolean=false) {
+        if(now.episode?.key==e.key) {
+            if(playlist!=null) PlaybackService.widgetSession()?.let { revise(it,queue,e.key,playlist,offline) }
+            playback.toggle()
+            return
+        }
+        val snapshot=library
+        val source=if(!offline && playlist==null && queue.size==1) snapshot.resumeList(e.key,prefs.getString("lastList",null)) else null
+        val entries=source?.entries ?: queue
+        val id=source?.id ?: playlist
         task {
-            val payload=withContext(Dispatchers.Default) {
-                JSONArray(queue.map { item ->
-                    val record=h[item.key]
-                    item.json(false).put("resume",if(record?.complete==false) record.position else 0.0)
-                        .put("speedFeed",item.feed).put("playlistId",playlist).put("download",EpisodeDownloads.sha256(item.key))
-                }).toString()
-            }
-            check(playback.load(payload,queue.indexOfFirst { it.key==e.key },rates.optDouble(e.feed,rate.toDouble()).toFloat())) { "No se pudo iniciar el audio." }
+            val payload=withContext(Dispatchers.Default) { JSONArray(snapshot.audioItems(entries,id,offline)).toString() }
+            check(playback.load(payload,entries.indexOfFirst { it.key==e.key },rates.optDouble(e.feed,rate.toDouble()).toFloat())) { "No se pudo iniciar el audio." }
+            prefs.edit().putString("lastList",id).apply()
         }
     }
     fun speed(value:Float,feed:String?=null) {

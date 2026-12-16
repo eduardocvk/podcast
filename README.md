@@ -4,9 +4,11 @@ El objetivo es preparar varias listas de podcasts en Android o la web, elegir cu
 
 Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de continuidad](CONTINUIDAD.md) y el [estado de las funciones](FUNCIONES.md).
 
-## Total Podcast Native 0.1.0
+## Total Podcast Native 0.1.1
 
 Variante para probar en paralelo con Total Podcast y Lab. Se identifica por el icono azul y el paquete `com.eduardocvk.podcast.nativeapp`. Las pantallas están en Kotlin y Jetpack Compose, los datos se guardan en SQLite y el audio usa Media3 ExoPlayer. Reutiliza el servicio, los widgets y las integraciones Android. No carga la interfaz de `docs/`.
+
+Si ya tienes Native 0.1.0, instala la actualización encima y conserva los datos. No repitas la importación. Para una primera instalación, sigue estos pasos.
 
 1. En la app habitual, abre Configuración → Importar y exportar → Importar o exportar JSON → Exportar biblioteca. Conserva la copia en un lugar privado.
 2. Instala Native sin desinstalar la anterior. En su primera pantalla pulsa **Importar biblioteca JSON** y elige esa copia. Importar sustituye solo la biblioteca de Native.

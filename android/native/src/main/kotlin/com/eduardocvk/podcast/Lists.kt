@@ -40,6 +40,14 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
+internal data class ListDrag(val key:String,val from:Int,val to:Int,val height:Int,val dy:Float=0f) {
+    fun shift(index:Int)=when {
+        index>from && index<=to -> -height
+        index<from && index>=to -> height
+        else -> 0
+    }
+}
+
 @Composable internal fun Lists() {
     val u=ui
     val s=u.s
@@ -50,6 +58,9 @@ import kotlin.math.*
     val visible=list.entries.filter { !offline || it.key in ready || it.local }
     val state=rememberLazyListState()
     LaunchedEffect(list.id,offline) { u.listId=list.id;state.scrollToItem(0);u.chosen=emptySet() }
+    var drag by remember(list.id,offline) { mutableStateOf<ListDrag?>(null) }
+    val keys=remember(visible) { visible.map { it.key } }
+    LaunchedEffect(keys) { drag=null }
     val total=visible.sumOf { it.duration }
     fun manage()=u.show(list.name) {
         Option("Nueva playlist",Icons.Rounded.Add) {
@@ -100,7 +111,8 @@ import kotlin.math.*
                 Tool(Icons.Rounded.Close,"Cancelar") {u.chosen=emptySet()}
             } else {
                 Column(Modifier.weight(1f)) {
-                    Caption(visible.size.toString()+" episodios · "+clock(total)+if(visible.any { it.duration<=0 })" +" else "")
+                    if(drag!=null) Caption("Posición "+(drag!!.to+1)+" de "+visible.size,true)
+                    else Caption(visible.size.toString()+" episodios · "+clock(total)+if(visible.any { it.duration<=0 })" +" else "")
                 }
                 Tool(Icons.Rounded.Add,"Gestionar playlist") { manage() }
                 Tool(Icons.Rounded.SwapVert,"Ordenar episodios",enabled=list.entries.size>1) { sort() }
@@ -121,21 +133,25 @@ import kotlin.math.*
         }
         if(visible.isEmpty()) Caption(if(offline)"No hay episodios descargados." else "Añade episodios desde Biblioteca o Novedades.")
         LazyColumn(state=state,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            items(visible,key={it.key}) { e ->
+            itemsIndexed(visible,key={_,e->e.key}) { index,e ->
                 val selected=e.key in u.chosen
                 val active=s.now.episode?.key==e.key
                 val record=s.library.progress[e.key]
                 var x by remember { mutableFloatStateOf(0f) }
-                var y by remember { mutableFloatStateOf(0f) }
+                val moving=drag?.key==e.key
+                val shift by animateIntAsState(drag?.shift(index) ?: 0,
+                    animationSpec=if(drag==null) snap() else tween(145),label="Hueco de la playlist")
+                val y=if(moving) drag?.dy ?: 0f else shift.toFloat()
                 val currentList by rememberUpdatedState(list)
                 fun select() {u.chosen=if(selected)u.chosen-e.key else u.chosen+e.key}
-                Box(Modifier.fillMaxWidth().zIndex(if(y==0f)0f else 2f)) {
+                Box(Modifier.fillMaxWidth().zIndex(if(moving)2f else 0f)) {
                     if(x!=0f) Box(Modifier.matchParentSize().background(if(x<0) Color(0xFFB03843) else live,round).padding(14.dp),
                         contentAlignment=if(x<0)Alignment.CenterEnd else Alignment.CenterStart) {
                         Text(if(x<0)"Quitar de Global" else "A Correr →",color=if(x<0)Color.White else mint,fontWeight=FontWeight.Bold)
                     }
                     Column(Modifier.fillMaxWidth().offset { IntOffset(x.roundToInt(),y.roundToInt()) }
-                        .clip(round).background(if(active || selected) live else soft)
+                        .then(if(moving) Modifier.shadow(8.dp,round).border(2.dp,mint,round) else Modifier)
+                        .clip(round).background(if(active || selected || moving) live else soft)
                         .pointerInput(e.key,list.global,u.chosen.isEmpty()) {
                             if(!list.global || u.chosen.isNotEmpty()) return@pointerInput
                             detectHorizontalDragGestures(onDragCancel={x=0f},onDragEnd={
@@ -156,26 +172,33 @@ import kotlin.math.*
                         Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                             if(selected) Icon(Icons.Rounded.Check,"Seleccionado",Modifier.size(20.dp),tint=mint)
                             else Icon(Icons.Rounded.DragIndicator,"Reordenar",Modifier.width(20.dp).height(48.dp)
-                                .pointerInput(e.key,offline) {
-                                    detectVerticalDragGestures(onDragCancel={y=0f},onDragEnd={
-                                        val rows=state.layoutInfo.visibleItemsInfo
-                                        val original=rows.find { it.key==e.key }
-                                        if(original!=null) {
-                                            val dest=rows.minByOrNull { abs(it.offset-original.offset-y) }?.key
-                                            val fresh=currentList
-                                            val index=fresh.entries.indexOfFirst { it.key==dest }
-                                            if(index>=0 && dest!=e.key) {
-                                                val reordered=fresh.entries.toMutableList()
-                                                val from=reordered.indexOfFirst { it.key==e.key }
-                                                if(from>=0) {
-                                                    reordered.add(index,reordered.removeAt(from))
-                                                    s.task {s.updateList(fresh.copy(entries=reordered))}
-                                                }
-                                            }
+                                .pointerInput(e.key,keys,list.id,offline) {
+                                    detectVerticalDragGestures(onDragStart={
+                                        val layout=state.layoutInfo
+                                        val origin=layout.visibleItemsInfo.find { it.key==e.key }
+                                        if(origin!=null) drag=ListDrag(e.key,index,index,origin.size+layout.mainAxisItemSpacing)
+                                    },onDragCancel={drag=null},onDragEnd={
+                                        val target=drag?.let { keys.getOrNull(it.to) }
+                                        drag=null
+                                        val fresh=currentList
+                                        val reordered=fresh.entries.toMutableList()
+                                        val from=reordered.indexOfFirst { it.key==e.key }
+                                        val to=reordered.indexOfFirst { it.key==target }
+                                        if(from>=0 && to>=0 && from!=to) {
+                                            reordered.add(to,reordered.removeAt(from))
+                                            s.task {s.updateList(fresh.copy(entries=reordered))}
                                         }
-                                        y=0f
-                                    }) { change,delta -> change.consume();y+=delta }
-                                },tint=dim)
+                                    }) { change,delta ->
+                                        change.consume()
+                                        val d=drag ?: return@detectVerticalDragGestures
+                                        val rows=state.layoutInfo.visibleItemsInfo
+                                        val origin=rows.find { it.key==e.key } ?: return@detectVerticalDragGestures
+                                        val dy=d.dy+delta
+                                        val center=origin.offset+origin.size/2f+dy
+                                        val dest=rows.minByOrNull { abs(it.offset+it.size/2f-center) } ?: origin
+                                        drag=d.copy(to=dest.index,dy=dy)
+                                    }
+                                },tint=if(moving)mint else dim)
                             Art(e.art,Modifier.size(if(active)59.dp else 52.dp))
                             Column(Modifier.weight(1f)) {
                                 if(active) Caption(if(s.now.playing)"▥  En reproducción" else "En pausa",true)
@@ -191,7 +214,7 @@ import kotlin.math.*
                                     when {record?.complete==true -> " · ✓ Escuchado";(record?.position ?: 0.0)>0 -> " · "+clock(record!!.position.toInt());else->""})
                             }
                             if(u.chosen.isEmpty()) {
-                                Play(e,visible,list.id,if(active)42 else 36)
+                                Play(e,visible,list.id,if(active)42 else 36,offline)
                                 Icon(Icons.Rounded.MoreVert,"Opciones de "+e.title,Modifier.width(23.dp).height(42.dp).clickable {u.options(e,list)})
                             }
                         }
@@ -271,7 +294,7 @@ private fun mb(n:Long)="%.1f MB".format(java.util.Locale("es"),n/1048576.0)
                         }
                     }
                     when(f.state) {
-                        "ready" -> Play(e,listOf(e),null,36)
+                        "ready" -> Play(e,rows.filter { it.ready }.map { it.episode },null,36,true)
                         "error" -> Tool(Icons.Rounded.Refresh,"Reintentar") {s.task {s.download(e)}}
                         "paused" -> Tool(Icons.Rounded.PlayArrow,"Reanudar") {s.task {s.pause(f)}}
                         else -> Tool(Icons.Rounded.Pause,"Pausar") {

@@ -292,6 +292,24 @@ public final class PlaybackService extends Service {
         return instance != null && instance.episode != null && !instance.closing ? instance : null;
     }
 
+    // Native can edit the playlist while the current player keeps its buffer and position.
+    void reviseQueue(List<JSONObject> entries, int current) {
+        if (episode == null || finished || current < 0 || current >= entries.size()) return;
+        JSONObject replacement = entries.get(current);
+        if (!episode.optString("key").equals(replacement.optString("key"))) return;
+        clearPreload();
+        queue = new ArrayList<>(entries);
+        index = current;
+        episode = replacement;
+        try { episode.put("resume", position / 1000.0); }
+        catch (JSONException impossible) { throw new IllegalStateException(impossible); }
+        PlaybackResume.queue(this, queue, index, speed);
+        mediaQueueFrom = mediaQueueTo = 0;
+        publishQueue();
+        publish();
+        if (phase == PlaybackState.STATE_PLAYING) timer.postDelayed(preloadNext, 250);
+    }
+
     int queueIndex() { return index; }
     List<JSONObject> widgetQueue() { return java.util.Collections.unmodifiableList(queue); }
     float currentSpeed() { return speed; }

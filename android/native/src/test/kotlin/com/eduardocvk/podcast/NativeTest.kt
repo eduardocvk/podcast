@@ -2,6 +2,7 @@ package com.eduardocvk.podcast
 
 import android.os.Looper
 import android.view.View
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.app.Application
 import android.graphics.Bitmap
@@ -88,6 +89,58 @@ class NativeTest {
             assertEquals(source,db.read())
         }
     }
+    private val two=ep.copy(key=episodeKey(feed,"two"),title="Segundo episodio",audio="https://example.test/2.mp3")
+    private val three=ep.copy(key=episodeKey(feed,"three"),title="Tercer episodio",audio="https://example.test/3.mp3")
+    @Test fun resumeKeepsSourceAndOrder() {
+        val running=Playlist("Correr","run",listOf(two,ep,three))
+        val db=source.copy(lists=listOf(running,list))
+        assertEquals(list,db.resumeList(ep.key,null))
+        val selected=db.resumeList(ep.key,"run")!!
+        val queue=db.audioItems(selected.entries,selected.id,false)
+        assertEquals(listOf(two.key,ep.key,three.key),queue.map { it.str("key") })
+        assertEquals(123.25,queue[1].getDouble("resume"),0.001)
+        assertEquals("run",queue[2].getString("playlistId"))
+        assertNull(db.resumeList("absent","run"))
+    }
+    @Test fun dragMovesOnlyInterveningRows() {
+        val drag=ListDrag(ep.key,0,2,91)
+        assertEquals(listOf(0,-91,-91,0),(0..3).map(drag::shift))
+        assertEquals(listOf(0,91,91,0),(0..3).map(drag.copy(from=3,to=1)::shift))
+        assertEquals(0,drag.copy(to=0).shift(1))
+    }
+    @Test fun endUsesUpdatedQueue() {
+        val controller=Robolectric.buildService(PlaybackService::class.java).create()
+        val service=controller.get()
+        fun field(name:String)=PlaybackService::class.java.getDeclaredField(name).apply { isAccessible=true }
+        fun set(name:String,value:Any)=field(name).set(service,value)
+        val listener=field("events").get(service) as EpisodePlayer.Listener
+        val initial=source.audioItems(listOf(ep,two,three),list.id,false)
+        val player=ExoEpisodePlayer(service,listener)
+        try {
+            set("episode",initial.first())
+            set("queue",initial)
+            set("index",0)
+            set("player",player)
+            set("prepared",true)
+            set("position",1000L)
+            val revised=source.audioItems(listOf(two,ep,three),list.id,false)
+            service.reviseQueue(revised,1)
+            assertSame(player,field("player").get(service))
+            assertEquals(1000L,field("position").get(service))
+            val warm=ExoEpisodePlayer(service,listener)
+            set("preloadedPlayer",warm)
+            set("preloadedEpisode",revised.last())
+            listener.ended(player)
+            assertSame(warm,field("player").get(service))
+            assertEquals(2,service.queueIndex())
+            assertEquals(three.key,JSONObject(PlaybackService.state).getJSONObject("episode").str("key"))
+            assertTrue(service.isPlaying)
+            set("prepared",true)
+            listener.ended(warm)
+            assertFalse(service.isPlaying)
+            assertEquals(2,service.queueIndex())
+        } finally { controller.destroy() }
+    }
     @Test fun activityAndScreens() {
         val controller=Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity=controller.get()
@@ -101,7 +154,7 @@ class NativeTest {
         assertTrue(store.error,store.ready)
         assertEquals("com.eduardocvk.podcast.nativeapp",activity.packageName)
         assertEquals("Total Podcast Native",activity.getString(R.string.app_name))
-        store.change(source.defaults(),send=false)
+        store.change(source.copy(lists=listOf(list.copy(entries=listOf(ep,two,three)))).defaults(),send=false)
         store.prefs.edit().putLong("last",System.currentTimeMillis()).apply()
         val u=Ui(store)
         store.now=Playing(ep,true,2016.0,3120.0,1.2f)
@@ -118,6 +171,23 @@ class NativeTest {
             assertTrue(root.childCount>0)
             val bitmap=Bitmap.createBitmap(390,844,Bitmap.Config.ARGB_8888)
             root.draw(Canvas(bitmap))
+            if(page=="Lists") {
+                val down=android.os.SystemClock.uptimeMillis()
+                fun touch(action:Int,y:Float) {
+                    val motion=MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,25f,y,0)
+                    root.dispatchTouchEvent(motion)
+                    motion.recycle()
+                    tick()
+                }
+                touch(MotionEvent.ACTION_DOWN,162f)
+                for(i in 1..6) touch(MotionEvent.ACTION_MOVE,162f+16*i)
+                repeat(4) { tick() }
+                val during=Bitmap.createBitmap(390,844,Bitmap.Config.ARGB_8888)
+                root.draw(Canvas(during))
+                File(output,"Drag.png").outputStream().use { during.compress(Bitmap.CompressFormat.PNG,100,it) }
+                touch(MotionEvent.ACTION_UP,258f)
+                assertEquals(listOf(two.key,ep.key,three.key),store.library.lists.first { it.global }.entries.map { it.key })
+            }
             File(output,page+".png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
         }
         controller.pause().stop().destroy()
