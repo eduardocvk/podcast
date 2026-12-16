@@ -11,7 +11,7 @@ function time(seconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
 }
 
-export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDuration = () => {}, onFinished = () => {}, presentEpisode = episode => episode, libraryVersion = () => null) {
+export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDuration = () => {}, onFinished = () => {}, presentEpisode = episode => episode, libraryVersion = () => null, onNext = () => {}) {
   const get = id => document.getElementById(id);
   const panel = get('player');
   const controls = get('native-player');
@@ -24,7 +24,13 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
   let pending = false;
   let manualSeek = false;
   let presentationKey, lastLibrary, reportedDuration, lastPlaying;
-  let lastState;
+  let lastState, nextSignature;
+  function showTime(position, duration) {
+    clock.textContent = time(position) + ' / ' + time(duration);
+    get('player-elapsed').textContent = time(position);
+    get('player-remaining').textContent = duration > 0 ? '−' + time(Math.max(0, duration - position)) : '—';
+    panel.style?.setProperty('--played', (duration ? Math.min(100, 100 * position / duration) : 0) + '%');
+  }
   function resetView() {
     presentationKey = lastLibrary = reportedDuration = lastPlaying = lastState = undefined;
     manualSeek = false;
@@ -92,6 +98,11 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
       return;
     }
     pending = false;
+    const next = JSON.stringify(state.next);
+    if (next !== nextSignature || changed) {
+      nextSignature = next;
+      onNext(state.next);
+    }
     if (state.speed && Number(speed.value) !== playbackSpeed(state.speed)) showRate(speed, state.speed);
     const { key, title, podcast, artwork, showArtwork, audio } = state.episode;
     const signature = JSON.stringify([key, title, podcast, artwork, showArtwork, audio, state.offline]);
@@ -113,12 +124,11 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
     }
     toggle.disabled = false;
     seek.disabled = !state.duration || state.loading;
-    panel.style?.setProperty('--played', (state.duration ? Math.min(100, 100 * state.position / state.duration) : 0) + '%');
     if (!manualSeek) {
       seek.max = state.duration || 0;
       seek.value = state.position;
       seek.setAttribute('aria-valuetext', `${time(state.position)} de ${time(state.duration)}`);
-      clock.textContent = `${time(state.position)} / ${time(state.duration)}`;
+      showTime(state.position, state.duration);
     }
     const message = state.error || (state.loading ? 'Cargando audio…' : '');
     if (error.textContent !== message) error.textContent = message;
@@ -156,7 +166,9 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
     toggle.disabled = true;
     seek.disabled = true;
     seek.value = 0;
-    clock.textContent = '0:00 / 0:00';
+    showTime(0, 0);
+    nextSignature = undefined;
+    onNext(null);
     error.textContent = 'Cargando audio…';
     error.hidden = false;
   }
@@ -178,7 +190,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
   seek.oninput = () => {
     manualSeek = true;
     seek.setAttribute('aria-valuetext', `${time(seek.value)} de ${time(seek.max)}`);
-    clock.textContent = `${time(seek.value)} / ${time(seek.max)}`;
+    showTime(Number(seek.value), Number(seek.max));
   };
   seek.onchange = () => {
     bridge.seek(Number(seek.value));

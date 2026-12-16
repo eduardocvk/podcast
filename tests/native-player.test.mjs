@@ -155,3 +155,17 @@ test('usa la velocidad del programa sin sobrescribirla al cambiar un episodio y 
   player.play([episode]);
   assert.equal(fixture.calls.at(-1)[3],1.6);
 });
+
+test('actualiza el tiempo restante y retira el siguiente episodio al final de la cola', () => {
+  const fixture = setup();
+  const next = [];
+  fixture.setState({ episode: first, next: second, position: 15, duration: 95, playing: true });
+  createNativePlayer(fixture.bridge, () => {}, () => null, undefined, undefined, undefined, undefined,
+    episode => next.push(episode?.key));
+  assert.equal(fixture.get('player-elapsed').textContent, '0:15');
+  assert.equal(fixture.get('player-remaining').textContent, '−1:20');
+  fixture.setState({ episode: second, position: 0, duration: 0, playing: false });
+  fixture.tick();
+  assert.equal(fixture.get('player-remaining').textContent, '—');
+  assert.deepEqual(next, ['second', undefined]);
+});

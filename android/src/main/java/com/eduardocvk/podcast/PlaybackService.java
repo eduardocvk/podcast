@@ -303,6 +303,15 @@ public final class PlaybackService extends Service {
         else playQueueItem(target);
     }
 
+    private JSONObject nextEpisode() {
+        return episode != null && queue != null && index + 1 < queue.size() ? queue.get(index + 1) : null;
+    }
+
+    void playNextIfCurrent(String key) {
+        JSONObject next = nextEpisode();
+        if (next != null && next.optString("key").equals(key)) playQueueItem(index + 1);
+    }
+
     private void playQueueItem(int target) {
         if (queue == null || target < 0 || target >= queue.size()) return;
         if (target == index) { play(); return; }
@@ -701,7 +710,10 @@ public final class PlaybackService extends Service {
                 .addCustomAction(SYSTEM_FORWARD, getString(R.string.system_forward_30), R.drawable.ic_forward_30)
                 .setState(phase, position, phase == PlaybackState.STATE_PLAYING ? speed : 0).build());
         try {
-            state = new JSONObject().put("episode", episode).put("position", position / 1000.0)
+            JSONObject next = nextEpisode();
+            JSONObject preview = next == null ? null : new JSONObject(next,
+                    new String[]{"key", "title", "podcast", "duration", "artwork", "showArtwork", "audio"});
+            state = new JSONObject().put("next", preview).put("episode", episode).put("position", position / 1000.0)
                     .put("duration", duration / 1000.0).put("playing", phase == PlaybackState.STATE_PLAYING || wantsPlay)
                     .put("loading", phase == PlaybackState.STATE_BUFFERING).put("offline", offline)
                     .put("speed", speed).put("error", error).toString();

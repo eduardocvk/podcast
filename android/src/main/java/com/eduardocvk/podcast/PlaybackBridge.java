@@ -45,6 +45,9 @@ class PlaybackBridge {
 
     @JavascriptInterface public String statistics() { return ListeningLog.get(context).read(); }
     @JavascriptInterface public String state() { return PlaybackService.state; }
+    @JavascriptInterface public void playNext(String key) {
+        main.post(() -> PlaybackService.control(service -> service.playNextIfCurrent(key)));
+    }
     @JavascriptInterface public void toggle() { main.post(() -> PlaybackService.control(PlaybackService::toggle)); }
     @JavascriptInterface public void close(boolean save) { main.post(() -> PlaybackService.close(save)); }
     @JavascriptInterface public void skip(int seconds) { main.post(() -> PlaybackService.control(service -> service.skip(seconds))); }

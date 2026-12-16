@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.44.0. Reproductor a pantalla completa con portada y descripción, barra de posición con tiempos transcurrido y restante, velocidad, saltos de 30 segundos, cola y acceso directo al siguiente episodio. Vista horizontal a dos columnas.
+
 Android 0.43.1. Los widgets de playlist y reproducción, sus filas y los paneles de velocidad y cola siguen el tema elegido en la app.
 
 Android 0.43.0. El widget de reproducción cambia entre compacto y ampliado al redimensionarlo. Ambos tienen portada pulsable, controles de reproducción, saltos de 30 segundos, progreso y tiempo restante. El ampliado añade tiempo transcurrido y paneles para elegir episodio de la cola y ajustar la velocidad de la sesión entre 0,5× y 2× en pasos de 0,1×.

@@ -1,7 +1,7 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=25';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=20';
-import { createNativePlayer } from './native-player.js?v=21';
+import { createNativePlayer } from './native-player.js?v=22';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=6';
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=10';
 import { mergeDailyNews, smartKey, smartSettings, smartDownloads } from './daily-news.js?v=3';
@@ -58,7 +58,7 @@ setupPlayerPages();
 
 const player = nativePlayback
   ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio,
-    (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)), removeFinishedEpisodes, episodePresentation, () => library)
+    (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)), removeFinishedEpisodes, episodePresentation, () => library, showNextEpisode)
   : createPlayer(onListeningChange, playbackAudio, rememberDuration, finishBrowserEpisodes);
 
 function finishBrowserEpisodes(records) {
@@ -2088,17 +2088,19 @@ function playbackLab(bridge) {
   return panel;
 }
 
+function toggleTheme() {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('podcast-theme', theme);
+  window.PodcastWidgets?.setTheme?.(theme);
+  if (ui.view === 'settings') render();
+}
+
 function settingsView() {
   const state = sync.status();
   const controls = element('div', undefined, 'tools');
   const display = element('section', undefined, 'surface stack');
-  const theme = button(document.documentElement.dataset.theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro', () => {
-    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('podcast-theme', theme);
-    window.PodcastWidgets?.setTheme?.(theme);
-    render();
-  });
+  const theme = button(document.documentElement.dataset.theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro', toggleTheme);
   display.append(element('h2', 'Visualización'), theme);
   const intro = element('p', state.code ? 'Las suscripciones, las playlists y el progreso se sincronizan con los dispositivos vinculados. Las descargas se quedan en cada móvil.' : 'Vincula Android y la web para compartir las suscripciones, las playlists y el progreso de escucha.');
   const status = element('p', state.code ? syncStatus(state) : '', 'muted');
@@ -2218,8 +2220,35 @@ $('section-back').onclick = () => changeView(ui.view === 'watch' || listeningDet
 addIcon($('section-back'), '←');
 if (window.PodcastPlayback?.load) {
   $('native-transport').prepend($('player-back'));
-  $('native-transport').append($('player-forward'), $('player-speed-open'));
+  const transport = $('native-transport');
+  transport.prepend($('player-speed-open'));
+  transport.append($('player-forward'), $('player-queue'));
+  $('player-brand').append($('player-floating'));
+  $('player-theme').onclick = toggleTheme;
+  $('player-queue').onclick = () => window.PodcastNavigation.showQueue();
+  $('player-queue').hidden = !window.PodcastNavigation?.showQueue;
+  for (const id of ['player-back', 'player-forward']) {
+    $(id).innerHTML = '<svg class="control-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 11.5A8.5 8.5 0 1 1 6 18M3.5 5.5v6h6"/></svg>';
+  }
+  document.querySelector('.player-track').append($('player-clock'));
 }
+function showNextEpisode(episode) {
+  const button = $('player-next');
+  button.hidden = !episode || !window.PodcastPlayback.playNext;
+  if (button.hidden) return;
+  const next = episodePresentation(episode);
+  const duration = episodeDuration(next);
+  button.querySelector('small').textContent = 'A continuación' + (duration ? ' · ' + durationLabel(duration) : '');
+  button.querySelector('b').textContent = next.title;
+  const image = button.querySelector('img');
+  const src = artworkUrl(next.artwork) || artworkUrl(next.showArtwork);
+  image.hidden = !src;
+  image.onerror = () => { image.hidden = true; };
+  if (src) image.src = src;
+  else image.removeAttribute('src');
+  button.onclick = () => window.PodcastPlayback.playNext(next.key);
+}
+
 function setupPlayerPages() {
   const slides = $('player-slides');
   const description = $('player-description');
@@ -2316,7 +2345,7 @@ speedInput.addEventListener('ratechange', displaySpeed);
 const speedDialog = $('player-speed-dialog');
 function displaySpeed() {
   const rate = playbackSpeed(speedInput.value);
-  const text = rate.toFixed(1) + '×';
+  const text = rate.toFixed(1).replace('.', ',') + '×';
   $('player-speed-open').textContent = text;
   $('player-speed-open').setAttribute('aria-label', 'Velocidad de reproducción: ' + text);
   $('player-speed-value').textContent = text;

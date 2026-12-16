@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Total Podcast · Biblioteca</title>
   <link rel="icon" type="image/svg+xml" href="./total-podcast.svg">
-  <link rel="stylesheet" href="./style.css?v=48">
-  <script type="module" src="./app.js?v=63"></script>
+  <link rel="stylesheet" href="./style.css?v=49">
+  <script type="module" src="./app.js?v=64"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
@@ -44,6 +44,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor"/></svg>
     </button>
     <button id="player-handle" type="button" aria-expanded="false" aria-label="Ampliar reproductor" title="Ampliar reproductor"></button>
+    <div id="player-brand"><button type="button" id="player-theme" aria-label="Cambiar tema"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 12a5 5 0 1 1 10 0 5 5 0 1 1-10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6"/></svg>Total Podcast
+    </div>
     <div class="player-heading">
       <div id="player-pages">
         <div id="player-slides">
@@ -55,16 +58,20 @@
           <button type="button" aria-label="Descripción" aria-controls="player-description" aria-pressed="false"></button>
         </div>
       </div>
-      <div class="player-track"><strong id="player-title"></strong><div id="player-show" class="muted"></div></div><div class="player-toolbar">
+      <div class="player-track"><strong id="player-title"></strong><div id="player-show-line"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6"/></svg><div id="player-show" class="muted"></div></div></div><div class="player-toolbar">
       <button id="player-expand" class="quiet compact-action" data-glyph="⌃" type="button" aria-expanded="false">Ampliar reproductor</button>
       <button id="player-close" class="quiet compact-action" data-glyph="×" type="button" aria-label="Cerrar" title="Cerrar">Cerrar</button></div></div>
     <audio id="player-audio" aria-label="Controles de reproducción" controls preload="metadata"></audio>
     <div id="native-player" class="native-player" hidden>
       <div id="native-transport" class="native-transport"><button id="native-player-toggle" class="quiet compact-action" data-glyph="▶" type="button">Reproducir</button></div>
+      <div id="player-clock"><span id="player-elapsed"></span>
       <input id="native-player-position" type="range" min="0" max="0" step="1" value="0" aria-label="Posición de reproducción">
+      <span id="player-remaining"></span></div>
       <span id="native-player-time" class="muted">0:00 / 0:00</span>
     </div>
     <div class="player-controls"><button id="player-back" class="quiet compact-action skip-control" data-glyph="⏪" type="button" aria-label="Retroceder 15 segundos"></button><button id="player-forward" class="quiet compact-action skip-control" data-glyph="⏩" type="button" aria-label="Avanzar 30 segundos"></button><button id="player-speed-open" class="quiet" type="button" aria-haspopup="dialog">1.0×</button><input type="hidden" id="player-speed" value="1"></div>
+    <button id="player-queue" type="button" aria-label="Cola de reproducción"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h17M3 11h10M3 17h8M16 13l6 4-6 4Z"/></svg></button>
+    <button id="player-next" type="button" hidden><img alt="" referrerpolicy="no-referrer"><span><small></small><b></b></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4Q6 3.5 6 5v14q0 1.5 1 .9L20 13q1.5-1 0-2Z"/></svg></button>
     <p id="player-error" class="player-error" role="status" hidden></p>
   </div></aside>
   <dialog id="player-speed-dialog" aria-labelledby="player-speed-title">

@@ -174,6 +174,10 @@ public final class MainActivity extends Activity {
     }
 
     private final class LibraryNavigation {
+        @JavascriptInterface public void showQueue() {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, WidgetPanelActivity.class)
+                    .setAction(WidgetPanelActivity.QUEUE)));
+        }
         @JavascriptInterface public void miniPlayer() { runOnUiThread(MainActivity.this::openFloating); }
         @JavascriptInterface public void setDetailOpen(boolean active) {
             runOnUiThread(() -> updatePodcastBack(active));
