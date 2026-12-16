@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+[Maqueta del widget de playlist](mockups/widget-playlist.html). Abrir el HTML en un navegador para probar tres alturas y dos temas con audio simulado. Verificada en Chrome a 320, 375, 390 y 412 px. Es una propuesta pendiente de aprobación. La versión Android sigue en 0.41.1.
+
 Android 0.41.1 (56). Iconos propios de FloatingPlayer para pausa y saltos de 30 segundos sin cifra. Mantener pulsada la portada alterna los dos tamaños. Pasaron las cuatro pruebas de gradle -p android/lab testReleaseUnitTest con Robolectric, incluida la pulsación larga. Compilado con android/build.ps1 y firma v2/v3 verificada frente a 0.41.0. Iconos revisados en navegador. Pendiente comprobar en móvil físico.
 
 Android 0.41.0 (55), app v60 y CSS v48. FloatingPlayer se monta desde PlaybackService con TYPE_APPLICATION_OVERLAY. Se comprueba Settings.canDrawOverlays al pulsar el botón del reproductor grande y al volver de Ajustes. Único permiso nuevo SYSTEM_ALERT_WINDOW. Compilar la app normal con android/build.ps1 según README. Certificado v2/v3 igual al de 0.40.0. Pruebas mediante node --test tests/*.test.mjs y gradle -p android/lab testReleaseUnitTest con Robolectric API 34. En Chrome se simuló la llamada desde el reproductor. Pendiente comprobar en Samsung la vuelta de Ajustes, el óvalo sobre Maps en vertical y horizontal, el cierre y el control Bluetooth. Sin móvil ADB ni publicación.

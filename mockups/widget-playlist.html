@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Total Podcast · Widget de playlist</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px "Segoe UI",Roboto,Arial,sans-serif;background:#101818;color:#f2f9f8}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px 0}
+main{width:min(100%,420px)}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation}
+button:active{opacity:.72}
+button:focus-visible{outline:2px solid #ffbd80;outline-offset:-2px;border-radius:12px}
+svg{display:block;flex:none}
+.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#scene{position:relative;isolation:isolate;overflow:hidden;padding:44px 15px 48px;display:grid;border-radius:32px}
+#wall{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.widget{--mint:#9aefda;--ink:#f4faf9;--dim:#b3c9c7;--line:#b3e8d521;--button:#ffffff0f;--panel:#111f22f7;--live:#204740;--track:#59827b;--active:#d3fbef;--rows:3;--height:62px;min-width:0;background:var(--panel);color:var(--ink);border-radius:29px;box-shadow:0 12px 32px #07141a50,inset 0 1px 1px #ffffff38;padding:0 9px 9px;overflow:hidden}
+.light{--mint:#006658;--ink:#132928;--dim:#476361;--line:#163f3d20;--button:#173c3910;--panel:#f8fffcf7;--live:#d1f2e7;--track:#a1cfc3;--active:#215c50}
+.widget[data-size="3"]{--rows:2;--height:54px}
+.widget[data-size="5"]{--rows:5}
+header{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;gap:4px}
+header button{gap:7px;font-size:13px;font-weight:650;letter-spacing:-.2px;height:100%}
+header .icon{color:var(--mint);width:19px;height:19px;stroke-width:2.5}
+#summary{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+article{border-radius:21px;padding:12px 10px 9px 12px;background:linear-gradient(115deg,#5ff6c812,transparent 90%),var(--live)}
+.now,.progress,.transport,.sub,.item,.meta,.labels{display:flex;align-items:center}
+.now{gap:10px}
+#cover{width:54px;height:54px;flex:none}
+.art{border-radius:10px;width:100%;height:100%;overflow:hidden;box-shadow:0 2px 6px #0002}
+#cover .art{border-radius:13px}
+.copy{flex:1;min-width:0;text-align:left}
+strong{font-size:14px;letter-spacing:-.21px;font-weight:650;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+#episode{font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.21;overflow-wrap:anywhere}
+.sub{gap:5px;color:var(--mint);font-size:11.5px;margin-top:5px}
+.sub span,.meta span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.transport button{width:36px;height:46px;color:var(--active)}
+.transport button .icon{width:21px;height:21px;stroke-width:2.15}
+#toggle{width:42px;height:42px;border-radius:50%;background:#a0f4dc;color:#0c3c35;box-shadow:0 2px 6px #041e1a20}
+.light #toggle{background:#086a5a;color:white}
+#toggle .icon{width:23px;height:23px}
+.progress{gap:10px;margin:9px 3px 0 0;color:var(--active);font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.track{height:4px;border-radius:5px;flex:1;background:var(--track);overflow:hidden}
+#fill{height:100%;background:var(--mint);border-radius:inherit}
+#queue{max-height:calc(var(--rows)*var(--height));overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;scroll-snap-type:y proximity;padding:0 5px 0 7px}
+#queue::-webkit-scrollbar{display:none}
+.item{position:relative;width:100%;height:var(--height);gap:10px;scroll-snap-align:start}
+.item+.item:before{content:"";position:absolute;inset:0 1px auto 50px;height:1px;background:var(--line)}
+.item .art{width:40px;height:40px;border-radius:9px}
+.meta{gap:5px;font-size:12px;color:var(--dim);margin-top:3px}
+.meta .icon{width:14px;height:14px;color:var(--mint);stroke-width:2.3}
+.time{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.play{width:32px;height:32px;border-radius:100%;background:var(--button);display:grid;place-items:center;color:var(--ink)}
+.play .icon{width:16px;height:16px}
+.bars{width:13px;height:13px;display:flex;align-items:center;gap:2px;flex:none}
+.bars i{width:2px;background:currentColor;height:50%;border-radius:4px}
+.bars i:nth-child(2){height:100%;animation-delay:-.4s}
+.bars i:nth-child(3){height:75%;animation-delay:-.2s}
+.bars i:last-child{height:38%;animation-delay:-.65s}
+@media(prefers-reduced-motion:no-preference){.playing i{animation:beat .75s infinite alternate ease-in-out}@keyframes beat{0%{transform:scaleY(.5)}100%{transform:scaleY(1.15)}}}
+.labels{justify-content:space-between;gap:6px;padding:0 8px 14px}
+.labels b{font-size:16px}
+.labels button{padding:10px;border-radius:50%;background:#263734}
+nav{display:flex;gap:4px;background:#1a2828;padding:4px;border-radius:26px;margin:16px 10px 0}
+nav button{flex:1;border-radius:25px;height:38px;color:#bed3d1;font-size:14px;font-weight:600}
+nav button[aria-pressed=true]{color:#102a25;background:#a0edda}
+p{font-size:13px;line-height:1.5;color:#bed3d1;margin:14px 15px 0;text-align:center}
+dialog{background:#162726;color:#fff;border:1px solid #54716f;border-radius:24px;width:min(92%,380px);padding:20px}
+dialog::backdrop{background:#071010ae}
+dialog header{font-size:18px;font-weight:600;padding:0 0 10px}
+dialog header button{width:40px}
+dialog .item{height:55px}
+dialog .time{color:#b3c9c7}
+dialog .meta{color:#a7dccc}
+dialog .play{background:#345652}
+[data-size="3"] header{height:37px}
+[data-size="3"] article{padding-block:8px}
+[data-size="3"] #cover{width:46px;height:46px}
+[data-size="3"] .progress{margin-top:5px}
+[data-size="3"] .item .art{width:36px;height:36px}
+@media(max-width:375px){
+ #scene{padding-inline:9px}.now{gap:6px}#cover{width:43px;height:43px}.transport button{width:30px}
+ #toggle{width:36px;height:36px}#episode{font-size:14px}article{padding-inline:9px}#summary{font-size:10px}.item{gap:7px}
+}
+</style>
+<main>
+<div class="labels"><b>Widget de playlist</b><button id="theme" aria-label="Cambiar tema"></button></div>
+<div id="scene">
+<svg id="wall" viewBox="0 0 420 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0.28" y2="1"><stop stop-color="#7cb5bf"/><stop offset=".43" stop-color="#f8cb9b"/><stop offset="1" stop-color="#49657b"/></linearGradient>
+<linearGradient id="lake" x2="0.3" y2="1"><stop stop-color="#699fa1"/><stop offset="1" stop-color="#234957"/></linearGradient>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h420v480H0z"/>
+<circle cx="319" cy="58" r="29" fill="#ffefc0"/>
+<path fill="#69858e" d="M0 61 74 97 143 50 202 118 250 83 293 124 420 50V320H0Z"/>
+<path fill="#315966" d="M0 104 66 138 107 188 197 206 277 146 313 168 420 90V310H0Z"/>
+<path fill="url(#lake)" d="M0 218H420V480H0Z"/>
+<path fill="#153d48" d="M420 168Q352 209 268 230L374 238 283 271 420 329Z"/>
+<path fill="#1e4551" d="M0 258Q66 332 218 376L0 413Z"/>
+<path fill="#0c303a" d="M0 365Q71 406 122 417T295 458L0 480Z"/>
+<path fill="#09242c" d="M420 385Q361 424 303 437T117 480H420Z"/>
+<path fill="#ffffff" opacity=".14" filter="url(#grain)" d="M0 0h420v480H0z"/>
+</svg>
+<div class="widget" data-size="4">
+<header><button id="open" title="Abrir la playlist"></button><span id="summary"></span></header>
+<article>
+<div class="now"><button id="cover" aria-label="Ver la ficha del episodio"></button>
+<div class="copy"><strong id="episode"></strong><div class="sub"><span class="bars"><i></i><i></i><i></i><i></i></span><span id="show"></span></div></div>
+<div class="transport"><button id="back" aria-label="Retroceder 30 segundos"></button><button id="toggle"></button><button id="ahead" aria-label="Avanzar 30 segundos"></button></div></div>
+<div class="progress"><div class="track"><div id="fill"></div></div><span id="left"></span></div>
+</article>
+<div id="queue" role="region" aria-label="Resto de la playlist" tabindex="0"></div>
+</div>
+</div>
+<nav aria-label="Tamaño de ejemplo"><button data-size="3">4 × 3</button><button data-size="4" aria-pressed="true">4 × 4</button><button data-size="5">4 × 5</button></nav>
+<p>Desliza la lista y prueba los controles. La reproducción es simulada. El botón superior cambia el tema.</p>
+</main>
+<dialog><header><span id="heading"></span><button aria-label="Cerrar" id="close">✕</button></header><div id="details"></div></dialog>
+<script>
+const $=s=>document.querySelector(s);
+const glyphs={
+ wave:'M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6',
+ play:'M7 4Q6 3.5 6 5v14q0 1.5 1 .9L20 13q1.5-1 0-2Z',
+ pause:'M8.5 5.5v13m7-13v13',
+ back:'M3.5 11.5A8.5 8.5 0 1 1 6 18M3.5 5.5v6h6',
+ check:'M2.5 12a9.5 9.5 0 1 1 19 0 9.5 9.5 0 1 1-19 0M12 6.5v9M8.5 12l3.5 3.5 3.5-3.5',
+ sun:'M7 12a5 5 0 1 1 10 0 5 5 0 1 1-10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+ moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z'
+};
+function icon(k){return '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path '+(k==='play'?'fill="currentColor" stroke="none"':k==='ahead'?'transform="translate(24 0) scale(-1 1)"':'')+' d="'+glyphs[k==='ahead'?'back':k]+'"/></svg>'}
+function art(i){
+const base=['#f7b478','#f5a2c2','#f9dc59','#6daddc','#d6e0cb','#f98063','#d9bce2'][i];
+const designs=[
+'<circle cx="73" cy="36" r="19" fill="#ffedba"/><path fill="#bc4c35" d="M0 58 27 38 57 70 87 49 100 59V100H0Z"/><path fill="#1c4450" d="M0 54 34 71 50 62 77 79 100 70V100H0Z"/><path fill="#122735" d="M0 78 44 91 100 80V100H0Z"/><text x="8" y="20" font-size="16">SIN</text><text x="8" y="37" font-size="18">PRISA</text>',
+'<circle cx="64" cy="66" r="28" fill="#fbe8c7"/><path d="M36 72Q24 35 58 33Q91 32 92 66L75 53 60 59 51 51Z" fill="#25304a"/><path d="M50 71q4-6 8 0m10 0q4-6 8 0M58 81q8 6 13-1" stroke="#262139" fill="none" stroke-width="3"/><text x="5" y="28" font-size="21" textLength="87" lengthAdjust="spacingAndGlyphs">A VIVIR</text>',
+'<circle cx="79" cy="77" r="50" fill="#141818"/><circle cx="79" cy="77" r="16" fill="#f58345"/><circle cx="79" cy="77" r="4" fill="#ffebb0"/><text x="5" y="44" font-size="43">45</text><text x="5" y="65" font-size="16">RPM</text>',
+'<circle cx="52" cy="66" r="26" fill="#233766"/><g stroke="#ffedc5" fill="none" stroke-width="3" transform="rotate(-27 50 65)"><ellipse cx="50" cy="65" rx="45" ry="12"/><ellipse cx="50" cy="65" rx="12" ry="37"/></g><circle cx="80" cy="46" r="5" fill="#fe865d"/><text x="6" y="23" font-size="19">CIENCIA</text>',
+'<path fill="#2f6d54" d="M0 79 23 43 40 56 60 30 100 86V100H0Z"/><path fill="#fffae7" d="M35 64 60 30 79 55 58 45Z"/><text x="5" y="23" font-size="19">CORRER</text>',
+'<path d="M-5 75Q5 20 24 68T56 60T98 76" fill="none" stroke="#77183a" stroke-width="12"/><text x="5" y="28" font-size="17" textLength="89" lengthAdjust="spacingAndGlyphs">EL MUNDO</text>',
+'<circle cx="50" cy="50" r="40" fill="#fded97"/><text x="16" y="47" font-size="22">ENTRE</text><text x="12" y="67" font-size="19">LÍNEAS</text>'];
+return '<svg class="art" viewBox="0 0 100 100" aria-hidden="true" font-family="Arial" font-weight="900" fill="#172333"><rect width="100" height="100" fill="'+base+'"/>'+designs[i]+'</svg>';
+}
+const episodes=[
+ ['El arte de correr sin prisa','Kilómetros de más',3120,true],
+ ['Los nombres de Elvira','A vivir que son dos días',2692,true],
+ ['Música del corazón','45 RPM',1297,false],
+ ['La ciencia del sueño','La ciencia',1159,true],
+ ['El reto de la ultradistancia','Hijos de la Resistencia',2860,false],
+ ['La otra cara de Europa','No es el fin del mundo',2134,true],
+ ['La vida entre libros','Entre líneas',1473,false]
+];
+const positions=[2016,0,0,0,0,0,0];
+let current=0,playing=true;
+const duration=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+const sum=episodes.reduce((a,e)=>a+e[2],0);
+$('#summary').textContent=episodes.length+' episodios · '+Math.floor(sum/3600)+' h '+String(Math.floor(sum%3600/60)).padStart(2,'0')+' min';
+$('#open').innerHTML=icon('wave')+'Total Podcast';
+$('#theme').innerHTML=icon('sun');
+$('#theme').onclick=()=>$('#theme').innerHTML=icon($('.widget').classList.toggle('light')?'moon':'sun');
+$('#back').innerHTML=icon('back');$('#ahead').innerHTML=icon('ahead');
+function progress(){
+ const total=episodes[current][2], pos=positions[current];
+ $('#fill').style.width=100*pos/total+'%';
+ $('#left').textContent='−'+duration(total-pos);
+}
+function row(i){
+ const [title,show,len,offline]=episodes[i];
+ const el=document.createElement('button');
+ el.className='item';
+ el.innerHTML=art(i)+'<div class="copy"><strong>'+title+'</strong><div class="meta">'+(offline?'<span title="Descargado" aria-label="Descargado">'+icon('check')+'</span>':'')+'<span>'+show+'</span></div></div><span class="time">'+duration(len)+'</span><span class="play">'+icon(current===i&&playing?'pause':'play')+'</span>';
+ el.onclick=()=>{playing=i===current?!playing:true;current=i;$('dialog').close();render();$('#queue').scrollTop=0;$('#toggle').focus({preventScroll:true})};
+ return el;
+}
+function transport(){
+ $('#toggle').innerHTML=icon(playing?'pause':'play');
+ $('#toggle').ariaLabel=playing?'Pausar':'Reproducir';
+ $('.bars').classList.toggle('playing',playing);
+}
+function render(){
+ $('#cover').innerHTML=art(current);
+ $('#episode').textContent=episodes[current][0];$('#show').textContent=episodes[current][1];
+ $('#queue').replaceChildren(...episodes.map((e,i)=>i).filter(i=>i!==current).map(row));
+ progress();transport();
+}
+function advance(t){
+ positions[current]=Math.max(0,positions[current]+t);
+ if(positions[current]>=episodes[current][2]){positions[current]=0;if(current+1<episodes.length)current++;else playing=false;render()}
+ else progress();
+}
+$('#back').onclick=()=>advance(-30);$('#ahead').onclick=()=>advance(30);
+$('#toggle').onclick=()=>{playing=!playing;transport()};
+setInterval(()=>{if(playing)advance(1)},1000);
+function openPreview(full){
+ $('#heading').textContent=full?'Playlist · Global':'Episodio actual';
+ $('#details').replaceChildren(...(full?episodes.map((e,i)=>row(i)):[row(current)]));
+ $('dialog').showModal();
+}
+$('#open').onclick=()=>openPreview(true);
+$('#cover').onclick=()=>openPreview(false);
+$('#close').onclick=()=>$('dialog').close();
+document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>{
+ $('.widget').dataset.size=button.dataset.size;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+});
+render();
+</script>
+</html>
