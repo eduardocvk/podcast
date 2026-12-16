@@ -64,14 +64,81 @@ dialog button{width:100%;min-height:44px;background:var(--button);color:var(--mi
 dialog p{font-size:14px;color:var(--dim);line-height:1.5}
 @media(max-width:430px){main.widget{border-radius:0}}
 @media(max-width:360px){header{padding-inline:9px}nav button{font-size:13px;padding:4px}.row{gap:5px}.art,.current .art{width:44px;height:44px}.copy b{font-size:14px}.status{padding-inline:12px}.actions button{width:32px;height:32px}.play,.play.active{width:33px;height:33px}.more{margin-left:-4px}.grab{width:10px}}
+
+dialog{background:#111f22;max-height:85svh}.light dialog{background:#f8fffc}
+dialog strong{display:flex;align-items:center;min-height:36px;margin-right:44px;line-height:1.3}
+#close{position:absolute;right:10px;top:10px;border-radius:50%;width:40px;min-height:40px;margin:0;color:var(--ink)}
+#options button:disabled{opacity:.55;cursor:default}
+#selection{margin:0 10px 10px;padding:6px 8px;display:flex;gap:4px;align-items:center;background:var(--live);border-radius:18px;font-size:13px}
+#selection span{flex:1;padding-left:4px}
+#selection button{padding:0 8px;border-radius:14px;min-height:38px;background:var(--button);color:var(--mint)}
+#selection #remove{color:#ffb6ad}.light #selection #remove{color:#92231f}
+.frame{position:relative;overflow:hidden;border-radius:20px;margin-bottom:6px}
+.frame[data-side]:before{position:absolute;inset:0;display:flex;align-items:center;padding:0 17px;font-size:14px;font-weight:650;opacity:.72}
+.frame[data-side=right]:before{content:'A Correr  →';background:#99ebd6;color:#0b3734}
+.frame[data-side=left]:before{content:'Quitar de Global';justify-content:flex-end;background:#ba3543;color:white}
+.frame.ready:before{opacity:1}
+.row{position:relative;margin:0;touch-action:pan-y;user-select:none;-webkit-touch-callout:none}
+.frame[data-side] .row:not(.current){background:#202d30}.light .frame[data-side] .row:not(.current){background:#e8f4ef}
+.row.selected{box-shadow:inset 0 0 0 2px var(--mint);background:var(--live)}
+.row.selected .play{color:var(--panel);background:var(--mint)}
+.row>.art{cursor:pointer}
+.description{font-size:14px;line-height:1.45;color:var(--dim);margin:0;padding:10px 18px 16px;background:var(--button)}
+
+#viewTitle{font-size:25px;letter-spacing:-.9px;line-height:1.2;flex:1;margin:0 0 0 3px}
+#viewTools,#filters,.meta,.newsActions,.detailTop,.detailTools{display:flex;align-items:center;gap:7px}
+#viewTools button,.detailTools button,.detailTop button{min-width:36px;height:36px;border-radius:20px;background:var(--button);gap:5px;font-weight:600;font-size:12px}
+#viewTools button:first-child{padding:0 11px}
+#viewTools .icon{width:17px}
+#filters{padding:2px 15px 12px;overflow-x:auto;scrollbar-width:none;flex:none}
+#filters button{border-radius:24px;padding:9px 14px;background:var(--button);font-size:13px;font-weight:600;white-space:nowrap;gap:6px}
+#filters button[aria-pressed=true],#viewTools .refresh{background:var(--mint);color:var(--panel)}
+#options input,#filters input,.detailTools select{background:var(--button);border:1px solid var(--line);border-radius:15px;min-width:0;color:inherit;padding:10px;font:inherit;width:100%}
+#filters input{flex:1}
+h2{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;margin:10px 6px 12px}
+h2 small,.meta{font-size:12px;color:var(--dim);font-weight:450}
+h2 small{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;padding:0 6px 12px}
+.tile{min-width:0;position:relative;text-align:left}
+.tile>button:first-child{display:block;width:100%;text-align:left}
+.tile .art{width:100%;height:auto;border-radius:18px;box-shadow:0 5px 12px #0001}
+.tile b{min-height:2.48em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.24;margin:8px 0 0}
+.tile small{color:var(--dim);font-size:11px;display:block;margin-top:3px}
+.tile small{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:20px}
+.badge{color:var(--mint);background:var(--live);border-radius:8px;font-size:11px;padding:2px 6px;font-weight:650}
+.story{background:var(--button);border-radius:21px;padding:12px;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:7px}
+.story.fresh{background:var(--live)}
+.story .art{width:64px;height:64px;border-radius:15px}
+.story .copy b{font-size:15px;-webkit-line-clamp:3}
+.story .show{margin-top:0;font-size:12px;color:var(--mint)}
+.meta{margin-top:6px;gap:5px}
+.meta em{display:inline-flex;gap:4px;align-items:center;font-style:normal;color:var(--mint);font-size:11px;font-weight:650}
+.meta em:before{content:'';background:var(--mint);width:6px;height:6px;border-radius:50%}
+.newsActions{gap:4px;flex-direction:column}
+.newsActions button{height:33px;width:35px;background:var(--button);border-radius:50%}
+.newsActions .icon{width:18px}
+.newsActions [aria-pressed=true]{color:var(--mint);background:transparent}
+.detailTop{margin:2px 5px 12px;font-size:19px;letter-spacing:-.5px}
+.detailTop b{flex:1}
+.detailTools{font-size:13px;margin:6px 6px 14px}
+.detailTools select{flex:1}
+.detailTools option{background:var(--panel);color:var(--ink)}
+.detailTools button{padding-inline:10px}
+footer>a{display:grid;place-items:center;width:40px;height:40px;color:var(--dim);text-decoration:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.refresh:disabled svg{animation:spin 1s linear infinite}
+#options .art{width:82px;height:82px;margin:12px auto}
+@media(max-width:360px){.grid{gap:14px 8px}.tile b{font-size:12px}.story{grid-template-columns:48px minmax(0,1fr) auto;padding:9px;gap:8px}.story .art{height:48px;width:48px}.story .copy b{font-size:14px}.meta{font-size:11px}.meta em{font-size:10px}#viewTitle{font-size:22px}#filters{padding-inline:10px}#filters button{padding-inline:11px}.detailTop{font-size:16px}}
 </style>
 <main class="widget">
-<header><nav aria-label="Playlist"></nav><button id="theme" aria-label="Cambiar tema"></button></header>
+<header><h1 id="viewTitle" hidden></h1><div id="viewTools" hidden></div><nav aria-label="Playlist"></nav><button id="theme" aria-label="Cambiar tema"></button></header>
+<div id="filters" hidden></div>
 <div class="status"><div id="summary"></div><div class="actions"><button id="new" aria-label="Nueva playlist"></button><button id="sort" aria-label="Ordenar"></button><button id="filter" aria-label="Solo descargados" aria-pressed="false"></button></div></div>
 <button class="sync" hidden>Sincronizar con el reloj</button>
+<div id="selection" hidden><span></span><button id="move">Mover</button><button id="remove">Quitar</button><button id="cancel" aria-label="Cancelar selección"></button></div>
 <section aria-label="Episodios"></section>
 <footer><button class="dock" aria-label="Reproducir o pausar"></button></footer>
-<dialog><strong></strong><div id="options"></div><button id="close">Cerrar</button></dialog>
+<dialog aria-labelledby="heading"><strong id="heading"></strong><div id="options"></div><button id="close" aria-label="Cerrar"></button></dialog>
 </main>
 <script>
 const $=s=>document.querySelector(s);
@@ -86,7 +153,7 @@ const glyphs={
 };
 function icon(k){return '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path '+(k==='play'?'fill="currentColor" stroke="none"':k==='ahead'?'transform="translate(24 0) scale(-1 1)"':'')+' d="'+glyphs[k==='ahead'?'back':k]+'"/></svg>'}
 function art(i){
-const base=['#f7b478','#f5a2c2','#f9dc59','#6daddc','#d6e0cb','#f98063','#d9bce2'][i];
+const base=['#f7b478','#f5a2c2','#f9dc59','#6daddc','#d6e0cb','#f98063','#d9bce2','#147469','#293052'][i];
 const designs=[
 '<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f69069"/><stop offset="1" stop-color="#ffe2a1"/></linearGradient></defs><path fill="url(#sky)" d="M0 0h100v100H0z"/><circle cx="75" cy="36" r="18" fill="#ffefb0"/><path fill="#ed8053" d="M0 52 23 43 46 54 68 38 76 41 92 32 100 35V100H0Z"/><path fill="#bb5038" d="M0 44 14 48 31 60 58 48 67 53 89 43 100 47V100H0Z"/><path fill="#26545a" d="M0 54 23 66 40 62 61 71 81 60 100 55V100H0Z"/><path fill="#102c34" d="M0 64Q30 79 53 73T100 68V100H0Z"/><path fill="#ffac69" d="M68 71Q44 76 67 80T58 100H24Q85 86 60 82T68 71"/><g fill="#122830" font-family="Arial" font-weight="1000" letter-spacing="-1"><text x="6" y="23" font-size="24">SIN</text><text x="6" y="41" font-size="19">PRISA</text></g><path fill="none" stroke="#122830" stroke-width=".6" d="M68 15q2-1 4 1 1-3 4-3m4-3q1-1 3 0 1-2 3-2"/><g fill="none" stroke="#101e26" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle fill="#101e26" cx="62" cy="59" r=".9"/><path d="M61 61l-2 6 4 2-1 5h1m-4-7-3 4-4-2-.5 1m5-5 1-3 3-1 2 4 3-2"/><path stroke-width="2.6" d="M61 62l-1.6 4"/></g>',
 '<circle cx="64" cy="66" r="28" fill="#fbe8c7"/><path d="M36 72Q24 35 58 33Q91 32 92 66L75 53 60 59 51 51Z" fill="#25304a"/><path d="M50 71q4-6 8 0m10 0q4-6 8 0M58 81q8 6 13-1" stroke="#262139" fill="none" stroke-width="3"/><text x="5" y="28" font-size="21" textLength="87" lengthAdjust="spacingAndGlyphs">A VIVIR</text>',
@@ -94,7 +161,9 @@ const designs=[
 '<circle cx="52" cy="66" r="26" fill="#233766"/><g stroke="#ffedc5" fill="none" stroke-width="3" transform="rotate(-27 50 65)"><ellipse cx="50" cy="65" rx="45" ry="12"/><ellipse cx="50" cy="65" rx="12" ry="37"/></g><circle cx="80" cy="46" r="5" fill="#fe865d"/><text x="6" y="23" font-size="19">CIENCIA</text>',
 '<path fill="#2f6d54" d="M0 79 23 43 40 56 60 30 100 86V100H0Z"/><path fill="#fffae7" d="M35 64 60 30 79 55 58 45Z"/><text x="5" y="23" font-size="19">CORRER</text>',
 '<path d="M-5 75Q5 20 24 68T56 60T98 76" fill="none" stroke="#77183a" stroke-width="12"/><text x="5" y="28" font-size="17" textLength="89" lengthAdjust="spacingAndGlyphs">EL MUNDO</text>',
-'<circle cx="50" cy="50" r="40" fill="#fded97"/><text x="16" y="47" font-size="22">ENTRE</text><text x="12" y="67" font-size="19">LÍNEAS</text>'];
+'<circle cx="50" cy="50" r="40" fill="#fded97"/><text x="16" y="47" font-size="22">ENTRE</text><text x="12" y="67" font-size="19">LÍNEAS</text>',
+'<circle cx="65" cy="48" r="32" fill="#ffd57e"/><path fill="#194135" d="M0 70L47 28 70 68 89 47 100 59V100H0Z"/><text x="6" y="88" font-size="21" fill="white">RUTAS</text>',
+'<circle cx="76" cy="25" r="14" fill="#ffb9cf"/><path d="M0 73Q20 57 42 73T100 68M0 84Q20 68 42 84T100 79" fill="none" stroke="#61d6d3" stroke-width="5"/><text x="5" y="53" font-size="22" fill="white">MAREA</text>'];
 return '<svg class="art" viewBox="0 0 100 100" aria-hidden="true" font-family="Arial" font-weight="900" fill="#172333"><rect width="100" height="100" fill="'+base+'"/>'+designs[i]+'</svg>';
 }
 const episodes=[
@@ -104,9 +173,11 @@ const episodes=[
  ['La ciencia del sueño','La ciencia',1159,true],
  ['El reto de la ultradistancia','Hijos de la Resistencia',2860,false],
  ['La otra cara de Europa','No es el fin del mundo',2134,true],
- ['La vida entre libros','Entre líneas',1473,false]
+ ['La vida entre libros','Entre líneas',1473,false],
+ ['El camino de la costa norte','Rutas',1793,false],
+ ['Un faro en mitad del Atlántico','Marea',2153,false]
 ];
-const positions=[2016,0,0,0,0,0,0];
+const positions=[2016,0,0,0,0,0,0,0,0];
 let current=0,playing=true;
 const duration=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 glyphs.list='M3 5h17M3 11h10M3 17h8M16 13l6 4-6 4Z';
@@ -125,12 +196,99 @@ Object.assign(glyphs,{
 });
 const lists={Global:[0,1,2,3,4,5,6],Correr:[0,4,2],Guardados:[5,1,3]};
 let tab='Global',filtered=false;
+const descriptions=[
+'¿Y si dejaras de mirar el ritmo durante una semana? Hoy salimos a correr sin perseguir marcas. Hablamos de cómo encontrar un paso cómodo y de por qué los rodajes suaves también cuentan.','Una conversación sobre los nombres que heredamos, los que elegimos y las historias familiares que guardan.','Un viaje por las canciones que asociamos a momentos inolvidables.','Exploramos lo que ocurre en el cerebro mientras dormimos.','Cómo preparar las piernas y la cabeza para una carrera de montaña.','Una mirada a los cambios sociales que atraviesan el continente.','Historias de librerías pequeñas y grandes lectores.'];
+
+glyphs.cross="M6 6l12 12M6 18 18 6";
+$("#close").innerHTML=$("#cancel").innerHTML=icon("cross");
+const selected=new Set();
+let expanded=null;
+function resetSelection(){selected.clear();expanded=null}
+function select(i){
+ expanded=null;
+ if(!selected.delete(i))selected.add(i);
+ render();
+}
+function transfer(ids,target,move){
+ const source=lists[tab];
+ if(target)for(const id of (move?source:ids)){
+  if(ids.includes(id)&&!lists[target].includes(id))lists[target].push(id);
+ }
+ if(move)lists[tab]=source.filter(id=>!ids.includes(id));
+ resetSelection();
+ render();
+}
+function choose(ids,move){
+ const targets=Object.keys(lists).filter(name=>page!=='list'||name!==tab);
+ panel(move?'Mover a otra playlist':'Añadir a otra playlist',targets.map(name=>{
+  const exists=ids.every(id=>lists[name].includes(id));
+  return [name+(exists?' · Ya en la lista':''),()=>transfer(ids,name,move),exists&&!move];
+ }));
+ $('#options').insertAdjacentHTML('afterbegin','<p>'+(move?'Se quitará de '+tab+' lo que muevas. Si ya está en el destino, no se duplicará.':'Puedes añadirlo a varias listas.')+'</p>');
+}
+$('#move').onclick=()=>choose([...selected],true);
+$('#remove').onclick=()=>panel('¿Quitar la selección de '+tab+'?', [['Quitar',()=>transfer([...selected],null,true)]]);
+$('#cancel').onclick=()=>{resetSelection();render()};
+// A touch release can dispatch a click on the replacement row after render().
+let ignoreRelease=false;
+document.addEventListener('pointerdown',()=>{ignoreRelease=false},true);
+document.addEventListener('click',e=>{
+ if(ignoreRelease&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+ ignoreRelease=false;
+},true);
+function gestures(row,frame,i){
+ let press,drag;
+ row.oncontextmenu=e=>e.preventDefault();
+ row.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||e.target.closest('.play,.more,.grab'))return;
+  drag={x:e.clientX,y:e.clientY,bounds:frame.getBoundingClientRect()};
+  press=setTimeout(()=>{ignoreRelease=true;drag=null;select(i)},480);
+ };
+ row.onpointermove=e=>{
+  if(!drag||!e.isPrimary)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.active){
+   if(Math.hypot(dx,dy)<=8)return;
+   clearTimeout(press);
+   if(tab!=='Global'||selected.size||Math.abs(dy)>=Math.abs(dx)){drag=null;return}
+   row.setPointerCapture(e.pointerId);
+   ignoreRelease=true;drag.active=true;
+  }
+  const {left,right,width}=drag.bounds;
+  const edge=dx>0?e.clientX>=right-8:e.clientX<=left+8;
+  drag.ready=Math.abs(dx)>=width*.72||(edge&&Math.abs(dx)>=width*.32);
+  drag.right=dx>0;
+  frame.dataset.side=drag.right?'right':'left';
+  frame.classList.toggle('ready',drag.ready);
+  row.style.transform='translateX('+dx+'px)';
+ };
+ function end(e){
+  if(!e.isPrimary)return;
+  clearTimeout(press);
+  const last=drag;drag=null;
+  if(!last?.active)return;
+  row.style.transform='';
+  frame.classList.remove('ready');
+  delete frame.dataset.side;
+  if(e.type==='pointerup'&&last.ready)transfer([i],last.right?'Correr':null,true);
+ }
+ row.onpointerup=row.onpointercancel=end;
+ row.onpointerleave=e=>{if(!drag?.active)end(e)};
+ row.onclick=e=>{
+  if(e.target.closest('.play,.more,.grab'))return;
+  if(selected.size){select(i);return}
+  if(e.target.closest('.copy,.art')){
+   expanded=expanded===i?null:i;
+   render();
+  }
+ };
+}
 const modal=$('dialog');
 function panel(name,actions){
  $('dialog strong').textContent=name;
  $('#options').replaceChildren();
- for(const [label,action] of actions){
-  const b=document.createElement('button');b.textContent=label;
+ for(const [label,action,disabled] of actions){
+  const b=document.createElement('button');b.textContent=label;b.disabled=Boolean(disabled);
   b.onclick=()=>{modal.close();action();render()};
   $('#options').append(b);
  }
@@ -139,29 +297,169 @@ function panel(name,actions){
 $('#close').onclick=()=>modal.close();
 $('#theme').onclick=()=>{$('main').classList.toggle('light');render()};
 $('#new').innerHTML=icon('plus');
-$('#new').onclick=()=>panel('Crear playlist', [['Crear una lista de ejemplo',()=>{lists.Viajes=[2,3];tab='Viajes'}]]);
+$('#new').onclick=()=>panel('Crear playlist', [['Crear una lista de ejemplo',()=>{lists.Viajes=[2,3];resetSelection();tab='Viajes'}]]);
 $('#sort').innerHTML=icon('sort');
 $('#sort').onclick=()=>panel('Ordenar episodios',[['Por título',()=>lists[tab].sort((a,b)=>episodes[a][0].localeCompare(episodes[b][0]))],['Invertir orden',()=>lists[tab].reverse()]]);
 $('#filter').innerHTML=icon('check');
-$('#filter').onclick=()=>{filtered=!filtered;render()};
+$('#filter').onclick=()=>{resetSelection();filtered=!filtered;render()};
 $('.sync').insertAdjacentHTML('afterbegin',icon('watch'));
 $('.sync').onclick=()=>panel('Vista previa · '+lists.Correr.length+' episodios para Garmin',[]);
 $('.dock').onclick=()=>{playing=!playing;render()};
-for(const key of ['library','news','list','download','gear'])$('footer').insertAdjacentHTML('beforeend','<span class="'+(key==='list'?'selected':'')+'">'+icon(key)+'</span>');
+Object.assign(glyphs,{
+ search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+ refresh:'M21 11a9 9 0 1 0-2 7M21 4v7h-7',
+ tick:'M4 13l5 5L20 6',backArrow:'M20 12H4m7-7-7 7 7 7',
+ bell:'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4'
+});
+descriptions.push('Un recorrido a pie entre acantilados y pueblos de pescadores.','La vida de quienes guiaban a los barcos desde un islote en alta mar.');
+const pages={library:'Biblioteca',news:'Novedades',list:'Playlist'};
+for(const [key,name] of Object.entries(pages)){
+ const link=document.createElement('a');
+ link.href='#'+key;link.innerHTML=icon(key);link.setAttribute('aria-label',name);
+ $('footer').append(link);
+}
+for(const key of ['download','gear'])$('footer').insertAdjacentHTML('beforeend','<span aria-hidden="true">'+icon(key)+'</span>');
+const ages=['Hoy','Hoy','Ayer','Ayer','Lunes','Domingo','Sábado','Hoy','Ayer'];
+const counts=[4,2,1,3,1,0,0,3,2];
+const fresh=new Set([0,7]);
+let page='list',search=false,query='',byName=false,feed=null,newsFilter=0,refreshing=false;
+function control(label,html,action){
+ const button=document.createElement('button');
+ button.setAttribute('aria-label',label);button.innerHTML=html;button.onclick=action;return button;
+}
+function navigate(){
+ page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'list';
+ feed=null;search=false;query='';resetSelection();modal.close();
+ document.title=pages[page]+' · Total Podcast';
+ render();$('section').scrollTop=0;
+}
+window.addEventListener('hashchange',navigate);
+function catalog(){
+ const tools=$('#viewTools'),filters=$('#filters'),area=$('section');
+ for(const el of [tools,filters,area])el.replaceChildren();
+ filters.hidden=false;
+ $('#viewTitle').textContent=pages[page];
+ if(page==='library'){
+  if(feed!==null){
+   filters.hidden=true;
+   const top=document.createElement('div');top.className='detailTop';
+   top.append(control('Volver a Biblioteca',icon('backArrow'),()=>{feed=null;render()}));
+   top.insertAdjacentHTML('beforeend','<b>'+episodes[feed][1]+'</b>');
+   top.append(following.has(feed)
+    ?control('Suscripción',icon('bell'),()=>panel('Suscripción',[['Dejar de seguir en esta maqueta',()=>{following.delete(feed);feed=null}]]))
+    :control('Seguir',icon('plus'),()=>{following.add(feed);render()}));
+   area.append(top);
+   const actions=document.createElement('div');actions.className='detailTools';
+   actions.innerHTML='<label for="show">Mostrar</label><select id="show"><option>Todos</option><option>Descargados</option><option>En curso</option></select>';
+   actions.append(control('Descarga automática',icon('download')+' Auto',()=>panel('Descarga automática',[['Activar para este podcast',()=>auto.add(feed)],['Desactivar',()=>auto.delete(feed)]])));
+   if(auto.has(feed))actions.lastChild.style.color='var(--mint)';
+   area.append(actions);
+   const draw=()=>{area.querySelectorAll('.story,.empty').forEach(el=>el.remove());
+    const filter=$('#show').selectedIndex;
+    if(!filter||(filter===1&&episodes[feed][3])||(filter===2&&positions[feed]))story(feed);
+    else area.insertAdjacentHTML('beforeend','<p class="empty">Ningún episodio con este filtro.</p>')};
+   $('#show').onchange=draw;draw();return;
+  }
+  tools.append(control('Ordenar biblioteca',icon('sort')+(byName?'A–Z':'Recientes'),()=>{byName=!byName;render()}),
+   control('Buscar podcasts',icon(search?'cross':'search'),()=>{search=!search;query='';render();$('#query')?.focus()}));
+  filters.hidden=!search;
+  if(search){
+   filters.innerHTML='<input id="query" type="search" placeholder="Buscar" aria-label="Buscar">';
+   filters.append(control('Añadir RSS','RSS',()=>{panel('Añadir por RSS',[]);$('#options').innerHTML='<p>En la app podrás pegar aquí el enlace del podcast.</p><input type="url" placeholder="https://…" aria-label="Enlace RSS">'}));
+   $('#query').value=query;
+   $('#query').oninput=e=>{query=e.target.value;grid()};
+  }
+  grid();
+ }else{
+  const refresh=control('Actualizar novedades',icon('refresh'),()=>{
+   refreshing=true;render();setTimeout(()=>{fresh.add(1);refreshing=false;render()},1100);
+  });
+  refresh.className='refresh';refresh.disabled=refreshing;tools.append(refresh);
+  ['Todas','Nuevas · '+Array.from(fresh).filter(i=>following.has(i)).length,'Descargadas'].forEach((label,i)=>{
+   const b=control(label,label,()=>{newsFilter=i;render();area.scrollTop=0});
+   b.setAttribute('aria-pressed',newsFilter===i);filters.append(b);
+  });
+  let day='';
+  [0,7,1,2,8,3,4,5,6].forEach(i=>{
+   const episode=episodes[i];
+   if(!following.has(i)||(newsFilter===1&&!fresh.has(i))||(newsFilter===2&&!episode[3]))return;
+   if(day!==ages[i]){
+    day=ages[i];area.insertAdjacentHTML('beforeend','<h2>'+day+(i===0?'<small>'+(refreshing?'Actualizando…':'Actualizado a las 09:30')+'</small>':'')+'</h2>');
+   }
+   story(i);
+  });
+  if(!area.children.length)area.textContent='Sin episodios con este filtro.';
+ }
+}
+const following=new Set(episodes.map((_,i)=>i)),auto=new Set();
+function grid(){
+ const area=$('section');area.replaceChildren();
+ const ids=episodes.map((_,i)=>i).filter(i=>(search||following.has(i))&&episodes[i][1].toLowerCase().includes(query.trim().toLowerCase()));
+ ids.sort((a,b)=>ages.indexOf(ages[a])-ages.indexOf(ages[b]));
+ if(byName)ids.sort((a,b)=>episodes[a][1].localeCompare(episodes[b][1],'es'));
+ area.innerHTML='<h2>'+(search?'Resultados':'Mis podcasts')+'<small>'+ids.length+(ids.length===1?' podcast':' podcasts')+' · '+ids.reduce((sum,id)=>sum+counts[id],0)+' pendientes</small></h2><div class="grid"></div>';
+ for(const i of ids){
+  const tile=document.createElement('div');tile.className='tile';
+  const name=episodes[i][1];
+  const badge=counts[i]?'<span class="badge" title="'+counts[i]+' pendientes">'+counts[i]+'</span>':'';
+  const html=art(i)+'<b>'+name+'</b><small>'+ages[i]+badge+'</small>';
+  tile.append(control(name+' · '+counts[i]+' pendientes',html,()=>{feed=i;render();area.scrollTop=0}));
+  $('.grid').append(tile);
+ }
+}
+function story(i){
+ const [title,show,len,offline]=episodes[i];
+ const row=document.createElement('div');row.className='story'+(fresh.has(i)?' fresh':'');
+ const details=()=>{
+  panel(title,[[i===current&&playing?'Pausar':'Reproducir',()=>{playing=i===current?!playing:true;current=i}]]);
+  $('#options').insertAdjacentHTML('afterbegin',art(i)+'<p>'+show+' · '+duration(len)+'</p><p>'+descriptions[i]+'</p>');
+ };
+ const cover=control('Ver ficha de '+title,art(i),details);
+ const text=control(title,'<div class="show"><span>'+show+'</span></div><b>'+title+'</b><div class="meta">'+duration(len)+(fresh.has(i)?'<em>Nuevo</em>':'')+'</div>',details);
+ text.className='copy';
+ const actions=document.createElement('div');actions.className='newsActions';
+ const added=Object.values(lists).some(ids=>ids.includes(i));
+ const add=control(added?'En playlist':'Añadir a playlist',icon(added?'tick':'plus'),()=>choose([i],false));
+ add.setAttribute('aria-pressed',added);
+ const download=control(offline?'Quitar descarga':'Descargar',icon(offline?'check':'download'),()=>{
+  episodes[i][3]=!offline;
+  if(!offline&&!lists.Global.includes(i))lists.Global.push(i);
+  render();
+ });
+ download.setAttribute('aria-pressed',offline);
+ actions.append(add,download);row.append(cover,text,actions);$('section').append(row);
+}
 function clock(n){return n<3600?duration(n):Math.floor(n/3600)+':'+duration(n%3600).padStart(5,'0')}
 function render(){
+ const playlist=page==='list';
+ $('nav').hidden=!playlist;
+ $('#viewTitle').hidden=$('#viewTools').hidden=playlist;
+ $('#filters').hidden=playlist;
+ $('section').setAttribute('aria-label',pages[page]);
+ each('footer a',a=>{
+  const active=a.hash==='#'+page;
+  a.classList.toggle('selected',active);
+  a.setAttribute('aria-current',active?'page':'false');
+ });
  $('#theme').innerHTML=icon($('main').classList.contains('light')?'moon':'sun');
- $('#filter').setAttribute('aria-pressed',filtered);
+ $('.dock').innerHTML=art(current)+icon(playing?'pause':'play');
+ if(!playlist){
+  $('.status').hidden=$('.sync').hidden=$('#selection').hidden=true;
+  catalog();return;
+ }
+  $('#filter').setAttribute('aria-pressed',filtered);
  $('#filter').style.color=filtered?'var(--mint)':'';
  $('nav').replaceChildren();
  for(const name of Object.keys(lists)){
   const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',tab===name);
-  b.onclick=()=>{tab=name;filtered=false;render();$('section').scrollTop=0};
+  b.onclick=()=>{resetSelection();tab=name;filtered=false;render();$('section').scrollTop=0};
   $('nav').append(b);
   if(tab===name)b.scrollIntoView({block:'nearest',inline:'nearest'});
  }
- $('.sync').hidden=tab!=='Correr';
- $('.dock').innerHTML=art(current)+icon(playing?'pause':'play');
+ $('#selection').hidden=!selected.size;
+ $('#selection span').textContent=selected.size+(selected.size===1?' elegido':' elegidos');
+ $('.status').hidden=!!selected.size;
+ $('.sync').hidden=tab!=='Correr'||!!selected.size;
  const ids=lists[tab].filter(i=>!filtered||episodes[i][3]);
  $('#summary').innerHTML='<b>'+ids.length+(ids.length===1?' episodio':' episodios')+'</b> · '+clock(ids.reduce((s,i)=>s+episodes[i][2],0));
  $('section').replaceChildren();
@@ -173,12 +471,33 @@ function render(){
   const progress=active?'<div class="clock"><div class="track"><i style="width:'+100*positions[i]/len+'%"></i></div>−'+duration(len-positions[i])+'</div>':'';
   row.innerHTML='<button class="grab" aria-label="Reordenar">'+icon('grip')+'</button>'+art(i)+'<button class="copy">'+label+'<b>'+title+'</b><div class="show"><span>'+show+'</span>'+(active&&offline?icon('check'):'')+'</div>'+(progress||'<small>'+duration(len)+(offline?icon('check'):'')+'</small>')+'</button><button class="play '+(active?'active':'')+'" aria-label="'+(active&&playing?'Pausar':'Reproducir')+'">'+icon(active&&playing?'pause':'play')+'</button><button class="more" aria-label="Opciones">'+icon('dots')+'</button>';
   row.querySelector('.play').onclick=()=>{playing=active?!playing:true;current=i;render()};
-  const remove=()=>lists[tab].splice(lists[tab].indexOf(i),1);
-  row.querySelector('.more').onclick=()=>panel(title,[[offline?'Eliminar descarga':'Descargar',()=>episodes[i][3]=!offline],...Object.keys(lists).filter(k=>!lists[k].includes(i)).map(k=>['Añadir a '+k,()=>lists[k].push(i)]),['Quitar de '+tab,remove]]);
-  row.querySelector('.copy').onclick=row.querySelector('.art').onclick=()=>panel(title,[[show+' · '+duration(len),()=>{current=i;playing=true}]]);
-  row.querySelector('.grab').onclick=()=>panel('Mover episodio',[['Al principio',()=>{remove();lists[tab].unshift(i)}],['Al final',()=>{remove();lists[tab].push(i)}]]);
-  $('section').append(row);
+  const remove=()=>{expanded=null;lists[tab].splice(lists[tab].indexOf(i),1)};
+  const frame=document.createElement('div');frame.className='frame';frame.append(row);
+  gestures(row,frame,i);
+  const copy=row.querySelector('.copy');
+  copy.setAttribute('aria-expanded',expanded===i);
+  if(expanded===i){
+   const text=document.createElement('p');text.className='description';text.textContent=descriptions[i];
+   frame.append(text);
+  }
+  row.querySelector('.more').onclick=()=>panel(title,[
+   ['Mover a otra playlist',()=>choose([i],true)],
+   ['Añadir a otra playlist',()=>choose([i],false)],
+   [offline?'Eliminar descarga':'Descargar',()=>episodes[i][3]=!offline],
+   ['Seleccionar',()=>select(i)],['Quitar de '+tab,remove]
+  ]);
+  row.querySelector('.grab').onclick=()=>panel('Reordenar episodio',[['Al principio',()=>{remove();lists[tab].unshift(i)}],['Al final',()=>{remove();lists[tab].push(i)}]]);
+  if(selected.size){
+   row.classList.toggle('selected',selected.has(i));
+   const control=row.querySelector('.play');
+   control.classList.remove('active');
+   control.innerHTML=selected.has(i)?'✓':'○';
+   control.setAttribute('aria-label',selected.has(i)?'Deseleccionar':'Seleccionar');
+   control.onclick=()=>select(i);
+   row.querySelector('.more').hidden=row.querySelector('.grab').hidden=true;
+  }
+  $('section').append(frame);
  }
 }
-render();
+navigate();
 </script></html>
