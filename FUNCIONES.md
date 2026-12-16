@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.45.0. Biblioteca en cuadrícula con pendientes y fecha. Novedades por día con filtros de sesión y descargas. Playlists con progreso en directo, selección múltiple, descripción en línea y acciones diferenciadas de añadir y mover. El tema se elige en Configuración.
+
 Android 0.44.1. El selector Claro/Oscuro está únicamente en Configuración. Historial y Estadísticas tienen accesos directos. Preferencias, Dispositivos y Biblioteca agrupan los ajustes.
 
 Android 0.44.0. Reproductor a pantalla completa con portada y descripción, barra de posición con tiempos transcurrido y restante, velocidad, saltos de 30 segundos, cola y acceso directo al siguiente episodio. Vista horizontal a dos columnas.

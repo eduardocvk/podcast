@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { applyGlobalSwipe, completesPlaylistSwipe } from '../docs/library.js';
+import { applyGlobalSwipe, completesPlaylistSwipe, transferEpisodes } from '../docs/library.js';
 
 test('exige un deslizamiento completo hacia cualquiera de los lados', () => {
   const row = { left: 10, right: 310, width: 300 };
@@ -71,4 +71,26 @@ test('el gesto táctil continúa cuando un elemento de la tarjeta pierde la capt
   send('pointercancel');
   send('pointerup', { clientX: 15 });
   assert.equal(commits.length, 2);
+});
+
+test('añadir conserva el origen y mover no duplica el mismo audio', () => {
+  const first = { key: 'a', audio: 'uno' }, second = { key: 'b', audio: 'dos' };
+  const equivalent = { key: 'otra', audio: 'uno' };
+  const from = { id: 'a', entries: [first, second] }, to = { id: 'b', entries: [equivalent] };
+  const library = { playlists: [from, to] };
+  transferEpisodes(library, 'a', 'b', ['b'], false);
+  assert.deepEqual(from.entries, [first, second]);
+  assert.deepEqual(to.entries, [equivalent, second]);
+  transferEpisodes(library, 'a', 'b', ['a', 'b'], true);
+  assert.deepEqual(from.entries, []);
+  assert.deepEqual(to.entries, [equivalent, second]);
+});
+
+test('una lista llena o una selección obsoleta no quitan episodios de origen', () => {
+  const from = { id: 'a', entries: [{key:'uno'}] }, to = { id: 'b', entries: Array.from({length:500}, (_, key) => ({key})) };
+  const library = { playlists: [from, to] };
+  assert.throws(() => transferEpisodes(library, 'a', 'b', ['uno'], true), /llena/);
+  assert.throws(() => transferEpisodes(library, 'a', 'b', ['uno','dos'], true), /selección/);
+  assert.equal(from.entries.length, 1);
+  assert.equal(to.entries.length, 500);
 });

@@ -217,6 +217,26 @@ export function readM3u(source, known = new Map()) {
   return { entries: unique(entries, 'key'), skipped };
 }
 
+export function transferEpisodes(library, from, to, keys, move) {
+  const source = library.playlists.find(item => item.id === from);
+  const target = library.playlists.find(item => item.id === to);
+  if (!source || !target || source === target) throw new Error('Elige otra playlist de destino.');
+  const selected = new Set(keys);
+  const entries = source.entries.filter(item => selected.has(item.key));
+  if (!entries.length || entries.length !== selected.size) throw new Error('La selección ha cambiado. Vuelve a elegir los episodios.');
+  const known = new Set(target.entries.map(item => item.key));
+  const audio = new Set(target.entries.map(item => item.audio).filter(Boolean));
+  const added = entries.filter(item => {
+    if (known.has(item.key) || audio.has(item.audio)) return false;
+    known.add(item.key);
+    if (item.audio) audio.add(item.audio);
+    return true;
+  });
+  if (target.entries.length + added.length > 500) throw new Error('La playlist de destino está llena.');
+  target.entries.push(...added);
+  if (move) source.entries = source.entries.filter(item => !selected.has(item.key));
+}
+
 export function moveEpisode(list, key, offset) {
   const index = list.entries.findIndex(item => item.key === key);
   const target = index + offset;

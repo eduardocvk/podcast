@@ -1,4 +1,4 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=25';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, transferEpisodes, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=26';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=20';
 import { createNativePlayer } from './native-player.js?v=22';
@@ -10,6 +10,7 @@ const $ = id => document.getElementById(id);
 document.documentElement.dataset.theme = localStorage.getItem('podcast-theme') || 'light';
 window.PodcastWidgets?.setTheme?.(document.documentElement.dataset.theme);
 document.documentElement.classList.toggle('android-app', location.hostname === 'podcast.local');
+const mobile = document.documentElement.classList.contains('android-app');
 const ui = { view: 'library', selected: null, query: '', results: null, searching: false };
 let library = readLibrary();
 function ensureDefaultLists(value) {
@@ -151,6 +152,8 @@ const compactActions = new Map([
 ]);
 
 const iconPaths = {
+  downloaded: 'M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0M12 7v10m-4-4 4 4 4-4',
+  wave: 'M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6',
   stats: 'M4 20v-7m8 7V4m8 16V9',
   widgets: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   bluetooth: 'M5 6l13 11-6 5V2l6 5L5 18',
@@ -200,6 +203,7 @@ function notice(message = '', error = false) {
   $('status').textContent = message;
   $('status').hidden = !message;
   $('status').classList.toggle('error', error);
+  if (mobile && message && ui.view === 'playlist' && !error) ui.noticeTimer = setTimeout(() => { $('status').hidden = true; }, 2800);
   if (message && ui.view === 'news') ui.noticeTimer = setTimeout(() => { $('status').hidden = true; }, 10000);
 }
 
@@ -225,6 +229,11 @@ function changeView(view, selected = null) {
   if (ui.episodeDetails) {
     ui.episodeDetails = null;
     history.replaceState(null, '');
+  }
+  if (ui.view !== view || selected !== ui.selected) {
+    selectedEpisodes.clear();
+    ui.onlyDownloaded = false;
+    ui.openRow = null;
   }
   ui.view = view;
   ui.selected = selected;
@@ -559,14 +568,8 @@ function downloadedPlaylistEntry(episode) {
     date: details.date, mime: details.mime, duration: details.duration };
 }
 
-function downloadsView() {
-  const progress = new Map(listeningHistory().map(record => [record.key, record]));
-  const rows = panelRows(allDownloads().map(entry => {
-    const record = progress.get(entry.key);
-    const actions = entry.state === 'ready' ? listeningActions(entry, [entry], 0, record) : [];
-    if (entry.state === 'error') actions.push(button('Reintentar', run(() => startDownload(entry))));
-    const running = ['running', 'waiting'].includes(entry.state);
-    actions.push(button(running ? 'Cancelar descarga' : 'Quitar descarga', () => {
+function removeDownloadButton(entry, running) {
+  return button(running ? 'Cancelar descarga' : 'Quitar descarga', () => {
       openDialog(running ? 'Cancelar descarga' : 'Quitar descarga', [element('p', `¿Quitar la descarga de «${entry.title}»?`)], async () => {
         player.closeIf(entry.key);
         await removeDownload(entry.id);
@@ -574,7 +577,17 @@ function downloadsView() {
         scheduleDownloadRefresh();
         notice(running ? 'Descarga cancelada.' : 'Archivo retirado del móvil.');
       }, running ? 'Sí, cancelar' : 'Quitar');
-    }, 'danger'));
+    }, 'danger');
+}
+
+function downloadsView() {
+  const progress = new Map(listeningHistory().map(record => [record.key, record]));
+  const rows = panelRows(allDownloads().map(entry => {
+    const record = progress.get(entry.key);
+    const actions = entry.state === 'ready' ? listeningActions(entry, [entry], 0, record) : [];
+    if (entry.state === 'error') actions.push(button('Reintentar', run(() => startDownload(entry))));
+    const running = ['running', 'waiting'].includes(entry.state);
+    actions.push(removeDownloadButton(entry, running));
     const item = row(entry.title, ' ', actions, { episode: true, artwork: episodeArtwork(entry) });
     const status = element('span', downloadStatus(entry));
     status.dataset.downloadId = entry.id;
@@ -654,6 +667,7 @@ function importScheduledNews() {
       saved[feed.feed] = Math.max(saved[feed.feed] || 0, feed.checkedAt);
     }
     localStorage.setItem(refreshKey, JSON.stringify(saved));
+    if (feeds.length) localStorage.setItem('podcast-news-updated', String(Math.max(...feeds.map(item => item.checkedAt))));
     lastImportedNews = update.id;
     bridge.acknowledge(update.id);
     if (['library', 'podcast', 'news', 'playlist', 'downloads'].includes(ui.view)) render();
@@ -699,6 +713,7 @@ async function refreshNews(manual = false, fromLibrary = false) {
   }
   try {
     await Promise.all(Array.from({ length: Math.min(3, due.length) }, nextFeed));
+    if (failed < due.length) localStorage.setItem('podcast-news-updated', String(Date.now()));
     const active = new Set(library.podcasts.map(podcast => podcast.feed));
     localStorage.setItem(refreshKey, JSON.stringify(Object.fromEntries(Object.entries(saved).filter(([feed]) => active.has(feed)))));
   } finally {
@@ -831,6 +846,127 @@ function listeningView() {
   return sections;
 }
 
+function shortDay(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const today = new Date();
+  const dayKey = localDay(date);
+  if (dayKey === localDay(today)) return 'Hoy';
+  today.setDate(today.getDate() - 1);
+  if (dayKey === localDay(today)) return 'Ayer';
+  return date.toLocaleDateString('es-ES', {day:'numeric', month:'short', ...(date.getFullYear() !== new Date().getFullYear() ? {year:'numeric'} : {})});
+}
+
+function shelf(podcasts) {
+  const done = new Set(listeningHistory().filter(item => item.complete).map(item => item.key));
+  let pending = 0;
+  const title = element('h2', 'Mis podcasts', 'catalog-heading');
+  const grid = element('div', undefined, 'shelf');
+  for (const {podcast, latest} of podcasts) {
+    const count = podcast.episodes.reduce((n, ep) => n + Number(!done.has(JSON.stringify([podcast.feed, ep.id]))), 0);
+    pending += count;
+    const tile = button('', () => changeView('podcast', podcast.feed), 'shelf-tile');
+    const art = element('span', podcast.title[0]?.toUpperCase(), 'mark');
+    const url = artworkUrl(podcast.artwork) || artworkUrl(podcast.episodes[0]?.artwork);
+    if (url) {
+      const image = element('img', undefined, 'cover');
+      image.alt = '';
+      image.referrerPolicy = 'no-referrer';
+      image.loading = 'lazy';
+      image.onerror = () => image.remove();
+      image.src = url;
+      art.append(image);
+    }
+    const meta = element('small', shortDay(latest) || '—');
+    if (count) meta.append(element('span', String(count)));
+    tile.setAttribute('aria-label', podcast.title + ', ' + count + ' pendientes');
+    tile.append(art, element('b', podcast.title), meta);
+    grid.append(tile);
+  }
+  title.append(element('small', podcasts.length + (podcasts.length === 1 ? ' podcast' : ' podcasts') + ' · ' + pending + ' pendientes'));
+  return [title, grid];
+}
+
+function groupedNews(headlines, rows) {
+  const filters = element('div', undefined, 'news-filters');
+  const filter = ui.newsFilter || 'all';
+  const fresh = headlines.filter(({play}) => newEpisodesThisSession.has(play.key)).length;
+  for (const [id, label] of [['all','Todas'], ['new','Nuevas · ' + fresh], ['offline','Descargadas']]) {
+    if (id === 'offline' && !downloadsAvailable) continue;
+    const choice = button(label, () => { ui.newsFilter = id; render(); });
+    choice.setAttribute('aria-pressed', String(id === filter));
+    filters.append(choice);
+  }
+  const sections = [filters];
+  let previous, list;
+  for (const [i, {play}] of headlines.entries()) {
+    const isNew = newEpisodesThisSession.has(play.key);
+    if ((filter === 'new' && !isNew) || (filter === 'offline' && downloadFor(play)?.state !== 'ready')) continue;
+    const key = localDay(new Date(play.date));
+    if (previous !== key) {
+      const title = element('h2', shortDay(play.date), 'catalog-heading');
+      if (!previous) {
+        const updated = localStorage.getItem('podcast-news-updated');
+        if (refreshingNews) title.append(element('small','Actualizando…'));
+        else if (updated && localDay(new Date(Number(updated))) === localDay(new Date())) {
+          title.append(element('small','Actualizado a las ' + new Date(Number(updated)).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})));
+        }
+      }
+      list = element('ul', undefined, 'list dense-news stories');
+      sections.push(title, list);
+      previous = key;
+    }
+    list.append(rows[i]);
+  }
+  if (!list) sections.push(element('p', !library.podcasts.length ? 'Busca podcasts en Biblioteca para ver aquí sus episodios.' : 'No hay episodios con este filtro.', 'muted'));
+  return sections;
+}
+
+function episodeStory(podcast, episode, play, record, open) {
+
+  const item = row(play.title, [play.podcast, episodeDate(play.date), progressText(record)].filter(Boolean).join(' · '), [], {
+    episode: true, artwork: play.artwork, onSelect: open, coverLabel: `Abrir ficha de ${play.title}`,
+  });
+  if (newEpisodesThisSession.has(play.key)) {
+    item.classList.add('news-episode-new');
+    item.querySelector('.row-copy h3 button').setAttribute('aria-label', `${play.title}. Nuevo en esta sesión`);
+  }
+  const controls = item.querySelector('.row-actions');
+  const current = downloadFor(play);
+  const memberships = library.playlists.filter(list => list.entries.some(item => item.key === play.key || item.audio === play.audio));
+  if (downloadsAvailable) {
+    const ready = current?.state === 'ready';
+    const downloading = current && ['waiting', 'running'].includes(current.state);
+    const download = ready || downloading
+      ? button(ready ? 'Descargado' : 'En descarga', () => mobile ? removeDownloadButton(current, downloading).click() : changeView('downloads'))
+      : downloadAction(play, current);
+    if (mobile && ready) download.querySelector('path').setAttribute('d', iconPaths.downloaded);
+    download.classList.toggle('episode-state-download', ready);
+    controls.append(download);
+  }
+  const choose = button(memberships.length ? 'Añadido' : 'Añadir a playlist', () => mobile ? choosePlaylist(podcast, episode) : chooseNewsPlaylist(podcast, episode));
+  if (memberships.length) {
+    const label = 'Añadido a ' + memberships.map(list => list.name).join(', ') + (mobile ? '. Añadir a otra playlist' : '. Mover a otra playlist');
+    choose.setAttribute('aria-label', label);
+    choose.title = label;
+    choose.classList.add('episode-state-added');
+  }
+  if (!mobile) controls.append(choose);
+  else {
+    controls.prepend(choose);
+    const copy = item.querySelector('.row-copy');
+    copy.prepend(element('span', play.podcast, 'story-show'));
+    const meta = copy.querySelector('p') || element('p');
+    meta.textContent = validDuration(play.duration) ? durationLabel(play.duration) : 'Duración desconocida';
+    if (newEpisodesThisSession.has(play.key)) meta.append(element('strong', '• Nuevo'));
+    else if (record?.complete) meta.append(element('strong', '✓ Escuchado'));
+    else if (record?.position) meta.append(element('strong', 'En curso'));
+    copy.append(meta);
+    copy.onclick = event => { if (!event.target.closest('button')) open(); };
+  }
+  return item;
+}
+
 function newsView() {
   const history = listeningHistory();
   const records = new Map(history.map(record => [record.key, record]));
@@ -839,37 +975,10 @@ function newsView() {
     .sort((a, b) => b.play.date.localeCompare(a.play.date)).slice(0, 50);
   const sections = [];
   sections.push(element('h2', 'Episodios recientes'));
-  sections.push(panelRows(headlines.map(({ podcast, episode, play }) => {
-    const record = records.get(play.key);
-    const item = row(play.title, [play.podcast, episodeDate(play.date), progressText(record)].filter(Boolean).join(' · '), [], {
-      episode: true, artwork: play.artwork, onSelect: () => openNewsEpisode(play), coverLabel: `Abrir ficha de ${play.title}`,
-    });
-    if (newEpisodesThisSession.has(play.key)) {
-      item.classList.add('news-episode-new');
-      item.querySelector('.row-copy h3 button').setAttribute('aria-label', `${play.title}. Nuevo en esta sesión`);
-    }
-    const controls = item.querySelector('.row-actions');
-    const current = downloadFor(play);
-    const memberships = library.playlists.filter(list => list.entries.some(item => item.key === play.key || item.audio === play.audio));
-    if (downloadsAvailable) {
-      const ready = current?.state === 'ready';
-      const downloading = current && ['waiting', 'running'].includes(current.state);
-      const download = ready || downloading
-        ? button(ready ? 'Descargado' : 'En descarga', () => changeView('downloads'))
-        : downloadAction(play, current);
-      download.classList.toggle('episode-state-download', ready);
-      controls.append(download);
-    }
-    const choose = button(memberships.length ? 'Añadido' : 'Añadir a playlist', () => chooseNewsPlaylist(podcast, episode));
-    if (memberships.length) {
-      const label = 'Añadido a ' + memberships.map(list => list.name).join(', ') + '. Mover a otra playlist';
-      choose.setAttribute('aria-label', label);
-      choose.title = label;
-      choose.classList.add('episode-state-added');
-    }
-    controls.append(choose);
-    return item;
-  }), library.podcasts.length ? 'No hay episodios recientes por escuchar.' : 'Busca un podcast en Biblioteca para ver aquí sus episodios nuevos.'));
+  const rows = headlines.map(({ podcast, episode, play }) =>
+    episodeStory(podcast, episode, play, records.get(play.key), () => openNewsEpisode(play)));
+  if (mobile) return groupedNews(headlines, rows);
+  sections.push(panelRows(rows, library.podcasts.length ? 'No hay episodios recientes por escuchar.' : 'Busca un podcast en Biblioteca para ver aquí sus episodios nuevos.'));
   sections[1].classList.add('dense-news');
   return sections;
 }
@@ -1123,7 +1232,7 @@ function panelRows(rows, emptyMessage) {
 
 function podcastSearch() {
   const search = element('form', undefined, 'surface');
-  const field = input('query', 'Buscar', { id: 'podcast-search', type: 'search', value: ui.query, placeholder: 'Por ejemplo, Radio Ambulante', required: true, minLength: 2, maxLength: 100 });
+  const field = input('query', 'Buscar', { id: 'podcast-search', type: 'search', value: ui.query, placeholder: mobile ? 'Buscar' : 'Por ejemplo, Radio Ambulante', required: true, minLength: 2, maxLength: 100 });
   const query = field.querySelector('input');
   query.addEventListener('input', () => { ui.query = query.value; });
   const controls = element('div', undefined, 'search');
@@ -1183,7 +1292,7 @@ function playlists() {
 }
 
 function collection() {
-  const order = localStorage.getItem(libraryOrderKey) === 'recent' ? 'recent' : 'title';
+  const order = localStorage.getItem(libraryOrderKey) || (mobile ? 'recent' : 'title');
   const label = element('label', undefined, 'library-sort');
   label.append(element('span', 'Ordenar'));
   const select = element('select');
@@ -1193,6 +1302,11 @@ function collection() {
     const option = element('option', title);
     option.value = value;
     select.append(option);
+  }
+  if (mobile) {
+    select.options[0].textContent = 'A–Z';
+    select.options[1].textContent = 'Recientes';
+    addIcon(label, '⇅');
   }
   select.value = order;
   select.onchange = () => {
@@ -1221,13 +1335,34 @@ function collection() {
   const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
   const podcasts = library.podcasts.map(podcast => ({
     podcast,
-    latest: order === 'recent' ? podcast.episodes.reduce((latest, episode) => {
+    latest: mobile || order === 'recent' ? podcast.episodes.reduce((latest, episode) => {
       const date = Date.parse(episode.date);
       return Number.isFinite(date) ? Math.max(latest, date) : latest;
     }, -Infinity) : -Infinity,
   }));
   podcasts.sort((a, b) => (order === 'recent' ? b.latest - a.latest : 0) ||
     collator.compare(a.podcast.title, b.podcast.title) || a.podcast.feed.localeCompare(b.podcast.feed));
+  if (mobile && podcasts.length) {
+    const [title, grid] = shelf(podcasts);
+    const query = searchPanel.querySelector('#podcast-search');
+    if (query) {
+      const match = () => {
+        const term = query.value.trim().toLocaleLowerCase('es');
+        let matches = 0;
+        for (const tile of grid.children) {
+          tile.hidden = !tile.querySelector('b').textContent.toLocaleLowerCase('es').includes(term);
+          if (!tile.hidden) matches++;
+        }
+        title.hidden = !matches;
+        if (term) title.querySelector('small').textContent = matches + (matches === 1 ? ' podcast' : ' podcasts');
+        else title.querySelector('small').textContent = total;
+      };
+      const total = title.querySelector('small').textContent;
+      query.addEventListener('input', match);
+      match();
+    }
+    return [tools, searchPanel, title, grid];
+  }
   const rows = panelRows(podcasts.map(({ podcast }) => {
     const open = () => changeView('podcast', podcast.feed);
     const subscription = unfollowButton(podcast);
@@ -1298,6 +1433,34 @@ function podcastView(podcast, preview = false) {
     if (choices.value === 'downloaded') return downloadFor(feedEpisode(podcast, episode))?.state === 'ready';
     return true;
   });
+  if (mobile && !preview) {
+    const queue = visible.map(episode => feedEpisode(podcast, episode));
+    const list = element('ul', undefined, 'list dense-news stories');
+    visible.forEach((episode, index) => {
+      const entry = queue[index];
+      list.append(episodeStory(podcast, episode, entry, progress.get(entry.key), () => {
+        const fields = episodeDetailView(entry, queue);
+        for (const action of fields[0].querySelectorAll('button')) {
+          action.addEventListener('click', () => $('dialog').close(), true);
+        }
+        openDialog(entry.title, fields);
+      }));
+    });
+    if (!visible.length) list.append(element('li', 'No hay episodios con este filtro.', 'muted'));
+    const auto = button('Auto', () => {
+      const fields = [podcastSpeedSetting(podcast)];
+      if (window.PodcastDownloads?.enqueue) {
+        const smart = smartPanel(podcast);
+        smart.open = true;
+        fields.unshift(smart);
+      }
+      openDialog('Ajustes del podcast', fields);
+    }, 'auto-podcast');
+    addIcon(auto, '⤓');
+    auto.setAttribute('aria-label', 'Descarga automática y velocidad');
+    controls.append(auto);
+    return [controls, list];
+  }
   const episodes = panelRows(visible.map(episode => {
     const entry = feedEpisode(podcast, episode);
     const record = progress.get(entry.key);
@@ -1322,9 +1485,15 @@ function activePlaylistEpisode(key) {
   const panel = $('player');
   return !panel.hidden && panel.dataset.episodeKey === key;
 }
+function visibleEntries(list) {
+  return mobile && ui.onlyDownloaded
+    ? list.entries.filter(entry => isLocalAudio(entry) || downloadFor(entry)?.state === 'ready')
+    : list.entries;
+}
 function playlistSummary(list) {
+  const entries = visibleEntries(list);
   let total = 0, missing = 0;
-  for (const entry of list.entries) {
+  for (const entry of entries) {
     const duration = episodeDuration(entry);
     if (duration !== null) total += duration;
     else missing++;
@@ -1332,9 +1501,10 @@ function playlistSummary(list) {
   const seconds = Math.floor(total);
   const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(value => String(value).padStart(2, '0')).join(':');
-  const count = `${list.entries.length} ${list.entries.length === 1 ? 'episodio' : 'episodios'}`;
-  if (!list.entries.length) return count + ', 00:00:00';
-  if (missing === list.entries.length) return `${count}, duración desconocida`;
+  const count = `${entries.length} ${entries.length === 1 ? 'episodio' : 'episodios'}`;
+  if (mobile && !missing) return count + ' · ' + durationLabel(seconds);
+  if (!entries.length) return count + ', 00:00:00';
+  if (missing === entries.length) return `${count}, duración desconocida`;
   return missing ? `${count}, ${time} · duración incompleta` : `${count}, ${time}`;
 }
 function updatePlaylistPlayback() {
@@ -1346,11 +1516,153 @@ function updatePlaylistPlayback() {
     const pause = active && playing;
     control.classList.toggle('show-pause', pause);
     control.setAttribute('aria-label', pause ? 'Pausar' : 'Reproducir');
+    const status = row.querySelector('.on-air span');
+    if (active && status) status.textContent = pause ? 'En reproducción' : 'En pausa';
     control.title = pause ? 'Pausar' : 'Reproducir';
   }
+  updateLiveRow();
 }
 new MutationObserver(updatePlaylistPlayback).observe($('player'), { attributes: true, subtree: true, attributeFilter: ['hidden', 'data-episode-key', 'data-glyph'] });
 for (const event of ['play', 'pause', 'ended']) $('player-audio').addEventListener(event, updatePlaylistPlayback);
+
+function showDescription(text) {
+  const doc = new DOMParser().parseFromString(text || '', 'text/html');
+  for (const node of doc.querySelectorAll('script,style')) node.remove();
+  for (const node of doc.querySelectorAll('br,p,li,div')) node.after('\n');
+  return doc.body.textContent.trim().replace(/\n{3,}/g, '\n\n');
+}
+
+// Ignore the click sent after touch release, even if a re-render replaced the row.
+let ignorePlaylistRelease = false;
+document.addEventListener('pointerdown', () => { ignorePlaylistRelease = false; }, true);
+document.addEventListener('click', event => {
+  if (ignorePlaylistRelease && event.detail) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  ignorePlaylistRelease = false;
+}, true);
+
+function actionSheet(title, actions) {
+  const panel = element('div', undefined, 'sheet-options');
+  for (const action of actions) {
+    if (action.hidden) continue;
+    const choice = button(action.textContent, () => {
+      $('dialog').close();
+      action.click();
+    }, action.classList.contains('danger') ? 'danger' : 'quiet');
+    choice.disabled = action.disabled;
+    panel.append(choice);
+  }
+  openDialog(title, [panel]);
+}
+
+function sendEpisode(list, episode, move) {
+  const destinations = library.playlists.filter(other => other.id !== list.id);
+  if (!destinations.length) return notice('Crea otra playlist para este episodio.', true);
+  const same = entry => entry.key === episode.key || (episode.audio && entry.audio === episode.audio);
+  const actions = destinations.map(other => {
+    const exists = other.entries.some(same);
+    const option = button(other.name + (exists ? ' · Ya en la lista' : ''), run(() => {
+      persist(next => transferEpisodes(next, list.id, other.id, [episode.key], move));
+      render();
+      notice((move ? 'Movido a ' : 'Añadido a ') + other.name);
+    }));
+    option.disabled = !move && exists;
+    return option;
+  });
+  actionSheet(move ? 'Mover a otra playlist' : 'Añadir a otra playlist', actions);
+}
+
+function playlistTools(controls, list) {
+  const syncButton = controls.querySelector('#send-running-list');
+  const more = [...controls.children].filter(item => item !== syncButton);
+  const add = button('Crear una playlist', () => actionSheet(list.name, more));
+  add.setAttribute('aria-label', 'Añadir y gestionar playlist');
+  const sort = button('Ordenar', () => sortPlaylistDialog(list.id));
+  sort.disabled = list.entries.length < 2;
+  const filter = button('Solo descargados', () => {
+    ui.onlyDownloaded = !ui.onlyDownloaded;
+    render();
+  }, 'compact-action');
+  filter.setAttribute('aria-label', 'Solo descargados');
+  filter.setAttribute('aria-pressed', String(Boolean(ui.onlyDownloaded)));
+  filter.title = filter.getAttribute('aria-label');
+  addIcon(filter, 'downloaded');
+  controls.replaceChildren(add, sort);
+  if (downloadsAvailable) controls.append(filter);
+  if (syncButton) addIcon(syncButton, '◉');
+  return syncButton;
+}
+
+function updateLiveRow() {
+  if (!mobile || ui.view !== 'playlist') return;
+  const active = document.querySelector('.playlist-rows .active-episode .live-progress');
+  if (!active) return;
+  const seek = $('native-player-position');
+  const duration = Number(seek.max);
+  active.hidden = !duration;
+  if (!duration) return;
+  active.firstElementChild.value = Number(seek.value) / duration;
+  active.lastElementChild.textContent = $('player-remaining').textContent;
+}
+new MutationObserver(updateLiveRow).observe($('player-remaining'), {childList:true});
+
+function decorateEpisode(item, episode, actions, selectionKey) {
+  const copy = item.querySelector('.row-copy');
+  const label = element('span', undefined, 'on-air');
+  addIcon(label, 'wave');
+  label.append(element('span'));
+  copy.prepend(label);
+  const live = element('div', undefined, 'live-progress');
+  live.append(element('progress'), element('small'));
+  copy.append(live);
+  const menu = button('⋮', () => actionSheet(episode.title, actions), 'episode-options');
+  menu.setAttribute('aria-label', 'Opciones de ' + episode.title);
+  item.querySelector('.episode-menu').replaceWith(menu);
+  if (selectedEpisodes.size) {
+    const chosen = selectedEpisodes.has(selectionKey);
+    const mark = button(chosen ? '✓' : '○', () => {}, 'select-mark');
+    mark.setAttribute('aria-label', chosen ? 'Deseleccionar' : 'Seleccionar');
+    mark.setAttribute('aria-pressed', String(chosen));
+    item.querySelector('.row-actions').append(mark);
+  }
+  const cover = item.querySelector('.episode-cover');
+  const expanded = ui.openRow === selectionKey;
+  function expand() {
+    ui.openRow = ui.openRow === selectionKey ? null : selectionKey;
+    render();
+  }
+  cover.onclick = expand;
+  cover.setAttribute('aria-expanded', String(expanded));
+  cover.setAttribute('aria-label', 'Descripción de ' + episode.title);
+  copy.tabIndex = 0;
+  copy.setAttribute('role','button');
+  copy.setAttribute('aria-expanded', String(expanded));
+  copy.onclick = expand;
+  copy.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); copy.click(); }
+  };
+  if (expanded) {
+    const description = element('div', undefined, 'inline-description');
+    const match = matchingEpisode(episode, library.podcasts);
+    const text = showDescription(episode.description || match?.episode.description);
+    const paragraph = element('p', text || 'Sin descripción disponible.');
+    description.append(paragraph);
+    if (!text && !isLocalAudio(episode)) {
+      const show = match?.podcast || durationFeed(episode);
+      const feed = show?.feed || episodeFeed(episode);
+      if (feed?.startsWith('https:')) {
+        paragraph.textContent = 'Buscando la descripción…';
+        loadPodcast(show || {feed}).then(updated => {
+          const entry = updated.episodes.find(item => item.id === episode.id || item.audio === episode.audio);
+          paragraph.textContent = showDescription(entry?.description) || 'Sin descripción disponible.';
+        }).catch(() => { paragraph.textContent = 'No se pudo consultar la descripción.'; });
+      }
+    }
+    item.append(description);
+  }
+}
 
 function enableGlobalSwipe(row, listId, key) {
   const contents = element('div', undefined, 'playlist-swipe-contents');
@@ -1392,6 +1704,7 @@ function enableGlobalSwipe(row, listId, key) {
     const { active, ready, towardCorrer } = gesture;
     gesture = null;
     if (!active) return;
+    ignorePlaylistRelease = true;
     suppressClickUntil = performance.now() + 300;
     delete row.dataset.swipe;
     row.classList.remove('swipe-ready');
@@ -1483,10 +1796,13 @@ function listView(list) {
     check.disabled = checkingDurations;
     controls.append(check);
   }
-  if (list.entries.length > 1) controls.append(button('Ordenar', () => sortPlaylistDialog(list.id)));
+  const watch = mobile && playlistTools(controls, list);
+  if (!mobile && list.entries.length > 1) controls.append(button('Ordenar', () => sortPlaylistDialog(list.id)));
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
   const progressByAudio = new Map([...listeningHistory()].reverse().filter(record => record.audio).map(record => [record.audio, record]));
-  const items = list.entries.map((episode, index) => {
+  const visible = visibleEntries(list);
+  const items = visible.map((episode, position) => {
+    const index = visible === list.entries ? position : list.entries.indexOf(episode);
     function move(offset) {
       persist(next => moveEpisode(next.playlists.find(item => item.id === list.id), episode.key, offset));
       render();
@@ -1505,6 +1821,7 @@ function listView(list) {
       render();
     }));
     const transfer = button('Mover a otra playlist', () => {
+      if (mobile) return sendEpisode(list, episode, true);
       const label = element('label', 'Playlist de destino');
       const select = element('select');
       select.name = 'target';
@@ -1535,10 +1852,11 @@ function listView(list) {
     const record = (sameAudio?.updatedAt || 0) > (direct?.updatedAt || 0) ? sameAudio : direct;
     const selectionKey = JSON.stringify([list.id, episode.key]);
     const selectEpisode = button(selectedEpisodes.has(selectionKey) ? 'Deseleccionar' : 'Seleccionar', () => {
+      ui.openRow = null;
       if (!selectedEpisodes.delete(selectionKey)) selectedEpisodes.add(selectionKey);
       render();
     });
-    const actions = [...listeningActions(episode, list.entries, index, record, list.id), transfer, up, down, remove];
+    const actions = [...listeningActions(episode, visible, position, record, list.id), transfer, up, down, remove];
     const podcastName = episodePresentation(episode).podcast;
     const length = episodeDuration(episode);
     const item = row(episode.title, ' ', actions, { marker: '♫', episode: true, artwork: episodeArtwork(episode) });
@@ -1546,7 +1864,7 @@ function listView(list) {
     const date = episodeDate(episode.date);
     const progressLabel = record?.complete ? '' : progressText(record);
     const chapter = item.querySelector('.row-copy h3');
-    chapter.classList.add('playlist-marquee');
+    if (!mobile) chapter.classList.add('playlist-marquee');
     chapter.replaceChildren(element('span', episode.title));
     chapter.title = episode.title;
     metadata.classList.add('playlist-metadata');
@@ -1573,7 +1891,7 @@ function listView(list) {
     }, true);
     item.dataset.episodeKey = episode.key;
     const cover = item.querySelector('.mark');
-    const details = button('Ver detalles del episodio', () => openPlaylistEpisode(episode), 'episode-cover');
+    const details = button('Ver detalles del episodio', mobile ? () => {} : () => openPlaylistEpisode(episode), 'episode-cover');
     details.setAttribute('aria-label', 'Ver detalles del episodio');
     details.replaceChildren(cover);
     if (downloadFor(episode)?.state === 'ready') {
@@ -1581,19 +1899,32 @@ function listView(list) {
       indicator.title = 'Descargado';
       indicator.setAttribute('aria-hidden', 'true');
       addIcon(indicator, '⤓✓');
-      details.append(indicator);
+      if (mobile) {
+        indicator.querySelector('path').setAttribute('d', iconPaths.downloaded);
+        metadata.append(indicator);
+      } else details.append(indicator);
       details.setAttribute('aria-label', 'Ver detalles del episodio. Descargado');
     }
     item.prepend(details);
+    if (mobile) {
+      const copyAction = button('Añadir a otra playlist', () => sendEpisode(list, episode, false));
+      const info = button('Ver ficha completa', () => openPlaylistEpisode(episode));
+      const options = actions.slice(1, actions.indexOf(transfer));
+      const download = downloadFor(episode);
+      if (download && options.length > 1 && download.state !== 'error') {
+        options[1] = removeDownloadButton(download, download.state !== 'ready');
+      }
+      decorateEpisode(item, episode, [transfer, copyAction, ...options, info, selectEpisode, up, down, remove], selectionKey);
+    }
     let press, origin;
     const cancelPress = () => clearTimeout(press);
     let longPressed = false;
-    item.addEventListener('contextmenu', event => { event.preventDefault(); cancelPress(); if (!longPressed) selectEpisode.click(); longPressed = false; });
+    item.addEventListener('contextmenu', event => { event.preventDefault(); cancelPress(); if (!longPressed && !ignorePlaylistRelease) selectEpisode.click(); });
     item.addEventListener('pointerdown', event => {
       if (event.button !== 0 || event.target.closest('.drag-handle, .row-actions')) return;
       origin = [event.clientX, event.clientY];
       longPressed = false;
-      press = setTimeout(() => { longPressed = true; selectEpisode.click(); }, 480);
+      press = setTimeout(() => { longPressed = true; ignorePlaylistRelease = true; selectEpisode.click(); }, 480);
     });
     item.addEventListener('click', event => {
       if (!selectedEpisodes.size || event.target.closest('.drag-handle')) return;
@@ -1652,7 +1983,7 @@ function listView(list) {
     if (isGlobal) enableGlobalSwipe(item, list.id, episode.key);
     return item;
   });
-  const rows = panelRows(items, 'Abre un podcast desde Biblioteca y añade sus episodios a esta playlist.');
+  const rows = panelRows(items, ui.onlyDownloaded ? 'No hay episodios descargados en esta lista.' : 'Abre un podcast desde Biblioteca y añade sus episodios a esta playlist.');
   rows.classList.add('playlist-rows');
   const selected = list.entries.filter(entry => selectedEpisodes.has(JSON.stringify([list.id, entry.key])));
   const selection = element('div', undefined, 'selection-bar');
@@ -1671,17 +2002,22 @@ function listView(list) {
         if (!select.options.length) return notice('Crea otra playlist para mover episodios.', true);
         field.append(select);
         openDialog('Mover episodios', [field], data => {
-          persist(next => {
-            const source = next.playlists.find(item => item.id === list.id), target = next.playlists.find(item => item.id === data.get('target'));
-            if (!source || !target) throw new Error('La playlist ya no existe.');
-            const keys = new Set(selected.map(entry => entry.key)), existing = new Set(target.entries.map(entry => entry.key));
-            const added = source.entries.filter(entry => keys.has(entry.key) && !existing.has(entry.key));
-            if (target.entries.length + added.length > 500) throw new Error('La playlist de destino está llena.');
-            target.entries.push(...added); source.entries = source.entries.filter(entry => !keys.has(entry.key));
-          });
+          persist(next => transferEpisodes(next, list.id, data.get('target'), selected.map(entry => entry.key), true));
           selectedEpisodes.clear(); render();
         }, 'Mover');
       }));
+  }
+  if (mobile) {
+    rows.classList.toggle('selecting', Boolean(selected.length));
+    if (selected.length) {
+      const [count, cancel, remove, move] = selection.children;
+      count.textContent = selected.length + (selected.length === 1 ? ' elegido' : ' elegidos');
+      move.textContent = 'Mover';
+      remove.textContent = 'Quitar';
+      cancel.textContent = '×';
+      selection.replaceChildren(count, move, remove, cancel);
+    }
+    return [controls, tabs, ...(watch && !selected.length ? [watch] : []), selection, rows];
   }
   return [controls, tabs, selection, rows];
 }
@@ -1706,6 +2042,17 @@ function sortPlaylistDialog(listId) {
     ['show', ['Programa (A–Z)', (a, b) => collator.compare(a.podcast, b.podcast) || byTitle(a, b)]],
     ['listening', ['Estado (pendientes primero)', (a, b) => listeningOrder(a) - listeningOrder(b)]],
   ]);
+  if (mobile) {
+    const choices = [...orders.values()].map(([title, compare]) => button(title, run(() => {
+      persist(next => next.playlists.find(item => item.id === listId).entries.sort(compare));
+      render();
+    })));
+    choices.push(button('Invertir orden', run(() => {
+      persist(next => next.playlists.find(item => item.id === listId).entries.reverse());
+      render();
+    })));
+    return actionSheet('Ordenar episodios', choices);
+  }
   for (const [key, [title]] of orders) {
     const option = element('option', title);
     option.value = key;
@@ -1839,6 +2186,7 @@ function render() {
   }
   $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
+  document.body.dataset.screen = detail ? 'detail' : ui.view;
   $('content').className = ui.view === 'settings' ? 'stack settings-view' : 'stack';
   playlistMarquee.disconnect();
   $('content').replaceChildren(...contents());
@@ -2292,13 +2640,6 @@ function setupPlayerPages() {
   const dots = [...$('player-dots').children];
   let episode, page = 0, loading, drag;
 
-  function showDescription(text) {
-    const doc = new DOMParser().parseFromString(text || '', 'text/html');
-    for (const node of doc.querySelectorAll('script,style')) node.remove();
-    for (const node of doc.querySelectorAll('br,p,li,div')) node.after('\n');
-    return doc.body.textContent.trim().replace(/\n{3,}/g, '\n\n');
-  }
-
   async function populate() {
     if (!episode || loading === episode) return;
     const target = episode;
@@ -2380,6 +2721,11 @@ function setupPlayerPages() {
 const speedInput = $('player-speed');
 speedInput.addEventListener('ratechange', displaySpeed);
 const speedDialog = $('player-speed-dialog');
+if (mobile) {
+  const close = speedDialog.querySelector('form button');
+  close.setAttribute('aria-label', 'Cerrar');
+  close.textContent = '×';
+}
 function displaySpeed() {
   const rate = playbackSpeed(speedInput.value);
   const text = rate.toFixed(1).replace('.', ',') + '×';

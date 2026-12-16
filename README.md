@@ -10,7 +10,11 @@ Variante experimental de Android con icono morado y datos independientes. Para p
 
 En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Android MediaPlayer (referencia). La selección se aplica al abrir otro episodio. Repite la misma serie con ambos motores y compara las medianas de cada categoría, fallos y reintentos. El reloj comienza al preparar el episodio y termina al primer avance de posición observado cada 25 ms. La medición excluye el inicio de la aplicación y la latencia de salida. Se conservan en local hasta 60 resultados sin nombres ni enlaces.
 
-## Android 0.44.1 y Garmin 0.4.0
+## Android 0.45.0 y Garmin 0.4.0
+
+- En Biblioteca, pulsa la portada para ver capítulos. La cifra junto a la fecha indica cuántos quedan por escuchar entre los episodios cargados. Usa la lupa para filtrar tu biblioteca o buscar nuevos podcasts. En la ficha, Auto abre la descarga automática y la velocidad del programa.
+- Novedades agrupa por día los 50 episodios recientes por escuchar. Filtra por nuevos de la sesión o descargados. Pulsa una portada para leer la ficha.
+- En una playlist, toca la tarjeta para desplegar la descripción o mantén pulsado para seleccionar varias. En Global, desliza a fondo hacia la derecha para mover a Correr y hacia la izquierda para quitar de Global. Los tres puntos permiten mover o añadir sin quitar del origen. El botón + reúne las acciones de la lista y los archivos locales. El filtro de descargados ajusta el recuento y la duración visible.
 
 - Pulsa la portada de la barra inferior para abrir el reproductor. Desliza la imagen a la izquierda para leer la descripción. Pulsa la velocidad para ajustarla, el botón de cola para elegir episodio o **A continuación** para saltar al siguiente. El botón superior derecho abre el minirreproductor flotante.
 
