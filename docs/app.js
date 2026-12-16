@@ -233,6 +233,7 @@ function changeView(view, selected = null) {
     history.replaceState(null, '');
   }
   if (ui.view !== view || selected !== ui.selected) {
+    $('main').scrollTop = 0;
     selectedEpisodes.clear();
     ui.onlyDownloaded = false;
     ui.openRow = null;
@@ -2006,8 +2007,9 @@ function listView(list) {
       destination = target !== item ? target?.dataset.episodeKey : null;
       if (destination) target.classList.add('drop-target');
       item.style.translate = '0 ' + (event.clientY - startY) + 'px';
-      if (event.clientY < 95) window.scrollBy(0, -14);
-      if (event.clientY > window.innerHeight - 130) window.scrollBy(0, 14);
+      const scroller = $('main').scrollHeight > $('main').clientHeight ? $('main') : window;
+      if (event.clientY < 95) scroller.scrollBy(0, -14);
+      if (event.clientY > window.innerHeight - 130) scroller.scrollBy(0, 14);
     });
     handle.addEventListener('pointerup', event => {
       if (!item.classList.contains('dragging')) return;
@@ -2217,6 +2219,7 @@ function render() {
   }
   $('primary').disabled = ui.view === 'news' && (refreshingNews || !library.podcasts.length);
   $('primary').onclick = callback || null;
+  if (detail && document.body.dataset.screen !== 'detail') $('main').scrollTop = 0;
   document.body.dataset.screen = detail ? 'detail' : ui.view;
   $('content').className = ui.view === 'settings' ? 'stack settings-view' : 'stack';
   playlistMarquee.disconnect();
@@ -2617,10 +2620,10 @@ function settingsView() {
 $('connection').onclick = () => changeView('settings');
 let newsTouch = null;
 window.addEventListener('touchstart', event => {
-  if (ui.view === 'news' && window.scrollY === 0 && event.touches.length === 1) newsTouch = event.touches[0].clientY;
+  if (ui.view === 'news' && window.scrollY === 0 && $('main').scrollTop === 0 && event.touches.length === 1) newsTouch = event.touches[0].clientY;
 }, { passive: true });
 window.addEventListener('touchend', event => {
-  if (newsTouch !== null && ui.view === 'news' && window.scrollY === 0 &&
+  if (newsTouch !== null && ui.view === 'news' && window.scrollY === 0 && $('main').scrollTop === 0 &&
       event.changedTouches[0].clientY - newsTouch > 90) {
     void refreshNews(true).catch(error => notice(message(error, 'No se pudieron consultar las novedades.'), true));
   }
@@ -3003,9 +3006,127 @@ document.addEventListener('toggle', event => {
     if (menu !== event.target) menu.open = false;
   }
 }, true);
+function setupFloatingPlayer(panel, audio) {
+  const pip = window.documentPictureInPicture;
+  if (!pip?.requestWindow || window.top !== window || location.hostname === 'podcast.local') return;
+  const launch = $('player-floating');
+  panel.querySelector('.player-toolbar').prepend(launch);
+  launch.hidden = false;
+  launch.setAttribute('aria-pressed', 'false');
+  launch.onclick = run(async () => {
+    if (pip.window) {
+      pip.window.close();
+      return;
+    }
+    let mini;
+    try {
+      mini = await pip.requestWindow({ width: 252, height: 74 });
+    } catch {
+      throw new Error('El navegador no ha podido abrir el minirreproductor flotante.');
+    }
+    if (panel.hidden) { mini.close(); return; }
+    const doc = mini.document;
+    try {
+      const response = await fetch(new URL('./floating.css?v=1', import.meta.url));
+      if (!response.ok) throw new Error();
+      const css = await response.text();
+      if (mini.closed || panel.hidden) { mini.close(); return; }
+      const style = new mini.CSSStyleSheet();
+      style.replaceSync(css);
+      doc.adoptedStyleSheets = [style];
+    } catch {
+      mini.close();
+      throw new Error('No se pudo cargar el diseño del minirreproductor.');
+    }
+    // Keep the only audio element in the main document and mirror its controls.
+    doc.body.innerHTML = `
+      <main>
+        <button id="return" aria-label="Volver a Total Podcast">♫<img alt="" referrerpolicy="no-referrer" hidden></button>
+        <button id="previous" aria-label="Retroceder 30 segundos"><svg viewBox="0 0 24 24"><path d="M12 5 3 12l9 7zM22 5l-9 7 9 7z"/></svg></button>
+        <button id="toggle"><svg viewBox="0 0 24 24"><path/></svg></button>
+        <button id="next" aria-label="Avanzar 30 segundos"></button>
+      </main>
+      <footer><progress aria-label="Progreso"></progress><span></span></footer>`;
+    const get = id => doc.getElementById(id);
+    get('next').append(get('previous').firstElementChild.cloneNode(true));
+    get('previous').onclick = () => $('player-back').click();
+    get('next').onclick = () => $('player-forward').click();
+    get('toggle').onclick = toggleAudio;
+    get('return').onclick = () => window.focus();
+    const art = doc.querySelector('img');
+    const bar = doc.querySelector('progress');
+    const time = doc.querySelector('footer span');
+    const cover = $('player-cover');
+    function details() {
+      if (panel.hidden) { mini.close(); return; }
+      doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
+      doc.title = $('player-title').textContent + ' · Total Podcast';
+      get('return').title = doc.title;
+      art.hidden = cover.hidden || !cover.src;
+      if (!art.hidden && art.src !== cover.src) art.src = cover.src;
+    }
+    function sync() {
+      get('toggle').setAttribute('aria-label', audio.paused ? 'Reproducir' : 'Pausar');
+      get('toggle').querySelector('path').setAttribute('d', audio.paused ? 'M6 3v18l15-9z' : 'M6 4h3v16H6zM15 4h3v16h-3z');
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        bar.value = audio.currentTime / audio.duration;
+        time.textContent = '−' + durationLabel(Math.max(0, audio.duration - audio.currentTime));
+      } else {
+        bar.removeAttribute('value');
+        time.textContent = '—';
+      }
+    }
+    const observer = new MutationObserver(details);
+    observer.observe(panel, { attributes:true, attributeFilter:['hidden','data-episode-key'] });
+    observer.observe(cover, { attributes:true, attributeFilter:['src','hidden'] });
+    observer.observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+    const events = ['play','pause','timeupdate','durationchange','emptied'];
+    for (const event of events) audio.addEventListener(event, sync);
+    mini.addEventListener('pagehide', () => {
+      observer.disconnect();
+      for (const event of events) audio.removeEventListener(event, sync);
+      launch.setAttribute('aria-pressed', 'false');
+    }, { once:true });
+    launch.setAttribute('aria-pressed', 'true');
+    details();
+    sync();
+  });
+}
+
+function setupDescriptionPreview(sheet, wide) {
+  const description = $('player-description');
+  const more = button('Leer más', () => {
+    const expanded = !sheet.classList.contains('reading');
+    sheet.classList.toggle('reading', expanded);
+    more.textContent = expanded ? 'Leer menos' : 'Leer más';
+    more.setAttribute('aria-expanded', String(expanded));
+    description.scrollTop = 0;
+    measure();
+  }, 'read-description');
+  more.setAttribute('aria-controls', description.id);
+  more.setAttribute('aria-expanded', 'false');
+  sheet.append(more);
+  function measure() {
+    more.hidden = !wide.matches || (!sheet.classList.contains('reading') &&
+      description.scrollHeight <= description.clientHeight + 1);
+    description.tabIndex = wide.matches && !sheet.classList.contains('reading') ? -1 : 0;
+  }
+  new MutationObserver(() => {
+    sheet.classList.remove('reading');
+    more.textContent = 'Leer más';
+    more.setAttribute('aria-expanded', 'false');
+    description.scrollTop = 0;
+    measure();
+  }).observe(description, { childList: true });
+  new ResizeObserver(measure).observe(description);
+  wide.addEventListener('change', measure);
+  measure();
+}
+
 function setupWebPlayer() {
   const panel = $('player');
   const audio = $('player-audio');
+  setupFloatingPlayer(panel, audio);
   const wide = matchMedia('(min-width:960px)');
   const toggle = button('▶', toggleAudio, 'web-toggle');
   const seek = element('input');
@@ -3021,6 +3142,7 @@ function setupWebPlayer() {
   label.append(state);
   const sheet = panel.querySelector('.player-content');
   sheet.prepend(label);
+  setupDescriptionPreview(sheet, wide);
   $('player-forward').before(toggle);
   const timeline = element('div', undefined, 'web-timeline');
   timeline.append(seek, clock);

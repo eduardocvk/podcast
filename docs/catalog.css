@@ -272,3 +272,54 @@ html.catalog #content .file-pause{display:flex;align-items:center;justify-conten
 html.catalog #content .file-status progress{-webkit-appearance:none;height:4px}
 .file-status progress::-webkit-progress-bar{border-radius:8px;background:var(--catalog-soft)}
 .file-status progress::-webkit-progress-value{background:var(--catalog-mint);border-radius:8px}
+
+@media(min-width:721px){
+ html:not(.android-app) #player .player-toolbar #player-floating:not([hidden]){
+   display:grid;place-items:center;position:static;border:0;background:var(--catalog-soft);color:var(--catalog-ink);
+   width:36px;height:36px;min-height:36px;padding:0;border-radius:50%
+ }
+ html:not(.android-app) #player .player-toolbar #player-floating[aria-pressed=true]{background:var(--catalog-live);color:var(--catalog-mint)}
+ html:not(.android-app) #player-floating svg{width:20px;height:20px}
+}
+@media(min-width:960px) and (max-width:1180px){
+ html:not(.android-app) #player .web-label{font-size:12px;gap:5px}
+}
+
+.read-description{display:none}
+@media(min-width:960px){
+ html:not(.android-app) .shell{padding-block:0;padding-inline:var(--side) var(--right)}
+ html:not(.android-app) #main{
+   height:100dvh;overflow:auto;overscroll-behavior:contain;padding:32px 2.5vw 44px;
+   scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--catalog-dim) 50%,transparent) transparent
+ }
+ html:not(.android-app) #main:hover{scrollbar-color:var(--catalog-dim) transparent}
+ html:not(.android-app) #player{padding-bottom:14px;scrollbar-width:thin}
+ html:not(.android-app) #player .player-content{height:100%}
+ html:not(.android-app) #player .player-content>*{flex-shrink:0}
+ html:not(.android-app) #player #player-art{
+   flex:none;align-self:center;height:auto;width:min(100%,max(88px,calc(100dvh - 461px)));margin-bottom:14px
+ }
+ html:not(.android-app) #player .reading #player-art{width:min(100%,max(72px,calc(100dvh - 625px)))}
+ html:not(.android-app) #player .player-track{flex:none}
+ html:not(.android-app) #player :is(#player-title,#player-show){
+   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.24
+ }
+ html:not(.android-app) #player #player-show{-webkit-line-clamp:1;margin:4px 0 10px}
+ html:not(.android-app) #player .player-controls{margin:12px 0 16px}
+ html:not(.android-app) #player #player-description{
+   flex:0 1 auto;min-height:0;max-height:106px;overflow:clip;line-height:21px;padding:12px 0 0;
+   scrollbar-width:thin;scrollbar-color:var(--catalog-mint) var(--catalog-soft);overscroll-behavior:contain
+ }
+ html:not(.android-app) #player .reading #player-description{max-height:none;overflow-y:auto;padding-right:10px}
+ html:not(.android-app) #player .read-description:not([hidden]){
+   display:block;order:5;align-self:flex-start;border:0;background:none;color:var(--catalog-mint);
+   font-size:14px;padding:4px 0;min-height:34px
+ }
+ html:not(.android-app) #player .read-description:hover{text-decoration:underline}
+}
+@media(min-width:960px) and (max-height:565px){
+ html:not(.android-app) #player .player-track{font-size:16px}
+ html:not(.android-app) #player .web-label{margin-bottom:10px}
+ html:not(.android-app) #player #player-art{width:64px;margin-bottom:8px}
+ html:not(.android-app) #player .player-controls{margin:6px 0}
+}
