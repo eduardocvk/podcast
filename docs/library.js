@@ -27,7 +27,7 @@ export function saveLibrary(library) {
       const artworkByAudio = new Map();
       const feedByAudio = new Map();
       for (const podcast of library.podcasts) for (const episode of podcast.episodes) {
-        byEpisodeKey.set(JSON.stringify([podcast.feed, episode.id]), { episode: episode.artwork, podcast: podcast.artwork });
+        byEpisodeKey.set(JSON.stringify([podcast.feed, episode.id]), { episode: episode.artwork, podcast: podcast.artwork, duration: episode.duration });
         if (!feedByAudio.has(episode.audio)) feedByAudio.set(episode.audio, podcast.feed);
         else if (feedByAudio.get(episode.audio) !== podcast.feed) feedByAudio.set(episode.audio, null);
         const artwork = episode.artwork || podcast.artwork || '';
@@ -41,6 +41,7 @@ export function saveLibrary(library) {
           const record = history.get(episode.key);
           const knownArt = byEpisodeKey.get(episode.key);
           return { id: episode.id, key: episode.key, title: episode.title, podcast: episode.podcast, audio: episode.audio,
+            duration: validDuration(episode.duration) ? episode.duration : knownArt?.duration,
             speedFeed: knownArt ? undefined : feedByAudio.get(episode.audio) || undefined,
             artwork: knownArt?.episode || episode.artwork || knownArt?.podcast || artworkByAudio.get(episode.audio) || '',
             resume: record?.complete ? 0 : record?.position || 0, resumeAt: record?.updatedAt || 0 };

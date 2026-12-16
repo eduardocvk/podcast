@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/playlist_panel"/>
+    <corners android:radius="29dp"/>
+</shape>

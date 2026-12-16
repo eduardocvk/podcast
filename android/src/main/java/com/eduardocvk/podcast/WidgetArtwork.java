@@ -53,6 +53,7 @@ final class WidgetArtwork {
                     MAIN.postDelayed(() -> {
                         playlistRefreshPending = false;
                         PlaylistWidget.refreshRows(app);
+                        PlaylistWidget.refreshHeader(app);
                     }, 250);
                 }
             });

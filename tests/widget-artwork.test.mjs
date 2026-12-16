@@ -17,7 +17,7 @@ test('el widget respeta la identidad del episodio y descarta portadas ambiguas',
   try {
     saveLibrary({
       podcasts: [
-        { feed: feedA, artwork: artA, episodes: [{ id: 'a', audio: shared, artwork: artA }] },
+        { feed: feedA, artwork: artA, episodes: [{ id: 'a', audio: shared, artwork: artA, duration: 123 }] },
         { feed: feedB, artwork: artB, episodes: [{ id: 'b', audio: shared }, { id: 'c', audio: unique }] },
       ],
       playlists: [{ id: 'global', name: 'Global', entries: [
@@ -28,6 +28,8 @@ test('el widget respeta la identidad del episodio y descarta portadas ambiguas',
         { key: 'sin-portada', audio: 'https://cdn.example.test/other.mp3' },
       ] }],
     });
+    assert.equal(saved[0].entries[0].duration, 123);
+    assert.equal(saved[0].entries[2].duration, undefined);
     assert.equal(saved[0].entries[2].speedFeed, undefined);
     assert.equal(saved[0].entries[3].speedFeed, feedB);
     assert.deepEqual(saved[0].entries.map(episode => episode.artwork), [artA, artB, '', artB, '']);

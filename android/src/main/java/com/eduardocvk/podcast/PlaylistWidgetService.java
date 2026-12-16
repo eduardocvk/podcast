@@ -1,66 +1,64 @@
 package com.eduardocvk.podcast;
 
+import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class PlaylistWidgetService extends RemoteViewsService {
     @Override public RemoteViewsFactory onGetViewFactory(Intent intent) {
-        return new Factory(getApplicationContext());
+        return new Factory(getApplicationContext(), intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1));
     }
-    private static final class Factory implements RemoteViewsFactory {
+
+    static final class Factory implements RemoteViewsFactory {
         private final Context context;
-        private JSONArray entries = new JSONArray();
-        private String listId = "", currentKey = "";
-        private boolean playing;
-        private long elapsed, duration;
-        Factory(Context context) { this.context = context; }
+        private final int id;
+        private final List<JSONObject> entries = new ArrayList<>();
+        private String listId;
+        private boolean compact;
+
+        Factory(Context context, int id) { this.context = context; this.id = id; }
         @Override public void onCreate() { }
         @Override public void onDataSetChanged() {
+            entries.clear();
+            compact = PlaylistWidget.compact(context, id);
             JSONObject list = PlaylistWidget.selectedPlaylist(context);
-            listId = list == null ? "" : list.optString("id");
-            entries = list == null ? new JSONArray() : list.optJSONArray("entries");
-            if (entries == null) entries = new JSONArray();
-            currentKey = ""; playing = false;
-            elapsed = duration = 0;
-            try {
-                JSONObject state = new JSONObject(PlaybackService.state), episode = state.optJSONObject("episode");
-                if (episode != null) currentKey = episode.optString("key");
-                playing = state.optBoolean("playing");
-                elapsed = Math.round(state.optDouble("position", 0) * 1000);
-                duration = Math.round(state.optDouble("duration", 0) * 1000);
-            } catch (JSONException ignored) { }
+            if (list == null) return;
+            listId = list.optString("id");
+            JSONArray items = list.optJSONArray("entries");
+            JSONObject current = PlaylistWidget.playback().optJSONObject("episode");
+            String key = current == null ? "" : current.optString("key");
+            if (items == null) return;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject entry = items.optJSONObject(i);
+                if (entry != null && !key.equals(entry.optString("key"))) entries.add(entry);
+            }
         }
-        @Override public void onDestroy() { entries = new JSONArray(); }
-        @Override public int getCount() { return entries.length() > 0 && entries.optJSONObject(0) == null ? 0 : entries.length(); }
+        @Override public void onDestroy() { entries.clear(); }
+        @Override public int getCount() { return entries.size(); }
         @Override public RemoteViews getViewAt(int position) {
-            JSONObject entry = entries.optJSONObject(position);
-            if (entry == null) return null;
+            if (position < 0 || position >= entries.size()) return null;
+            JSONObject entry = entries.get(position);
             RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.playlist_widget_row);
             String key = entry.optString("key");
-            boolean active = !currentKey.isEmpty() && key.equals(currentKey);
-            PlayerWidget.showProgress(view, elapsed, active ? duration : 0,
-                    R.id.row_progress_group, R.id.row_progress, R.id.row_remaining);
+            int gap = PlaylistWidget.dp(context, compact ? 7 : 11);
+            view.setViewPadding(R.id.row_content, 0, gap, 0, gap);
+            view.setViewVisibility(R.id.row_divider, position == 0 ? View.GONE : View.VISIBLE);
             view.setTextViewText(R.id.row_title, entry.optString("title", "Episodio"));
             view.setTextViewText(R.id.row_podcast, entry.optString("podcast", "Podcast"));
+            view.setTextViewText(R.id.row_duration, PlaylistWidget.duration(entry.optLong("duration")));
+            boolean downloaded = EpisodeDownloads.get(context).downloaded(key);
+            view.setViewVisibility(R.id.row_download, downloaded ? View.VISIBLE : View.GONE);
             WidgetArtwork.bind(context, view, R.id.row_artwork, entry.optString("artwork"));
-            view.setViewVisibility(R.id.row_play, active ? View.GONE : View.VISIBLE);
-            view.setViewVisibility(R.id.row_transport, active ? View.VISIBLE : View.GONE);
             Intent fill = new Intent().putExtra("playlist_id", listId).putExtra("episode_key", key);
             view.setOnClickFillInIntent(R.id.row_root, fill);
             view.setOnClickFillInIntent(R.id.row_play, fill);
-            if (active) {
-                view.setImageViewResource(R.id.row_toggle, playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
-                view.setContentDescription(R.id.row_toggle, playing ? "Pausar episodio" : "Reproducir episodio");
-                view.setOnClickFillInIntent(R.id.row_toggle, fill);
-                view.setOnClickFillInIntent(R.id.row_back, new Intent(fill).putExtra("row_skip", -15));
-                view.setOnClickFillInIntent(R.id.row_forward, new Intent(fill).putExtra("row_skip", 30));
-            }
             return view;
         }
         @Override public RemoteViews getLoadingView() { return null; }
@@ -69,4 +67,3 @@ public final class PlaylistWidgetService extends RemoteViewsService {
         @Override public boolean hasStableIds() { return false; }
     }
 }
-

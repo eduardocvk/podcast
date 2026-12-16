@@ -1,5 +1,5 @@
 import { isLocalAudio } from './library-sync.js?v=10';
-import { loadPodcast, readLibrary } from './library.js?v=24';
+import { loadPodcast, readLibrary } from './library.js?v=25';
 
 export function mergeDailyNews(podcasts, feeds) {
   const updates = new Map(feeds.map(update => [update.feed, update]));

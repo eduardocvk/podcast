@@ -1,4 +1,4 @@
-import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=24';
+import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=25';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=20';
 import { createNativePlayer } from './native-player.js?v=20';
@@ -244,9 +244,40 @@ function changeView(view, selected = null) {
   if (view === 'playlist') startPlaylistDurationCheck();
 }
 
-window.podcastOpenPlaylist = id => {
-  if (library.playlists.some(list => list.id === id)) changeView('playlist', id);
-  else changeView('playlists');
+function openPlaylistEpisode(episode) {
+  ui.episodeDetails = episode;
+  history.pushState({ podcastEpisode: true }, '');
+  render();
+  $('title').focus();
+  const current = library.podcasts.find(show => show.episodes.some(entry => entry.audio === episode.audio));
+  let feed;
+  try { [feed] = JSON.parse(episode.key); } catch { /* Local episode. */ }
+  if (!episode.description && (current || /^https?:/.test(feed || ''))) {
+    loadPodcast(current || { feed }).then(show => {
+      if (ui.episodeDetails !== episode) return;
+      ui.episodeDetails = { ...episode, description: show.episodes.find(entry => entry.id === episode.id || entry.audio === episode.audio)?.description };
+      render();
+    }).catch(() => {});
+  }
+}
+
+window.podcastOpenPlaylist = (id, key) => {
+  const selected = library.playlists.find(item => item.id === id);
+  const list = key && !selected?.entries.some(entry => entry.key === key)
+    ? library.playlists.find(item => item.entries.some(entry => entry.key === key)) : selected;
+  if (playerPanel.classList.contains('expanded')) expandPlayer(false, false);
+  if (!list && key && window.PodcastPlayback) {
+    const current = JSON.parse(window.PodcastPlayback.state()).episode;
+    if (current?.key === key) {
+      changeView('news');
+      openPlaylistEpisode(current);
+      return;
+    }
+  }
+  if (!list) return changeView('playlists');
+  changeView('playlist', list.id);
+  const episode = key && list.entries.find(item => item.key === key);
+  if (episode) openPlaylistEpisode(episode);
 };
 window.podcastOpenNews = () => {
   importScheduledNews();
@@ -1538,22 +1569,7 @@ function listView(list) {
     }, true);
     item.dataset.episodeKey = episode.key;
     const cover = item.querySelector('.mark');
-    const details = button('Ver detalles del episodio', () => {
-      ui.episodeDetails = episode;
-      history.pushState({ podcastEpisode: true }, '');
-      render();
-      $('title').focus();
-      const current = library.podcasts.find(show => show.episodes.some(entry => entry.audio === episode.audio));
-      let feed;
-      try { [feed] = JSON.parse(episode.key); } catch { /* Local episode. */ }
-      if (!episode.description && (current || /^https?:/.test(feed || ''))) {
-        loadPodcast(current || { feed }).then(show => {
-          if (ui.episodeDetails !== episode) return;
-          ui.episodeDetails = { ...episode, description: show.episodes.find(entry => entry.id === episode.id || entry.audio === episode.audio)?.description };
-          render();
-        }).catch(() => {});
-      }
-    }, 'episode-cover');
+    const details = button('Ver detalles del episodio', () => openPlaylistEpisode(episode), 'episode-cover');
     details.setAttribute('aria-label', 'Ver detalles del episodio');
     details.replaceChildren(cover);
     if (downloadFor(episode)?.state === 'ready') {

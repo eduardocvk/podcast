@@ -696,10 +696,8 @@ public final class PlaybackService extends Service {
             PlaylistWidget.refresh(this);
         } else if (position != widgetPosition || duration != widgetDuration) {
             PlayerWidget.refreshProgress(this, position, duration);
-            // Refresh the collection less often than the standalone player widget.
-            if (duration != widgetDuration || seeking || position / 5000 != widgetPosition / 5000) {
-                PlaylistWidget.refreshRows(this);
-            }
+            if (duration != widgetDuration) PlaylistWidget.refresh(this);
+            else PlaylistWidget.refreshProgress(this, position, duration);
         }
         widgetPosition = position;
         widgetDuration = duration;

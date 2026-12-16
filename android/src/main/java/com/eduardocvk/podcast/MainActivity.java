@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingFiles;
     private String pendingExport;
     private String pendingAudioList;
-    private String pendingWidgetPlaylist;
+    private String pendingWidgetPlaylist, pendingWidgetEpisode;
     private boolean pendingNews;
     private final SharedPreferences.OnSharedPreferenceChangeListener newsUpdates = (preferences, key) -> {
         if (DailyNews.PENDING.equals(key) && preferences.contains(key) && this.pageReady) {
@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);
         if (saved != null) pendingAudioList = saved.getString("pendingAudioList");
         pendingWidgetPlaylist = getIntent().getStringExtra("widget_playlist");
+        pendingWidgetEpisode = getIntent().getStringExtra("widget_episode");
         pendingNews = DailyNews.OPEN.equals(getIntent().getAction());
         web = new WebView(this);
         downloads = EpisodeDownloads.get(this);
@@ -260,6 +261,7 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         pendingWidgetPlaylist = intent.getStringExtra("widget_playlist");
+        pendingWidgetEpisode = intent.getStringExtra("widget_episode");
         pendingNews = DailyNews.OPEN.equals(intent.getAction());
         if (pageReady) { openWidgetPlaylist(); openNews(); }
     }
@@ -267,8 +269,9 @@ public final class MainActivity extends Activity {
     private void openWidgetPlaylist() {
         if (pendingWidgetPlaylist == null) return;
         String id = pendingWidgetPlaylist;
-        pendingWidgetPlaylist = null;
-        web.evaluateJavascript("if(window.podcastOpenPlaylist)window.podcastOpenPlaylist(" + org.json.JSONObject.quote(id) + ")", null);
+        String key = pendingWidgetEpisode;
+        pendingWidgetEpisode = pendingWidgetPlaylist = null;
+        web.evaluateJavascript("if(window.podcastOpenPlaylist)window.podcastOpenPlaylist(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(key == null ? "" : key) + ")", null);
     }
 
     private void openNews() {

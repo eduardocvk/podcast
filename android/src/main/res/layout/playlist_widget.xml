@@ -1,7 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp" android:background="@drawable/widget_background">
-  <TextView android:id="@+id/list_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="26dp" android:gravity="center_vertical" android:maxLines="1" android:ellipsize="end" android:text="@string/app_name" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold"/>
-  <TextView android:id="@+id/list_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="No hay episodios en esta playlist" android:textColor="#C8E1D9" android:textSize="13sp"/>
-  <ListView android:id="@+id/list_items" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="#446B67" android:dividerHeight="1dp" android:scrollbars="vertical"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingHorizontal="9dp" android:paddingBottom="9dp"
+    android:background="@drawable/playlist_panel">
+    <LinearLayout android:id="@+id/list_header" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="8dp">
+        <ImageView android:layout_width="19dp" android:layout_height="19dp" android:src="@drawable/playlist_wave"/>
+        <TextView android:id="@+id/list_title" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:layout_marginStart="7dp" android:maxLines="1"
+            android:ellipsize="end" android:text="@string/app_name" android:textSize="13sp"
+            android:textStyle="bold" android:textColor="@color/playlist_ink"/>
+        <TextView android:id="@+id/list_summary" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/playlist_dim"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/list_now" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:background="@drawable/playlist_live" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:id="@+id/list_art" android:layout_width="0dp" android:layout_weight="16"
+                android:layout_height="wrap_content" android:adjustViewBounds="true" android:maxHeight="54dp"
+                android:scaleType="centerCrop" android:background="@drawable/playlist_cover" android:clipToOutline="true"
+                android:src="@drawable/podcast_icon" android:contentDescription="Ver detalles del episodio"/>
+            <LinearLayout android:id="@+id/list_copy" android:layout_width="0dp" android:layout_weight="50"
+                android:layout_height="wrap_content" android:paddingHorizontal="8dp" android:orientation="vertical">
+                <TextView android:id="@+id/list_episode" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:textSize="15sp"
+                    android:textStyle="bold" android:textColor="@color/playlist_ink"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:gravity="center_vertical">
+                    <ImageView android:id="@+id/list_wave" android:layout_width="14dp" android:layout_height="14dp"
+                        android:layout_marginEnd="4dp" android:src="@drawable/playlist_wave"/>
+                    <TextView android:id="@+id/list_show" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"
+                        android:textSize="12sp" android:textColor="@color/playlist_mint"/>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="34" android:layout_height="44dp" android:gravity="center">
+                <ImageView android:id="@+id/list_back" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="match_parent" android:scaleType="centerInside" android:paddingHorizontal="3dp"
+                    android:src="@drawable/ic_floating_rewind" android:tint="@color/playlist_active"
+                    android:contentDescription="@string/system_rewind_30"/>
+                <ImageView android:id="@+id/list_toggle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:padding="10dp" android:background="@drawable/playlist_focus"
+                    android:src="@drawable/playlist_play" android:tint="@color/playlist_on_focus"/>
+                <ImageView android:id="@+id/list_forward" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="match_parent" android:scaleType="centerInside" android:paddingHorizontal="3dp"
+                    android:src="@drawable/ic_floating_forward" android:tint="@color/playlist_active"
+                    android:contentDescription="@string/system_forward_30"/>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/list_progress_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:gravity="center_vertical">
+            <ProgressBar android:id="@+id/list_progress" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="4dp"
+                android:progressDrawable="@drawable/playlist_progress" android:contentDescription="Progreso de reproducción"/>
+            <TextView android:id="@+id/list_remaining" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="10dp" android:includeFontPadding="false" android:textSize="11sp"
+                android:textStyle="bold" android:textColor="@color/playlist_active"/>
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/list_empty" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="center" android:textColor="@color/playlist_dim" android:textSize="13sp"/>
+    <ListView android:id="@+id/list_items" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:divider="@null" android:scrollbars="none"/>
 </LinearLayout>
-

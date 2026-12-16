@@ -1,0 +1,13 @@
+<resources>
+    <color name="playlist_panel">#F7F8FFFC</color>
+    <color name="playlist_live">#D1F2E7</color>
+    <color name="playlist_ink">#132928</color>
+    <color name="playlist_dim">#476361</color>
+    <color name="playlist_mint">#006658</color>
+    <color name="playlist_active">#215C50</color>
+    <color name="playlist_track">#A1CFC3</color>
+    <color name="playlist_button">#10173C39</color>
+    <color name="playlist_line">#20163F3D</color>
+    <color name="playlist_focus">#086A5A</color>
+    <color name="playlist_on_focus">#FFFFFF</color>
+</resources>

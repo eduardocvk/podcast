@@ -140,6 +140,7 @@ public final class EpisodeDownloads {
                 File local = file(id, extension);
                 if (local != null && local.exists() && !local.delete()) return result(false, "No se pudo borrar el archivo.");
             }
+            PlaylistWidget.refreshRows(context);
             if (!metadata.edit().remove(id).commit()) return result(false, "No se pudo actualizar la lista de descargas.");
             return result(true, null);
         } catch (JSONException | RuntimeException exception) { return result(false, "No se pudo quitar la descarga."); }
@@ -159,6 +160,13 @@ public final class EpisodeDownloads {
         ReadyAudio audio = readyAudio(id);
         if (audio == null) return status(404, "Not Found", new HashMap<>());
         return serveFile(audio.file, audio.mime, request);
+    }
+
+    boolean downloaded(String key) {
+        try {
+            File audio = file(sha256(key), ".audio");
+            return audio != null && audio.length() > 0;
+        } catch (NoSuchAlgorithmException unavailable) { return false; }
     }
 
     synchronized File readyFile(String id) {
@@ -315,6 +323,7 @@ public final class EpisodeDownloads {
         File target = file(id, ".audio");
         // Android can purge DownloadManager's non-public destinations. Keep the final file at a different path.
         if (source != null && target != null && !target.exists() && source.length() > 0 && source.renameTo(target)) {
+            PlaylistWidget.refreshRows(context);
             if (job.mime != null && job.mime.startsWith("audio/")) {
                 try { entry.put("mime", job.mime); metadata.edit().putString(id, entry.toString()).commit(); }
                 catch (JSONException ignored) { /* The original feed or file extension can still supply the MIME type. */ }
