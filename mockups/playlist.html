@@ -134,6 +134,58 @@ section.settings-view{padding:6px 15px 20px}
 .settings-view .preferences-list .preference{justify-content:flex-start}
 .settings-view .preference-fields input{color:inherit;background:var(--button);border:0;padding:7px;border-radius:10px}
 .settings-view .preference-fields button{color:var(--panel);background:var(--mint);padding:10px}
+.disk{display:flex;align-items:center;gap:12px;padding:14px;margin:0 0 15px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(115deg,var(--live),var(--button))}
+.disk>.icon{width:26px;height:26px;color:var(--mint)}
+.disk b,.disk span{display:block}
+.disk span{font-size:12px;color:var(--dim);margin-top:3px}
+.disk button{margin-left:auto;font-size:12px;font-weight:600;background:var(--button);border-radius:24px;padding:10px 12px;color:var(--mint)}
+.file.row{margin-bottom:7px;padding:10px 7px 10px 12px;gap:10px;min-height:80px}
+.file .more{width:30px}
+.file .live{margin-bottom:3px}
+.file .show{margin:3px 0}
+.file .size{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.file .size.pending{color:var(--mint)}
+.pending .track{margin-top:4px}
+aside,.brand{display:none}
+@media(min-width:960px){
+ main.widget{--side:clamp(195px,17vw,265px);--right:clamp(266px,25vw,365px);width:100%;height:100svh;position:relative;padding:16px calc(var(--right) + 2vw) 0 calc(var(--side) + 2vw);border-radius:0}
+ footer,aside{position:absolute;top:0;bottom:0;flex-direction:column;align-items:stretch}
+ footer{left:0;width:var(--side);margin:0;padding:28px 14px;justify-content:start;gap:8px;border:0;border-right:1px solid var(--line);background:transparent;border-radius:0}
+ footer .dock{display:none}
+ .brand,footer>a{display:flex;align-items:center;gap:14px;width:auto;padding:0 15px;height:48px;font-weight:600}
+ .brand{font-size:19px;letter-spacing:-.7px;margin-bottom:26px;gap:9px}
+ .brand svg{color:var(--mint);width:26px;height:26px}
+ footer>a:after{content:attr(aria-label)}
+ footer a.selected,footer a:hover{border-radius:15px}
+ footer a:last-child{margin-top:auto}
+ footer a:not(.selected):hover,button:not(.active):hover{background-color:var(--button)}
+ aside{display:flex;right:0;width:var(--right);padding:33px 2vw;border-left:1px solid var(--line);overflow:auto;background:linear-gradient(var(--button),transparent)}
+ aside .art{width:100%;height:auto;border-radius:23px;margin:17px 0 20px;box-shadow:0 8px 26px #0002}
+ aside .live{font-size:14px;gap:9px}
+ aside strong{font-size:21px;letter-spacing:-.5px}
+ aside p{color:var(--dim);font-size:14px;line-height:1.55;margin:6px 0 18px}
+ aside input{accent-color:var(--mint);margin:0;width:100%;cursor:pointer}
+ aside .clock{justify-content:space-between;font-size:13px}
+ aside .actions{justify-content:center;gap:14px;margin:15px 0 30px}
+ aside .actions .play{width:54px;height:54px}
+ aside .actions .icon{width:22px}
+ aside h2{border-top:1px solid var(--line);padding-top:24px;margin:0 0 5px}
+ #viewTitle{font-size:30px}
+ header{padding-bottom:22px}
+ nav{max-width:560px}
+ section{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+ .file.row,.row{gap:16px;padding-inline:16px;margin-bottom:9px}
+ .file .size{font-size:14px;min-width:82px;text-align:right}
+ .copy b{font-size:16px}.show{font-size:14px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:22px}
+ .tile b{font-size:15px}
+ .file .copy{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}
+ .file .copy>*{grid-column:1;min-width:0}
+ .file .copy .size{grid-column:2;grid-row:1/4}
+ .disk{padding:18px 22px}
+ .disk span,#filters button,#viewTools button,.disk button{font-size:14px}
+}
+#options button[aria-pressed=true]{background:var(--live);color:var(--mint)}
 </style>
 <main class="widget">
 <header><h1 id="viewTitle" hidden></h1><div id="viewTools" hidden></div><nav aria-label="Playlist"></nav></header>
@@ -142,7 +194,8 @@ section.settings-view{padding:6px 15px 20px}
 <button class="sync" hidden>Sincronizar con el reloj</button>
 <div id="selection" hidden><span></span><button id="move">Mover</button><button id="remove">Quitar</button><button id="cancel" aria-label="Cancelar selección"></button></div>
 <section aria-label="Episodios"></section>
-<footer><button class="dock" aria-label="Reproducir o pausar"></button></footer>
+<aside aria-label="Reproductor"></aside>
+<footer><div class="brand">Total Podcast</div><button class="dock" aria-label="Reproducir o pausar"></button></footer>
 <dialog aria-labelledby="heading"><strong id="heading"></strong><div id="options"></div><button id="close" aria-label="Cerrar"></button></dialog>
 </main>
 <script>
@@ -316,9 +369,8 @@ Object.assign(glyphs,{
  bell:'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4'
 });
 descriptions.push('Un recorrido a pie entre acantilados y pueblos de pescadores.','La vida de quienes guiaban a los barcos desde un islote en alta mar.');
-const pages={library:'Biblioteca',news:'Novedades',list:'Playlist',settings:'Configuración'};
+const pages={library:'Biblioteca',news:'Novedades',list:'Playlist',download:'Descargas',settings:'Configuración'};
 for(const [key,name] of Object.entries(pages)){
- if(key==='settings')$('footer').insertAdjacentHTML('beforeend','<span aria-hidden="true">'+icon('download')+'</span>');
  const link=document.createElement('a');
  link.href='#'+key;link.innerHTML=icon(key==='settings'?'gear':key);link.setAttribute('aria-label',name);
  $('footer').append(link);
@@ -376,11 +428,86 @@ function settings(area){
   const p=document.createElement('p');p.textContent=info[b.dataset.option];$('#options').append(p);
  });
 }
+// Datos de ejemplo. Ninguna acción escribe en la biblioteca real.
+const sizes=[61,42,24,19,53,34,27,29,44];
+let fileFilter=0,fileOrder=0,job=7,paused=false;
+function downloads(area,tools,filters){
+ const files=episodes.map((_,i)=>i).filter(i=>episodes[i][3]);
+ if(files.includes(job))job=null;
+ const total=files.reduce((s,i)=>s+sizes[i],0);
+ const orders=['Recientes','Mayor tamaño','Por podcast'];
+ tools.append(control('Ordenar descargas',icon('sort')+orders[fileOrder],()=>panel('Ordenar descargas',orders.map((name,i)=>[name,()=>fileOrder=i]))));
+ ['Todas','En curso','Descargadas'].forEach((name,i)=>{
+  const button=control(name,name,()=>{fileFilter=i;render();area.scrollTop=0});
+  button.setAttribute('aria-pressed',fileFilter===i);filters.append(button);
+ });
+ area.innerHTML='<div class="disk">'+icon('files')+'<div><b>'+total+' MB ocupados</b><span>'+files.length+(files.length===1?' episodio':' episodios')+' · '+clock(files.reduce((s,i)=>s+episodes[i][2],0))+'</span></div></div>';
+ const remove=ids=>{panel('¿Liberar '+ids.reduce((s,i)=>s+sizes[i],0)+' MB?',[
+  ['Eliminar del dispositivo',()=>ids.forEach(i=>episodes[i][3]=false)]
+ ]);
+ $('#options').insertAdjacentHTML('afterbegin','<p>Los episodios seguirán en tus playlists.</p>');
+ };
+ if(files.length)$('.disk').append(control('Liberar espacio','Liberar espacio',()=>{
+  panel('Selecciona las descargas',[]);
+  const chosen=new Set();
+  for(const i of files){
+   const b=control(episodes[i][0],episodes[i][0]+' · '+sizes[i]+' MB',()=>{
+    if(chosen.has(i))chosen.delete(i);else chosen.add(i);
+    b.setAttribute('aria-pressed',chosen.has(i));
+    done.disabled=!chosen.size;
+    done.textContent='Liberar '+[...chosen].reduce((s,id)=>s+sizes[id],0)+' MB';
+   });
+   b.setAttribute('aria-pressed',false);$('#options').append(b);
+  }
+  const done=control('Eliminar selección','Liberar 0 MB',()=>{modal.close();remove([...chosen])});
+  done.disabled=true;$('#options').append(done);
+ }));
+ if(fileOrder===1)files.sort((a,b)=>sizes[b]-sizes[a]);
+ if(fileOrder===2)files.sort((a,b)=>episodes[a][1].localeCompare(episodes[b][1],'es'));
+ const ids=fileFilter===1?[]:[...files];
+ if(job!==null&&fileFilter!==2)ids.unshift(job);
+ if(!ids.length)area.insertAdjacentHTML('beforeend','<p class="empty">'+(fileFilter===1?'No hay descargas en curso.':'No hay episodios descargados.')+'</p>');
+ for(const i of ids){
+  const [title,show]=episodes[i],active=i===current,pending=i===job;
+  const row=document.createElement('div');row.className='row file'+(active?' current':'');
+  const label=active?'<div class="live">'+icon('wave')+(playing?'En reproducción':'En pausa')+'</div>':'';
+  const size=pending?'<div class="size pending">'+(paused?'En pausa':'Descargando')+' · 64 %<div class="track"><i style="width:64%"></i></div></div>':'<div class="size">'+sizes[i]+' MB</div>';
+  const pause=pending?!paused:active&&playing;
+  const options=()=>panel(title,pending?[[paused?'Reanudar descarga':'Pausar descarga',()=>paused=!paused],['Cancelar descarga',()=>job=null]]:
+   [['Añadir a otra playlist',()=>choose([i],false)],['Eliminar descarga',()=>remove([i])]]);
+  const copy=control(title,label+'<b>'+title+'</b><div class="show"><span>'+show+'</span></div>'+size,options);
+  copy.className='copy';
+  const play=control(pending?(paused?'Reanudar descarga':'Pausar descarga'):(pause?'Pausar':'Reproducir'),icon(pause?'pause':'play'),()=>{
+   if(pending)paused=!paused;
+   else{playing=active?!playing:true;current=i}
+   render();
+  });
+  play.className='play'+(active?' active':'');
+  const more=control('Opciones de '+title,icon('dots'),options);more.className='more';
+  row.append(control('Ver opciones de '+title,art(i),options),copy,play,more);area.append(row);
+ }
+}
+function desktopPlayer(){
+ const area=$('aside'),[title,show,len]=episodes[current];
+ area.innerHTML='<div class="live">'+icon('wave')+(playing?'En reproducción':'En pausa')+'</div>'+art(current)+'<strong>'+title+'</strong><p>'+show+'</p>'+
+  '<input type="range" min="0" max="'+len+'" value="'+positions[current]+'" aria-label="Posición"><div class="clock"></div><div class="actions"></div><h2>Sobre el episodio</h2><p>'+descriptions[current]+'</p>';
+ const range=area.querySelector('input');
+ const update=()=>{
+  positions[current]=Number(range.value);
+  area.querySelector('.clock').innerHTML='<span>'+clock(positions[current])+'</span>−'+clock(len-positions[current]);
+ };
+ range.oninput=update;range.onchange=render;update();
+ const jump=n=>{range.value=positions[current]+n;update();render()};
+ const play=control(playing?'Pausar':'Reproducir',icon(playing?'pause':'play'),()=>{playing=!playing;render()});
+ play.className='play active';
+ area.querySelector('.actions').append(control('Retroceder 30 segundos',icon('back'),()=>jump(-30)),play,control('Avanzar 30 segundos',icon('ahead'),()=>jump(30)));
+}
 function catalog(){
  const tools=$('#viewTools'),filters=$('#filters'),area=$('section');
  for(const el of [tools,filters,area])el.replaceChildren();
  filters.hidden=false;
  $('#viewTitle').textContent=pages[page];
+ if(page==='download'){downloads(area,tools,filters);return}
  if(page==='settings'){filters.hidden=true;settings(area);return}
  if(page==='library'){
   if(feed!==null){
@@ -474,6 +601,7 @@ function story(i){
 }
 function clock(n){return n<3600?duration(n):Math.floor(n/3600)+':'+duration(n%3600).padStart(5,'0')}
 function render(){
+ desktopPlayer();
  const playlist=page==='list';
  $('section').classList.toggle('settings-view',page==='settings');
  $('nav').hidden=!playlist;
@@ -542,5 +670,6 @@ function render(){
   $('section').append(frame);
  }
 }
+$('.brand').insertAdjacentHTML('afterbegin',icon('wave'));
 navigate();
 </script></html>

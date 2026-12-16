@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Propuesta visual pendiente de aprobación. Abrir [Descargas](mockups/playlist.html#download) en Chrome y cambiar el ancho de ventana. Desde 960 px la maqueta muestra navegación lateral y reproductor a la derecha. Probadas las cinco vistas a 320, 375, 390, 412, 960 y 1366 px, cambio de tema, pausa y reanudación de descarga y liberación de espacio con datos de ejemplo. Sin cambios en la web publicada ni en el APK.
+
 Android 0.45.0 (62), app v66, library v26 y catalog.css v1. Implementadas en Android las tres vistas de la [maqueta](mockups/playlist.html). Compilación con android/build.ps1. Verificados firma v2/v3, mismo certificado y permisos que 0.44.1 y coincidencia de recursos del APK con docs. Pasaron node --test tests/*.test.mjs (30) y gradle -p android/lab testReleaseUnitTest (15). Chrome con puente simulado y datos de prueba entre 320 y 720 px, ambos temas, búsqueda, cambios de lista, filtros, selección, gestos y avance del reproductor. Sin móvil ADB. Falta validar en One UI y probar con la biblioteca real.
 
 Android 0.44.1 (61), app v65, CSS v50 y preferences.css v1. Configuración centraliza el tema y agrupa los ajustes. MainActivity sirve la hoja de estilos compartida con la maqueta. Compilado con android/build.ps1. Mismo certificado y permisos que 0.44.0. Pasaron 28 pruebas Node y 15 de gradle -p android/lab testReleaseUnitTest. Chrome con puente simulado para temas, horario, Bluetooth y apertura de apartados en cinco tamaños. Sin móvil ADB. Pendiente comprobar en One UI.
