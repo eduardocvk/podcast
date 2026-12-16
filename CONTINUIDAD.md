@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+[Maqueta del widget de reproducción](mockups/widget-reproduccion.html). Abrir el HTML para comparar 4 × 1 y 4 × 2 en claro y oscuro. Propuesta interactiva con reproducción, velocidad y cola simuladas. Probada en Chrome a 320, 375, 390 y 412 px. Sin cambios en Android 0.42.0.
+
 Android 0.42.0 (57), app v61, library v25 y daily-news v4. Implementada la [maqueta del widget de playlist](mockups/widget-playlist.html) con RemoteViews, tarjeta fija y lista desplazable. La altura la decide el lanzador y el tema sigue a Android. Abrir la app tras actualizar para que WidgetBridge guarde las duraciones locales. El total se oculta si hay tiempos desconocidos. Sin permisos nuevos. Compilar con android/build.ps1. Firma v2/v3 comprobada contra la 0.41.1. Pasaron node --test tests/*.test.mjs (27) y gradle -p android/lab testReleaseUnitTest (7). Robolectric API 34 con gráficos nativos para ambos temas, controles y filas a 220–390 dp. Apertura de playlist y ficha probada en Chrome con puente simulado. Sin móvil ADB. Falta validar en One UI el redimensionado, la reproducción y el desplazamiento del widget ya instalado.
 
 Android 0.41.1 (56). Iconos propios de FloatingPlayer para pausa y saltos de 30 segundos sin cifra. Mantener pulsada la portada alterna los dos tamaños. Pasaron las cuatro pruebas de gradle -p android/lab testReleaseUnitTest con Robolectric, incluida la pulsación larga. Compilado con android/build.ps1 y firma v2/v3 verificada frente a 0.41.0. Iconos revisados en navegador. Pendiente comprobar en móvil físico.
