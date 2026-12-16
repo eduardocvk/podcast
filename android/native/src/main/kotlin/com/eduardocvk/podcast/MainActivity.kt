@@ -77,6 +77,7 @@ internal class Ui(val s:Store) {
     var searching by mutableStateOf(false)
     var results by mutableStateOf(emptyList<Show>())
     var loading by mutableStateOf(false)
+    var migrate:()->Unit={}
     var pickFile:(String)->Unit={}
     var permission:()->Unit={}
     var floating:()->Unit={}
@@ -136,7 +137,8 @@ internal class Ui(val s:Store) {
         if(!e.local) {
             val file=s.files.find { it.episode.key==e.key }
             if(file==null || file.state=="error") Option("Descargar") { modal=null;s.task { s.download(e) } }
-            if(file!=null) Option(if(file.ready)"Eliminar descarga" else "Cancelar descarga") { removeFiles(listOf(file)) }
+            if(file?.shared==true) Option("Guardar copia en Native") { keepFiles(listOf(file)) }
+            else if(file!=null) Option(if(file.ready)"Eliminar descarga" else "Cancelar descarga") { removeFiles(listOf(file)) }
         }
         if(list!=null) Option("Quitar de "+list.name) {
             confirm("Quitar episodio","¿Quitar este episodio de la playlist?") { remove(list,setOf(e.key)) }
@@ -145,6 +147,9 @@ internal class Ui(val s:Store) {
     fun remove(list:Playlist,keys:Set<String>) { s.change(s.library.transfer(keys,list.id,null,true));chosen=emptySet() }
     fun transfer(list:Playlist,keys:Set<String>) = pickList("Mover a otra playlist",list.id) { target ->
         s.task { s.change(s.library.transfer(keys,list.id,target.id,true));chosen=emptySet() }
+    }
+    fun keepFiles(items:List<FileItem>) = confirm("Guardar en Native","Se copiarán "+items.size+" audios al almacenamiento de Native. Ocuparán espacio adicional y seguirán disponibles si desinstalas Total Podcast. Los originales se conservarán.") {
+        s.task { s.keepDownloads(items) }
     }
     fun removeFiles(items:List<FileItem>) = confirm("Eliminar descarga","Se retirarán los archivos de este dispositivo. Los episodios seguirán en tus playlists.") {
         s.task { s.remove(items) }
@@ -264,6 +269,14 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
         }
     }
     val folder=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { if(it!=null)s.task { s.local(it,true,listId) } }
+    val migrate=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val ticket=result.data?.getStringExtra("ticket")
+        if(result.resultCode==android.app.Activity.RESULT_OK && !ticket.isNullOrBlank()) {
+            s.task { s.receiveMigration(ticket) }
+            u.show("Importar de Total Podcast") { MigrationReport() }
+        } else s.message=if(result.resultCode==android.app.Activity.RESULT_CANCELED) "Exportación cancelada." else "No se pudo leer Total Podcast. Abre la app anterior y vuelve a intentarlo."
+    }
+    u.migrate={ s.task { migrate.launch(migrationIntent(c)) } }
     u.pickFile={ type ->
         mode=type;listId=u.listId
         when(type) {
@@ -272,8 +285,8 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
             else -> file.launch(arrayOf(if(type=="audio") "audio/*" else "*/*"))
         }
     }
-    LaunchedEffect(s.ready,foreground) {
-        if(s.ready && foreground) {
+    LaunchedEffect(s.ready,foreground,s.migrating) {
+        if(s.ready && foreground && !s.migrating) {
             if(s.library.shows.isNotEmpty() && !s.refreshing && System.currentTimeMillis()-s.prefs.getLong("last",0)>86400000L) s.task { s.refresh() }
             launch {
                 while(isActive) {
@@ -368,7 +381,7 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
     val now=s.now
     val ep=now.episode ?: s.library.history.firstOrNull { !it.complete && it.position>0 }
     Row(Modifier.fillMaxWidth().padding(vertical=9.dp).clip(CircleShape).background(soft).padding(6.dp),
-        horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+        verticalAlignment=Alignment.CenterVertically) {
         if(ep!=null) {
             Row(Modifier.clip(CircleShape).background(mint).pointerInput(ep.key) {
                 detectVerticalDragGestures { _,delta -> if(delta< -4 && s.now.episode!=null)u.full=true }
@@ -380,10 +393,12 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
                     Icon(if(now.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,if(now.playing)"Pausar" else "Reproducir",Modifier.size(22.dp),tint=MaterialTheme.colorScheme.background)
                 }
             }
+            Spacer(Modifier.width(9.dp))
         }
         Page.entries.forEach { page ->
-            Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
-                IconButton(onClick={ u.go(page) },modifier=Modifier.size(41.dp).background(if(u.page==page)live else Color.Transparent,CircleShape)) {
+            Box(Modifier.weight(1f).height(44.dp).clipToBounds()
+                .clickable(role=androidx.compose.ui.semantics.Role.Button) { u.go(page) },contentAlignment=Alignment.Center) {
+                Box(Modifier.size(39.dp).clip(CircleShape).background(if(u.page==page)live else Color.Transparent),contentAlignment=Alignment.Center) {
                     Icon(page.icon,page.label,tint=if(u.page==page)mint else dim,modifier=Modifier.size(21.dp))
                 }
             }

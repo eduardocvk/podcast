@@ -102,6 +102,15 @@ internal fun watchPayload(lists:List<Playlist>):JSONObject {
     return JSONObject().put("lists",sources).put("episodes",JSONArray(episodes.values))
 }
 
+internal fun watchSummary(result:JSONObject,shared:Boolean):String {
+    val names=result.rows("lists").joinToString(", ") { it.str("name") }
+    val status=if(shared && result.optBoolean("progressLinked")) "Garmin compartido con tu biblioteca" else "Garmin vinculado"
+    val last=runCatching { java.time.Instant.parse(result.str("lastSyncAt")).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) }.getOrNull()
+    return listOf(status,names,result.optInt("total").toString()+" episodios",
+        if(last==null) "Pendiente de sincronizar" else "Última sincronización "+last).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
 internal fun watchCall(owner:String,library:String,method:String,body:JSONObject?=null):JSONObject {
     val headers=mutableMapOf<String,String>()
     if(owner.isNotBlank() && method!="POST") headers["X-Podcast-Key"]=owner

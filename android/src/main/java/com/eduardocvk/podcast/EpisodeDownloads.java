@@ -70,6 +70,7 @@ public final class EpisodeDownloads {
                 return result(false, "Esta emisión no se puede guardar como un archivo de audio.");
             }
             String id = sha256(key);
+            if (!metadata.contains(id) && SharedEpisodes.available(context, id) != null) return result(true, null);
             File local = file(id, ".audio");
             if (local == null || local.getParentFile().getUsableSpace() < FREE_SPACE) return result(false, "No hay espacio disponible para la descarga.");
             JSONObject previous = record(id);
@@ -96,7 +97,72 @@ public final class EpisodeDownloads {
         } catch (Exception exception) { return result(false, "No se pudo iniciar la descarga."); }
     }
 
-    @JavascriptInterface public synchronized String list() {
+    // Do not hold the download lock across a call to the other app.
+    @JavascriptInterface public String list() {
+        return SharedEpisodes.combine(context, localList());
+    }
+
+    File completedFile(String id) {
+        if (id == null || !FILE_ID.matcher(id).matches() || !metadata.contains(id)) return null;
+        File audio = file(id, ".audio");
+        return audio != null && audio.isFile() && audio.length() > 0 ? audio : null;
+    }
+
+    void completedRows(android.database.MatrixCursor result) {
+        for (String id : metadata.getAll().keySet()) {
+            File audio = completedFile(id);
+            if (audio == null) continue;
+            JSONObject item = record(id);
+            if (item == null || !id.equals(item.optString("id"))) continue;
+            try {
+                JSONObject safe = new JSONObject(item, new String[]{"id","key","title","audio","mime","date","podcast","artwork","duration","created"});
+                result.addRow(new Object[]{safe.put("state","ready").put("bytes",audio.length()).put("total",audio.length()).toString()});
+            } catch (JSONException invalid) { android.util.Log.w("EpisodeDownloads", "Registro incompleto."); }
+        }
+    }
+
+    // Copy to a temporary file before publishing a local download. Never modify the peer.
+    void keepShared(JSONObject episode, long expected) throws Exception {
+        String id = sha256(episode.getString("key"));
+        Uri source = SharedEpisodes.available(context, id);
+        if (source == null) throw new IOException("Missing shared episode");
+        try (InputStream input = context.getContentResolver().openInputStream(source)) {
+            if (input == null) throw new IOException("Missing audio stream");
+            saveCopy(episode, expected, input);
+        }
+    }
+
+    void saveCopy(JSONObject episode, long expected, InputStream input) throws Exception {
+        String id = sha256(episode.getString("key"));
+        File target = file(id, ".audio");
+        if (target == null || expected <= 0 || target.getParentFile().getUsableSpace() - FREE_SPACE < expected)
+            throw new IllegalStateException("No hay espacio suficiente para la copia.");
+        File part = File.createTempFile("shared-", ".tmp", target.getParentFile());
+        try {
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(part)) {
+                byte[] buffer = new byte[65536];
+                int n;
+                while ((n = input.read(buffer)) != -1) output.write(buffer,0,n);
+                output.getFD().sync();
+            }
+            if (part.length() != expected) throw new IOException("Incomplete audio");
+            JSONObject item = new JSONObject(episode.toString()).put("id",id).put("job",-1)
+                    .put("created",System.currentTimeMillis());
+            synchronized (this) {
+                if (metadata.contains(id) || target.exists() || !part.renameTo(target))
+                    throw new IOException("Cannot publish audio");
+                if (!metadata.edit().putString(id,item.toString()).commit()) {
+                    metadata.edit().remove(id).apply();
+                    if (!target.delete()) android.util.Log.w("EpisodeDownloads", "No se pudo retirar la copia incompleta.");
+                    throw new IOException("Cannot save download");
+                }
+            }
+        } finally {
+            if (part.exists() && !part.delete()) android.util.Log.w("EpisodeDownloads", "No se pudo retirar el temporal.");
+        }
+    }
+
+    synchronized String localList() {
         List<JSONObject> entries = new ArrayList<>();
         for (String id : metadata.getAll().keySet()) {
             JSONObject value = record(id);
@@ -167,7 +233,7 @@ public final class EpisodeDownloads {
         JSONObject entry = record(id);
         if (entry == null) return result(true, null);
         try {
-            if (manager != null) manager.remove(entry.getLong("job"));
+            if (manager != null && entry.optLong("job") > 0) manager.remove(entry.getLong("job"));
             for (String extension : new String[]{ ".audio", ".transfer", ".resolved.transfer" }) {
                 File local = file(id, extension);
                 if (local != null && local.exists() && !local.delete()) return result(false, "No se pudo borrar el archivo.");
@@ -251,7 +317,7 @@ public final class EpisodeDownloads {
     }
 
     private Job job(long id) {
-        if (manager == null) return null;
+        if (manager == null || id <= 0) return null;
         try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(id))) {
             return cursor != null && cursor.moveToFirst() ? read(cursor) : null;
         } catch (RuntimeException exception) { return null; }

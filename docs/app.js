@@ -539,6 +539,7 @@ function downloadedPlaylistEntry(episode) {
 }
 
 function removeDownloadButton(entry, running) {
+  if (entry.shared) return button('Compartido por Native', () => notice('El archivo se gestiona desde Total Podcast Native.'));
   return button(running ? 'Cancelar descarga' : 'Quitar descarga', () => {
       openDialog(running ? 'Cancelar descarga' : 'Quitar descarga', [element('p', `¿Quitar la descarga de «${entry.title}»?`)], async () => {
         player.closeIf(entry.key);
@@ -551,7 +552,7 @@ function removeDownloadButton(entry, running) {
 }
 
 function downloadProgress(node, entry) {
-  node.textContent = downloadStatus(entry);
+  node.textContent = downloadStatus(entry) + (entry.shared ? ' · Native' : '');
   if (entry.state !== 'running') return;
   const bar = element('progress');
   bar.setAttribute('aria-label', 'Progreso de descarga');
@@ -612,7 +613,7 @@ function downloadMenu(entry, actions) {
 
 function downloadsView() {
   const progress = new Map(listeningHistory().map(record => [record.key, record]));
-  const files = allDownloads().filter(item => item.state === 'ready');
+  const files = allDownloads().filter(item => item.state === 'ready' && !item.shared);
   const orders = ['Recientes', 'Mayor tamaño', 'Por podcast'];
   const order = ui.downloadOrder || 0;
   const tools = element('div', undefined, 'library-tools');

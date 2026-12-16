@@ -4,16 +4,32 @@ El objetivo es preparar varias listas de podcasts en Android o la web, elegir cu
 
 Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de continuidad](CONTINUIDAD.md) y el [estado de las funciones](FUNCIONES.md).
 
-## Total Podcast Native 0.1.1
+## Total Podcast Native 0.1.2
 
 Variante para probar en paralelo con Total Podcast y Lab. Se identifica por el icono azul y el paquete `com.eduardocvk.podcast.nativeapp`. Las pantallas están en Kotlin y Jetpack Compose, los datos se guardan en SQLite y el audio usa Media3 ExoPlayer. Reutiliza el servicio, los widgets y las integraciones Android. No carga la interfaz de `docs/`.
 
-Si ya tienes Native 0.1.0, instala la actualización encima y conserva los datos. No repitas la importación. Para una primera instalación, sigue estos pasos.
+Si ya tienes Native 0.1.0 o 0.1.1, instala la actualización encima y conserva los datos. No repitas la importación. Para una primera instalación, sigue estos pasos.
 
 1. En la app habitual, abre Configuración → Importar y exportar → Importar o exportar JSON → Exportar biblioteca. Conserva la copia en un lugar privado.
 2. Instala Native sin desinstalar la anterior. En su primera pantalla pulsa **Importar biblioteca JSON** y elige esa copia. Importar sustituye solo la biblioteca de Native.
-3. Deja Native sin vincular durante la comparación. Revisa las suscripciones, listas y posiciones. Las descargas, archivos locales, ajustes de Bluetooth, velocidades y permisos son independientes. Pausa la otra aplicación al probar auriculares.
-4. Si activas la sincronización con el mismo código, las modificaciones se compartirán. Enviar Correr modifica la selección del reloj. Las descargas de Android vuelven a empezar al reanudarlas.
+3. Deja Native sin vincular durante la comparación. Revisa las suscripciones, listas y posiciones. Los archivos originales, ajustes y permisos pertenecen a cada app. Las dos versiones actualizadas muestran también las descargas terminadas de la otra. Pausa la otra aplicación al probar auriculares.
+4. Enviar Correr modifica la selección del reloj. Las descargas de Android vuelven a empezar al reanudarlas.
+
+### Transferencia directa en el mismo móvil
+
+1. Actualiza Total Podcast a 0.46.1 y Native a 0.1.2 sin desinstalar ninguna. Pausa la reproducción, abre Total Podcast y espera a que terminen las descargas. Guarda una copia JSON de ambas bibliotecas. Si hay sincronización, pulsa Sincronizar ahora en la anterior.
+2. En Native abre Configuración → Importar de Total Podcast → Importar desde la otra app. Confirma Exportar en la anterior. La autorización se consume una vez y caduca a los 90 segundos. Los códigos de biblioteca y Garmin viajan internamente entre las dos apps firmadas, sin incluirse en el JSON de biblioteca. Se combinan los datos de escucha y las listas, se importan ajustes y se comprueba la vinculación. Si los vínculos son incompatibles se detiene el proceso.
+3. Mantén Native abierta. Las versiones actualizadas pueden leer los audios terminados de la otra mientras están instaladas. Solo la propietaria borra su copia. La migración además guarda copias independientes en Native y necesita espacio libre. También puedes copiar solo audios desde Descargas. Las copias existentes se conservan. Si se interrumpe el proceso, repítelo y revisa el recuento final.
+4. Comprueba Configuración → Garmin → Actualizar estado, prueba la reproducción sin conexión y revisa las listas y el historial antes de retirar la anterior. No pulses Desvincular Garmin. Los documentos locales añadidos a mano, los permisos de Android, los widgets del escritorio y las asociaciones Bluetooth del sistema requieren revisión en el móvil. Evita programar avisos duplicados en ambas apps.
+
+### Vinculación manual sin migrar
+
+Guarda antes una copia JSON de cada app. La primera vinculación combina suscripciones, listas e historial y puede recuperar episodios que queden en una copia antigua. Las ediciones posteriores se comparten. Los audios descargados y las preferencias permanecen en cada app.
+
+1. En Total Podcast abre Configuración → Sincronización. Si ya está vinculada con la web, pulsa Sincronizar ahora. Si nunca la has vinculado y no existe otra biblioteca compartida, pulsa Crear biblioteca compartida.
+2. En la misma sección pulsa Ver código privado → Copiar código. Mantén el código en privado. No es el código de Garmin.
+3. En Native abre Configuración → Sincronización → Vincular biblioteca existente. Pega el código, acepta y confirma. Si Native ya está vinculada a otra biblioteca, exporta su JSON y usa Desvincular este dispositivo solo si quieres cambiar de biblioteca. La copia local se conserva.
+4. Pulsa Sincronizar ahora en la app habitual. Para comprobar la posición, pausa un episodio y sincroniza primero la app de origen y después la otra. En Native el código está en Mostrar código privado → Copiar código.
 
 Para compilar, usa JDK 21, SDK 35, Gradle 8.13 y ANDROID_HOME. Ejecuta `gradle -p android/native testReleaseUnitTest assembleRelease` desde la raíz y firma el APK de `android/native/build/outputs/apk/release/` con apksigner y el almacén privado habitual. Nunca subas a Git el archivo de firma ni las copias JSON.
 
@@ -23,7 +39,7 @@ Variante experimental de Android con icono morado y datos independientes. Para p
 
 En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Android MediaPlayer (referencia). La selección se aplica al abrir otro episodio. Repite la misma serie con ambos motores y compara las medianas de cada categoría, fallos y reintentos. El reloj comienza al preparar el episodio y termina al primer avance de posición observado cada 25 ms. La medición excluye el inicio de la aplicación y la latencia de salida. Se conservan en local hasta 60 resultados sin nombres ni enlaces.
 
-## Android 0.46.0 y Garmin 0.4.0
+## Android 0.46.1 y Garmin 0.4.0
 
 - En el ordenador, empieza a reproducir y pulsa el icono de ventana junto a la X si el navegador admite Document Picture-in-Picture. La portada permite volver a la pestaña. El navegador controla el tamaño mínimo y la barra superior. Arrastra la ventana por esa barra y deja abierta la pestaña original. Cerrar la ventana flotante conserva el audio.
 - La columna central tiene desplazamiento propio. En el reproductor lateral pulsa Leer más para desplazar una descripción larga y Leer menos para recogerla.

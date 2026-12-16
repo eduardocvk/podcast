@@ -255,6 +255,7 @@ import kotlin.math.*
         else -> Icons.Rounded.HourglassTop
     },if(file==null)"Descargar" else "Descarga",file?.ready==true,size=34) {
         if(file==null || file.state=="error") {u.modal=null;s.task { s.download(e) }}
+        else if(file.shared) u.keepFiles(listOf(file))
         else if(file.ready) u.removeFiles(listOf(file)) else u.go(Page.Downloads)
     }
 }

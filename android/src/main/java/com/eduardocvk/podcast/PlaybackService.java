@@ -387,7 +387,7 @@ public final class PlaybackService extends Service {
         wantsPlay = true;
         startedEpisode = false;
         retriedLoad = false;
-        File local = EpisodeDownloads.get(this).readyFile(item.optString("download"));
+        Uri local = downloadedAudio(item);
         offline = local != null || LocalAudio.isLocal(item.optString("audio"));
         boolean usePreload = !offline && preloadedEpisode != null && PlayerFactory.accepts(this, preloadedPlayer)
                 && item.optString("key").equals(preloadedEpisode.optString("key"))
@@ -420,7 +420,13 @@ public final class PlaybackService extends Service {
         return null;
     }
 
-    private void openAudio(File local) {
+    private Uri downloadedAudio(JSONObject item) {
+        String id = item.optString("download");
+        File local = EpisodeDownloads.get(this).readyFile(id);
+        return local == null ? SharedEpisodes.available(this, id) : Uri.fromFile(local);
+    }
+
+    private void openAudio(Uri local) {
         String audioUrl = episode.optString("audio");
         boolean localDocument = LocalAudio.isLocal(audioUrl);
         String remote = offline ? null : httpsAudio(episode);
@@ -430,7 +436,7 @@ public final class PlaybackService extends Service {
         }
         try {
             Uri uri = localDocument ? LocalAudio.resolve(this, audioUrl)
-                    : local != null ? Uri.fromFile(local) : Uri.parse(remote);
+                    : local != null ? local : Uri.parse(remote);
             if (uri == null) {
                 fail("Vuelve a añadir el archivo desde la playlist.");
                 return;
@@ -464,7 +470,7 @@ public final class PlaybackService extends Service {
         if (phase != PlaybackState.STATE_PLAYING || preloadedPlayer != null || index + 1 >= queue.size()) return;
         JSONObject next = queue.get(index + 1);
         String remote = httpsAudio(next);
-        if (remote == null || EpisodeDownloads.get(this).readyFile(next.optString("download")) != null) return;
+        if (remote == null || downloadedAudio(next) != null) return;
         try {
             preloadedPlayer = PlayerFactory.create(this, AUDIO, events);
             preloadedEpisode = next;

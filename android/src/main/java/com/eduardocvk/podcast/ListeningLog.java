@@ -47,6 +47,31 @@ final class ListeningLog extends SQLiteOpenHelper {
             } catch (Exception error) { Log.w("ListeningLog","No se pudo guardar la escucha"); }
         });
     }
+    // Only add the delta from previous imports of the same original daily counter.
+    void importTotals(JSONArray rows) throws Exception {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.execSQL("CREATE TABLE IF NOT EXISTS imported(day TEXT,episode TEXT,played INTEGER,audio INTEGER,finished INTEGER,PRIMARY KEY(day,episode))");
+            for (int i=0; i<rows.length(); i++) {
+                JSONObject row = rows.getJSONObject(i);
+                String day = row.getString("day"), key = row.getString("key");
+                long played = row.getLong("played"), audio = row.getLong("audio"), count = row.getLong("finished");
+                db.execSQL("INSERT OR IGNORE INTO listening VALUES(?,?,?,?,0,0,0,?)",
+                        new Object[]{day,key,row.optString("podcast"),row.optString("title"),row.getLong("updatedAt")});
+                db.execSQL("INSERT OR IGNORE INTO imported VALUES(?,?,0,0,0)",new Object[]{day,key});
+                try (Cursor old = db.rawQuery("SELECT played,audio,finished FROM imported WHERE day=? AND episode=?",new String[]{day,key})) {
+                    if (!old.moveToFirst()) throw new IllegalStateException();
+                    db.execSQL("UPDATE listening SET played=played+?,audio=audio+?,finished=finished+?,lastTime=max(lastTime,?) WHERE day=? AND episode=?",
+                        new Object[]{Math.max(0,played-old.getLong(0)),Math.max(0,audio-old.getLong(1)),Math.max(0,count-old.getLong(2)),row.getLong("updatedAt"),day,key});
+                }
+                db.execSQL("UPDATE imported SET played=max(played,?),audio=max(audio,?),finished=max(finished,?) WHERE day=? AND episode=?",
+                    new Object[]{played,audio,count,day,key});
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
     String read() {
         JSONArray rows = new JSONArray();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT day,showName,title,played,audio,finished,lastTime,episode FROM listening ORDER BY lastTime DESC", null)) {

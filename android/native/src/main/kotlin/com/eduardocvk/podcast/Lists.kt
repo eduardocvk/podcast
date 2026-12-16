@@ -231,7 +231,8 @@ private fun mb(n:Long)="%.1f MB".format(java.util.Locale("es"),n/1048576.0)
     val u=ui
     val s=u.s
     val files=s.files
-    val ready=files.filter { it.ready }
+    val ready=files.filter { it.ready && !it.shared }
+    val shared=files.filter { it.shared }
     var filter by remember { mutableIntStateOf(0) }
     var sort by remember { mutableIntStateOf(0) }
     val orders=listOf("Recientes","Mayor tamaño","Por podcast")
@@ -270,6 +271,9 @@ private fun mb(n:Long)="%.1f MB".format(java.util.Locale("es"),n/1048576.0)
                 }
             }.padding(9.dp),fontSize=12.sp,color=mint)
         }
+        if(s.copying.isNotEmpty()) Caption(s.copying,true)
+        else if(shared.isNotEmpty() && filter!=1) Text("Copiar a Native · "+shared.size+" compartidos · "+mb(shared.sumOf { it.bytes }),
+            Modifier.fillMaxWidth().clip(round).background(soft).clickable { u.keepFiles(shared) }.padding(12.dp),fontSize=14.sp,color=mint)
         if(rows.isEmpty()) Caption("No hay descargas en esta sección.")
         LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)) {
             items(rows,key={it.id}) { f ->
@@ -283,7 +287,7 @@ private fun mb(n:Long)="%.1f MB".format(java.util.Locale("es"),n/1048576.0)
                         Text(e.title,fontSize=15.sp,fontWeight=FontWeight.Bold,lineHeight=18.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                         Caption(e.podcast)
                         when(f.state) {
-                            "ready" -> Caption(mb(f.bytes))
+                            "ready" -> Caption(mb(f.bytes)+if(f.shared)" · Compartido" else "")
                             "error" -> Caption(f.error.ifBlank { "Reintentar descarga" })
                             "paused" -> Caption("En pausa",true)
                             "waiting" -> Caption("En espera",true)

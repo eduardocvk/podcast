@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.eduardocvk.podcast" android:versionCode="63" android:versionName="0.46.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.eduardocvk.podcast" android:versionCode="64" android:versionName="0.46.1">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.INTERNET"/>
@@ -16,7 +16,13 @@
   <uses-feature android:name="android.software.companion_device_setup" android:required="false"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+  <queries>
+    <package android:name="com.eduardocvk.podcast"/>
+    <package android:name="com.eduardocvk.podcast.nativeapp"/>
+  </queries>
   <application android:label="@string/app_name" android:icon="@drawable/podcast_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false" android:allowBackup="false">
+    <!-- The provider verifies both the caller package and signing certificate. -->
+    <provider android:name=".SharedEpisodes" android:authorities="${applicationId}.completed" android:exported="true" android:grantUriPermissions="false"/>
     <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" android:enableOnBackInvokedCallback="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

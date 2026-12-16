@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.eduardocvk.podcast
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -29,6 +32,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
@@ -80,8 +85,8 @@ import kotlin.math.*
     val s=u.s
     val c=LocalContext.current
     val daily=DailyNews.prefs(c)
-    var minutes by remember { mutableIntStateOf(daily.getInt("minutes",480)) }
-    var enabled by remember { mutableStateOf(daily.getBoolean("enabled",false)) }
+    var minutes by remember(s.migrationStatus) { mutableIntStateOf(daily.getInt("minutes",480)) }
+    var enabled by remember(s.migrationStatus) { mutableStateOf(daily.getBoolean("enabled",false)) }
     fun schedule(on:Boolean,time:Int) {
         val old=minutes
         val prev=enabled
@@ -99,14 +104,11 @@ import kotlin.math.*
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().background(soft,round).padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text("Tema",Modifier.weight(1f).padding(start=6.dp),fontWeight=FontWeight.Bold)
-                Box(Modifier.width(157.dp)) { Chips(listOf("Claro","Oscuro"),if(s.dark)1 else 0) {
+                Box(Modifier.width((157*LocalDensity.current.fontScale).coerceIn(157f,210f).dp)) { Chips(listOf("Claro","Oscuro"),if(s.dark)1 else 0) {
                     s.dark=it==1;s.prefs.edit().putBoolean("dark",s.dark).apply();s.widgets.setTheme(if(s.dark)"dark" else "light") }
                 }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { Option("Historial",Icons.Rounded.History) {u.show("Historial") { History(false) }} }
-                Box(Modifier.weight(1f)) { Option("Estadísticas",Icons.Rounded.BarChart) {u.show("Estadísticas") { History(true) }} }
-            }
+            ListeningShortcuts()
             Section("Preferencias")
             Option("Playlist del widget",Icons.Rounded.Widgets) {
                 u.pickList("Widget · "+s.library.lists.find { it.id==s.widgets.selectedPlaylist() }?.name.orEmpty()) {
@@ -132,6 +134,9 @@ import kotlin.math.*
                 if(s.now.episode==null) s.message="Inicia primero un episodio." else u.floating()
             }
             Section("Biblioteca")
+            Option(if(s.migrationStatus.isBlank()) "Importar de Total Podcast" else "Importación de Total Podcast",Icons.Rounded.MoveToInbox) {
+                u.show("Importar de Total Podcast") { MigrationReport() }
+            }
             Option("Sincronización · "+if(s.linked.isEmpty())"Sin vincular" else "Vinculada",Icons.Rounded.Sync) {
                 u.show("Sincronización") { LibrarySettings() }
             }
@@ -143,8 +148,21 @@ import kotlin.math.*
                     Option("Importar de Podcast Addict · OPML o M3U") { u.modal=null;u.pickFile("other") }
                 }
             }
-            Caption("Total Podcast Native · 0.1.0 · Media3")
+            Caption("Total Podcast Native · "+BuildConfig.VERSION_NAME.removeSuffix("-native")+" · Media3")
             Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+@Composable internal fun MigrationReport() {
+    val u=ui
+    val s=u.s
+    if(s.migrationStatus.isNotEmpty()) Text(s.migrationStatus,fontSize=14.sp)
+    if(s.migrating) LinearProgressIndicator(Modifier.fillMaxWidth())
+    else {
+        Text("Actualiza la app anterior a 0.46.1 y pausa la reproducción. Se combinarán las bibliotecas, se importarán los ajustes y vínculos de sincronización y Garmin y se copiarán los audios terminados. Se necesita espacio para otra copia. Los originales se conservan.",fontSize=14.sp)
+        Button(onClick={u.modal=null;u.migrate()},modifier=Modifier.fillMaxWidth(),enabled=!s.syncing && s.copying.isEmpty()) {
+            Text("Importar desde la otra app")
         }
     }
 }
@@ -152,8 +170,24 @@ import kotlin.math.*
 @Composable private fun WatchSettings() {
     val u=ui
     val s=u.s
-    Caption(s.watchInfo.ifBlank { "Para compartir la asociación con tu otra app, vincula primero la misma biblioteca. Envía los episodios desde Correr." })
-    Option("Actualizar estado") {u.modal=null;s.task { s.watch("GET") }}
+    var checking by remember { mutableStateOf(false) }
+    fun checkWatch() {
+        if(checking) return
+        checking=true
+        s.task {
+            try { s.watch("GET") }
+            catch(e:NetworkError) {
+                s.watchInfo=if(e.status==404 && s.linked.isNotEmpty())
+                    "Abre Configuración → Reloj Garmin → Actualizar estado en la app anterior con la misma biblioteca y vuelve a comprobar aquí."
+                    else e.message ?: "No se pudo consultar el reloj."
+            } catch(e:java.io.IOException) { s.watchInfo="No se pudo consultar Garmin. Comprueba la conexión." }
+            finally { checking=false }
+        }
+    }
+    LaunchedEffect(s.linked) { if(s.linked.isNotEmpty()) checkWatch() }
+    if(checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+    else Text(s.watchInfo.ifBlank { "Vincula la misma biblioteca en ambas apps para compartir Garmin. Envía los episodios desde Correr." },fontSize=14.sp)
+    Option("Actualizar estado") {checkWatch()}
     Option("Introducir código del reloj") {
         u.prompt("Vincular Garmin",label="Código del reloj") { raw ->s.task { s.watch("POST",JSONObject().put("code",code(raw))) } }
     }
@@ -162,12 +196,65 @@ import kotlin.math.*
     }
 }
 
+@Composable private fun ListeningShortcuts() {
+    val u=ui
+    val style=MaterialTheme.typography.labelLarge.copy(fontSize=14.sp,letterSpacing=0.sp)
+    val measure=rememberTextMeasurer()
+    val labelWidth=with(LocalDensity.current) { measure.measure("Estadísticas",style).size.width.toDp() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack=(maxWidth-8.dp)/2 < labelWidth+48.dp
+        @Composable fun shortcut(stats:Boolean,mod:Modifier) {
+            val label=if(stats)"Estadísticas" else "Historial"
+            Row(mod.heightIn(min=48.dp).clip(round).background(soft)
+                .clickable {u.show(label) { History(stats) }}.padding(horizontal=8.dp,vertical=8.dp),
+                horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally),
+                verticalAlignment=Alignment.CenterVertically) {
+                Icon(if(stats)Icons.Rounded.BarChart else Icons.Rounded.History,null,Modifier.size(19.dp),tint=mint)
+                Text(label,style=style,maxLines=1)
+            }
+        }
+        if(stack) Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            shortcut(false,Modifier.fillMaxWidth())
+            shortcut(true,Modifier.fillMaxWidth())
+        } else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            shortcut(false,Modifier.weight(1f))
+            shortcut(true,Modifier.weight(1f))
+        }
+    }
+}
+
+internal fun copyLibraryCode(context:Context,value:String) {
+    val clip=ClipData.newPlainText("Código privado de Total Podcast",code(value))
+    if(android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.N)
+        clip.description.extras=android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
+    checkNotNull(context.getSystemService(ClipboardManager::class.java)).setPrimaryClip(clip)
+}
+
+@Composable private fun PrivateCode() {
+    val s=ui.s
+    val context=LocalContext.current
+    var feedback by remember(s.linked) { mutableStateOf("") }
+    androidx.compose.foundation.text.selection.SelectionContainer {Text(s.linked.chunked(5).joinToString(" "))}
+    Button(onClick={
+        feedback=try {
+            copyLibraryCode(context,s.linked)
+            "Código copiado."
+        } catch(e:RuntimeException) { "No se pudo copiar. Mantén pulsado el código para seleccionarlo." }
+    },modifier=Modifier.fillMaxWidth(),enabled=s.linked.isNotEmpty()) {
+        Icon(Icons.Rounded.ContentCopy,null,Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Copiar código")
+    }
+    if(feedback.isNotEmpty()) Caption(feedback)
+    Text("Quien tenga este código puede consultar y modificar tu biblioteca.",fontSize=13.sp)
+}
+
 @Composable private fun LibrarySettings() {
     val u=ui
     val s=u.s
     if(s.syncing) {LinearProgressIndicator(Modifier.fillMaxWidth());return}
     if(s.linked.isEmpty()) {
-        Caption("Para probar Native sin modificar la biblioteca compartida, importa tu copia JSON y deja la sincronización desactivada.")
+        Text("Si ya usas Total Podcast, copia el código privado de Configuración → Sincronización en la otra app y vincula aquí esa biblioteca.",fontSize=14.sp)
         Option("Vincular biblioteca existente") {
             u.prompt("Código privado de la biblioteca",label="Código de 26 caracteres") { input ->
                 u.confirm("Vincular biblioteca","Se combinarán las listas, suscripciones e historial y se enviarán los cambios a los dispositivos vinculados.") {
@@ -177,15 +264,12 @@ import kotlin.math.*
         }
         Option("Crear una biblioteca en la nube") {
             u.confirm("Crear biblioteca","Se enviarán tus listas, suscripciones e historial a la nube.") {
-                s.task {s.synchronize(newCode(),true);s.message="Biblioteca creada. Consulta el código en Sincronización."}
+                s.task {s.synchronize(newCode(),true);u.show("Código privado") { PrivateCode() }}
             }
         }
     } else {
         Option("Sincronizar ahora") {u.modal=null;s.task {s.synchronize();s.message="Biblioteca sincronizada"}}
-        Option("Mostrar código privado") {u.show("Código privado") {
-            androidx.compose.foundation.text.selection.SelectionContainer {Text(s.linked.chunked(5).joinToString(" "))}
-            Caption("Quien tenga este código puede consultar y modificar tu biblioteca.")
-        }}
+        Option("Mostrar código privado") {u.show("Código privado") { PrivateCode() }}
         Option("Desvincular este dispositivo") {u.confirm("Desvincular","La biblioteca local y la compartida se conservarán.") {s.unlink()}}
     }
 }

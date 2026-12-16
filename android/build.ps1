@@ -26,7 +26,11 @@ $unsigned = Join-Path $temp.FullName 'unsigned.apk'
 $aligned = Join-Path $temp.FullName 'aligned.apk'
 
 Run-Tool (Join-Path $BuildTools 'aapt2.exe') @('compile', '--dir', (Join-Path $source 'res'), '-o', $archive)
-Run-Tool (Join-Path $BuildTools 'aapt2.exe') @('link', '-I', $androidJar, '--manifest', (Join-Path $source 'AndroidManifest.xml'), '--java', $generated.FullName, '-A', $assets, '-o', $unsigned, $archive)
+# aapt2 alone does not expand Gradle manifest placeholders.
+$manifest = Join-Path $temp.FullName 'AndroidManifest.xml'
+$template = [IO.File]::ReadAllText((Join-Path $source 'AndroidManifest.xml'))
+[IO.File]::WriteAllText($manifest, $template.Replace('${applicationId}', 'com.eduardocvk.podcast'))
+Run-Tool (Join-Path $BuildTools 'aapt2.exe') @('link', '-I', $androidJar, '--manifest', $manifest, '--java', $generated.FullName, '-A', $assets, '-o', $unsigned, $archive)
 $sources = @((Get-ChildItem -LiteralPath (Join-Path $source 'java') -Recurse -Filter '*.java').FullName) + @((Get-ChildItem -LiteralPath $generated.FullName -Recurse -Filter '*.java').FullName)
 Run-Tool 'javac' (@('--release', '8', '-classpath', $androidJar, '-d', $classes.FullName) + $sources)
 $classFiles = (Get-ChildItem -LiteralPath $classes.FullName -Recurse -Filter '*.class').FullName

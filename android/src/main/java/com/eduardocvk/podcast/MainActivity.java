@@ -105,7 +105,65 @@ public final class MainActivity extends Activity {
         }
         setContentView(root);
         root.requestApplyInsets();
+        if ("com.eduardocvk.podcast.TRANSFER".equals(getIntent().getAction())) {
+            confirmTransfer();
+            return;
+        }
         if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://" + APP_HOST + "/index.html");
+    }
+
+    private void confirmTransfer() {
+        if (!SharedEpisodes.NATIVE.equals(getCallingPackage()) || SharedEpisodes.endpoint(this) == null) {
+            finish();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Exportar a Total Podcast Native")
+            .setMessage("Se compartirán la biblioteca, los códigos privados de sincronización y Garmin, los ajustes, las estadísticas y los audios descargados con Native en este móvil. Los originales se conservan.")
+            .setNegativeButton("Cancelar", (dialog, which) -> finish())
+            .setOnCancelListener(dialog -> finish())
+            .setPositiveButton("Exportar", (dialog, which) -> {
+                web.setWebViewClient(new WebViewClient() {
+                    @Override public void onPageFinished(WebView view, String url) {
+                        if (!"https://podcast.local/transfer".equals(url)) { finish(); return; }
+                        String js = "(()=>{const read=k=>localStorage.getItem(k);return {" +
+                                "library:read('podcast-library-v1'),history:read('podcast-listening-v1')," +
+                                "sync:read('eduardocvk-podcast-library-sync-v1'),owner:read('eduardocvk-podcast-watch-owner-v1')," +
+                                "theme:read('podcast-theme'),order:read('podcast-library-order-v1')," +
+                                "destination:read('podcast-download-playlist-v1'),rules:read('podcast-smart-v1')," +
+                                "rate:read('podcast-speed-v1'),rates:read('podcast-rates-v1')}})()";
+                        view.evaluateJavascript(js, value -> new Thread(() -> exportNative(value)).start());
+                    }
+                    @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                        return new WebResourceResponse("text/html","UTF-8",new ByteArrayInputStream(
+                            "<!doctype html><meta charset=utf-8>Preparando la copia…".getBytes(StandardCharsets.UTF_8)));
+                    }
+                });
+                web.loadUrl("https://podcast.local/transfer");
+            }).show();
+    }
+
+    private void exportNative(String value) {
+        try {
+            org.json.JSONObject data = new org.json.JSONObject(value);
+            if (data.isNull("library") && data.isNull("sync") && data.isNull("owner")) throw new IOException();
+            SharedPreferences daily = DailyNews.prefs(this);
+            data.put("daily", daily.getBoolean("enabled",false)).put("minutes",daily.getInt("minutes",480))
+                .put("widget",new WidgetBridge(this).selectedPlaylist())
+                .put("bluetooth",new org.json.JSONArray(BluetoothPlayback.selected(this)))
+                .put("floating",new org.json.JSONObject(getSharedPreferences("floating-player",0).getAll()))
+                .put("statistics",new org.json.JSONArray(ListeningLog.get(this).read()))
+                .put("journal",new org.json.JSONArray(new PlaybackBridge(this).progress()))
+                .put("downloads",new org.json.JSONArray(downloads.localList()));
+            byte[] payload = data.toString().getBytes(StandardCharsets.UTF_8);
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    setResult(RESULT_OK,new Intent().putExtra("ticket",SharedEpisodes.authorize(payload)));
+                    finish();
+                }
+            });
+        } catch (Exception failed) {
+            runOnUiThread(() -> { setResult(RESULT_FIRST_USER); finish(); });
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {

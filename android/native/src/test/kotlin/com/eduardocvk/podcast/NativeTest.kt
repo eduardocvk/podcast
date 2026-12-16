@@ -12,6 +12,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -139,7 +142,91 @@ class NativeTest {
             listener.ended(warm)
             assertFalse(service.isPlaying)
             assertEquals(2,service.queueIndex())
-        } finally { controller.destroy() }
+        } finally {
+            controller.destroy()
+            val writer=ListeningLog::class.java.getDeclaredField("writer").apply { isAccessible=true }.get(null) as java.util.concurrent.ExecutorService
+            writer.submit {}.get(5,java.util.concurrent.TimeUnit.SECONDS)
+            ListeningLog.get(service).close()
+        }
+    }
+    @Test fun transferIsOneShot() {
+        val bytes="local".toByteArray()
+        val ticket=SharedEpisodes.authorize(bytes)
+        assertTrue(runCatching { SharedEpisodes.consume("invalid") }.isFailure)
+        assertArrayEquals(bytes,SharedEpisodes.consume(ticket))
+        assertTrue(runCatching { SharedEpisodes.consume(ticket) }.isFailure)
+        val provider=Robolectric.buildContentProvider(SharedEpisodes::class.java).create().get()
+        assertTrue(runCatching { provider.query(android.net.Uri.parse("content://test/episodes"),null,null,null,null) }.isFailure)
+        assertTrue(runCatching { provider.openFile(android.net.Uri.parse("content://test/episodes/invalid"),"rw") }.isFailure)
+    }
+    @Test fun migrationMergesKeepsLatestAndRejectsOtherLinks() {
+        val data=JSONObject().put("library",source.json(true).toString())
+            .put("history",source.json(true).getJSONArray("history").toString())
+            .put("journal",org.json.JSONArray().put(ep.copy(position=500.0,updated=50).json(false,true)))
+        val latest=source.copy(lists=listOf(list.add(listOf(two))))
+        val result=importLibrary(data,latest)
+        assertEquals(500.0,result.history.single().position,0.0)
+        assertEquals(listOf(ep.key,two.key),result.lists.first { it.global }.entries.map { it.key })
+        assertEquals(result,importLibrary(data,result))
+        val code=newCode()
+        verifyLinks("","",code,"")
+        assertTrue(runCatching { verifyLinks(code,"",newCode(),"") }.isFailure)
+        assertTrue(runCatching { verifyLinks("","a".repeat(64),code,"b".repeat(64)) }.isFailure)
+    }
+    @Test fun copyVerifiesSizeAndRejectsOverwrite() {
+        val d=EpisodeDownloads.get(RuntimeEnvironment.getApplication())
+        val raw=ep.json(false)
+        val id=EpisodeDownloads.sha256(ep.key)
+        val audio=ByteArray(8197) { it.toByte() }
+        assertNull(d.completedFile("../test"))
+        assertTrue(runCatching { d.saveCopy(raw,9000,audio.inputStream()) }.isFailure)
+        assertNull(d.completedFile(id))
+        d.saveCopy(raw,audio.size.toLong(),audio.inputStream())
+        assertArrayEquals(audio,d.completedFile(id)!!.readBytes())
+        assertTrue(runCatching { d.saveCopy(raw,2,byteArrayOf(1,2).inputStream()) }.isFailure)
+        assertArrayEquals(audio,d.completedFile(id)!!.readBytes())
+        val items=org.json.JSONArray(d.localList())
+        assertEquals("ready",items.getJSONObject(0).str("state"))
+        assertTrue(JSONObject(d.remove(id)).getBoolean("ok"))
+        assertNull(d.completedFile(id))
+    }
+    @Test fun importingStatisticsTwiceDoesNotDoubleTime() {
+        // Robolectric recreates SQLite between cases, while the Java singleton survives.
+        val log=ListeningLog::class.java.getDeclaredConstructor(android.content.Context::class.java)
+            .apply { isAccessible=true }.newInstance(RuntimeEnvironment.getApplication())
+        val entry=JSONObject().put("key",ep.key).put("day","2026-01-02").put("played",50)
+            .put("audio",55).put("finished",1).put("updatedAt",100)
+        val rows=org.json.JSONArray().put(entry)
+        log.importTotals(rows)
+        log.importTotals(rows)
+        entry.put("played",80)
+        log.importTotals(rows)
+        val result=org.json.JSONArray(log.read()).getJSONObject(0)
+        assertEquals(80,result.getInt("played"))
+        assertEquals(1,result.getInt("finished"))
+        log.close()
+    }
+    @Test fun garminSharedSummary() {
+        val status=JSONObject().put("progressLinked",true).put("total",3)
+            .put("lists",org.json.JSONArray().put(JSONObject().put("name","Correr")))
+        val text=watchSummary(status,true)
+        assertTrue(text.contains("compartido") && text.contains("Correr") && text.contains("3 episodios"))
+    }
+    @Test fun privateClipboard() {
+        val app=RuntimeEnvironment.getApplication()
+        val sample=newCode()
+        copyLibraryCode(app,sample.chunked(5).joinToString(" - "))
+        val data=app.getSystemService(android.content.ClipboardManager::class.java)!!.primaryClip!!
+        assertTrue(sample==data.getItemAt(0).text.toString())
+        assertTrue(data.description.extras!!.getBoolean("android.content.extra.IS_SENSITIVE"))
+    }
+    @Test fun firstLinkCombinesListsAndLatestProgress() {
+        val shared=source.snapshot()
+        val mobile=shared.copy(lists=listOf(list.add(listOf(two))),history=listOf(ep.copy(updated=30,position=567.0)))
+        val result=merge(Library(),mobile,shared)
+        assertEquals(listOf(ep.key,two.key),result.lists.single().entries.map { it.key })
+        assertEquals(567.0,result.history.single().position,0.0)
+        assertEquals(result,merge(result,result,result))
     }
     @Test fun activityAndScreens() {
         val controller=Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -189,6 +276,21 @@ class NativeTest {
                 assertEquals(listOf(two.key,ep.key,three.key),store.library.lists.first { it.global }.entries.map { it.key })
             }
             File(output,page+".png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        }
+        u.full=false
+        var scale by mutableFloatStateOf(1f)
+        activity.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f,scale)) {
+                Box(Modifier.width(320.dp)) { App(store,false,null,u) {} }
+            }
+        }
+        for(page in listOf(Page.Library,Page.Settings)) for(font in listOf(1f,1.5f)) {
+            scale=font
+            u.go(page)
+            repeat(8) { tick() }
+            val short=Bitmap.createBitmap(320,844,Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(short))
+            File(output,page.name+"320-"+font+".png").outputStream().use { short.compress(Bitmap.CompressFormat.PNG,100,it) }
         }
         controller.pause().stop().destroy()
     }

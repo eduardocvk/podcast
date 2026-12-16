@@ -14,7 +14,7 @@ import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 
-internal data class FileItem(val episode:Ep,val id:String,val state:String,val bytes:Long,val total:Long,val error:String) {
+internal data class FileItem(val episode:Ep,val id:String,val state:String,val bytes:Long,val total:Long,val error:String,val shared:Boolean=false) {
     val ready get()=state=="ready"
 }
 internal data class Playing(val episode:Ep?=null,val playing:Boolean=false,val position:Double=0.0,val length:Double=0.0,
@@ -271,7 +271,7 @@ internal class Store private constructor(val app:Context) {
             val key=j.getString("key")
             val ep=library.lists.firstNotNullOfOrNull { it.entries.find { e->e.key==key } }
                 ?: library.shows.firstNotNullOfOrNull { it.episodes.find { e->e.key==key } } ?: Ep.read(j).copy(id=runCatching { JSONArray(key).getString(1) }.getOrDefault(key))
-            FileItem(ep,j.getString("id"),j.str("state"),j.optLong("bytes"),j.optLong("total"),j.str("error"))
+            FileItem(ep,j.getString("id"),j.str("state"),j.optLong("bytes"),j.optLong("total"),j.str("error"),j.optBoolean("shared"))
         }
     }
     private fun result(raw:String) {
@@ -290,7 +290,34 @@ internal class Store private constructor(val app:Context) {
         withContext(io) { result(downloads.pause(file.id,file.state!="paused")) }
         pollFiles()
     }
+    var migrating by mutableStateOf(false)
+    var migrationStatus by mutableStateOf("")
+    suspend fun verifySaved() {
+        val expected=library
+        withContext(io) {
+            val saved=db.read()
+            check(saved.shows.map { it.feed }==expected.shows.map { it.feed } &&
+                saved.lists.map { it.id to it.entries.map { e -> e.key } }==expected.lists.map { it.id to it.entries.map { e -> e.key } } &&
+                saved.history.map { it.key }==expected.history.map { it.key })
+        }
+    }
+    var copying by mutableStateOf("")
+    suspend fun keepDownloads(items:List<FileItem>) {
+        if(copying.isNotEmpty()) return
+        try {
+            items.forEachIndexed { index,f ->
+                require(f.shared && f.ready)
+                copying="Copiando "+(index+1)+" de "+items.size
+                withContext(Dispatchers.IO) { downloads.keepShared(f.episode.json(false),f.bytes) }
+            }
+            message="Copias guardadas en Native · "+items.size
+        } finally {
+            copying=""
+            pollFiles()
+        }
+    }
     suspend fun remove(items:List<FileItem>) {
+        require(items.none { it.shared }) { "Elimina el original desde Total Podcast." }
         try {
             for(f in items) {
                 if(now.episode?.key==f.episode.key) playback.close(true)
@@ -313,6 +340,7 @@ internal class Store private constructor(val app:Context) {
                 catch(e:Exception) { syncFile.failWrite(out); throw e }
                 result
             }
+            if(first) watchInfo=""
             linked=key
             prefs.edit().putString("linked",key).apply()
             val latest=library.snapshot()
@@ -328,6 +356,7 @@ internal class Store private constructor(val app:Context) {
         scheduled?.cancel()
         prefs.edit().remove("linked").apply()
         linked=""
+        watchInfo=""
         syncFile.delete()
     }
     suspend fun watch(method:String,payload:JSONObject?=null) {
@@ -336,7 +365,7 @@ internal class Store private constructor(val app:Context) {
             "POST" -> { prefs.edit().putString("owner",result.getString("key")).apply(); "Garmin vinculado" }
             "DELETE" -> { prefs.edit().remove("owner").apply(); "Garmin desvinculado" }
             "PUT" -> "Lista enviada. Inicia la sincronización en Garmin."
-            else -> result.optInt("total").toString()+" episodios · "+result.str("lastSyncAt").ifBlank { "Pendiente de sincronizar" }
+            else -> watchSummary(result,linked.isNotBlank())
         }
         message=watchInfo
     }
