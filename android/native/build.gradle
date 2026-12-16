@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application' version '8.8.2'
+    id 'org.jetbrains.kotlin.android' version '2.1.20'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.1.20'
+}
+android {
+    namespace 'com.eduardocvk.podcast'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.eduardocvk.podcast.nativeapp'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0-native'
+    }
+    buildFeatures { compose true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    sourceSets {
+        main {
+            manifest.srcFile '../src/main/AndroidManifest.xml'
+            java.srcDir layout.buildDirectory.dir('sharedPlayer')
+            res.srcDirs = ['../src/main/res']
+        }
+        release.res.srcDir 'src/main/res'
+        debug.res.srcDir 'src/main/res'
+    }
+    testOptions.unitTests.includeAndroidResources = true
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+}
+tasks.register('sharedPlayer', Sync) {
+    from('../src/main/java') {
+        exclude '**/PlayerFactory.java', '**/MainActivity.java', '**/DailyNewsJob.java'
+    }
+    from('../lab/src/main/java') { include '**/ExoEpisodePlayer.java' }
+    into layout.buildDirectory.dir('sharedPlayer')
+}
+preBuild.dependsOn sharedPlayer
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.6.1'
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation platform('androidx.compose:compose-bom:2025.04.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'io.coil-kt:coil-compose:2.7.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}

@@ -4,6 +4,17 @@ El objetivo es preparar varias listas de podcasts en Android o la web, elegir cu
 
 Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de continuidad](CONTINUIDAD.md) y el [estado de las funciones](FUNCIONES.md).
 
+## Total Podcast Native 0.1.0
+
+Variante para probar en paralelo con Total Podcast y Lab. Se identifica por el icono azul y el paquete `com.eduardocvk.podcast.nativeapp`. Las pantallas están en Kotlin y Jetpack Compose, los datos se guardan en SQLite y el audio usa Media3 ExoPlayer. Reutiliza el servicio, los widgets y las integraciones Android. No carga la interfaz de `docs/`.
+
+1. En la app habitual, abre Configuración → Importar y exportar → Importar o exportar JSON → Exportar biblioteca. Conserva la copia en un lugar privado.
+2. Instala Native sin desinstalar la anterior. En su primera pantalla pulsa **Importar biblioteca JSON** y elige esa copia. Importar sustituye solo la biblioteca de Native.
+3. Deja Native sin vincular durante la comparación. Revisa las suscripciones, listas y posiciones. Las descargas, archivos locales, ajustes de Bluetooth, velocidades y permisos son independientes. Pausa la otra aplicación al probar auriculares.
+4. Si activas la sincronización con el mismo código, las modificaciones se compartirán. Enviar Correr modifica la selección del reloj. Las descargas de Android vuelven a empezar al reanudarlas.
+
+Para compilar, usa JDK 21, SDK 35, Gradle 8.13 y ANDROID_HOME. Ejecuta `gradle -p android/native testReleaseUnitTest assembleRelease` desde la raíz y firma el APK de `android/native/build/outputs/apk/release/` con apksigner y el almacén privado habitual. Nunca subas a Git el archivo de firma ni las copias JSON.
+
 ## Total Podcast Lab 0.40.0-lab.1
 
 Variante experimental de Android con icono morado y datos independientes. Para probar con las mismas listas sin modificar la biblioteca compartida, exporta la biblioteca desde Configuración → Importar y exportar → Importar o exportar JSON de la app habitual e importa el archivo únicamente en Lab, sin vincularla a la nube. El JSON contiene datos de escucha. Los audios descargados se guardan por separado.

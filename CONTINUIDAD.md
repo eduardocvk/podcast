@@ -1,5 +1,9 @@
 # Continuar Podcast desde otro equipo
 
+Total Podcast Native 0.1.0 (1) se instala en paralelo con el identificador com.eduardocvk.podcast.nativeapp. Compilar con JDK 21, SDK 35 y Gradle 8.13 desde la raíz con `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar el APK de release con la clave habitual externa. Usa Kotlin, Compose y SQLite, comparte los servicios Java de Android y utiliza Media3. La copia de fuentes comunes se genera durante la compilación. No editar build.
+
+Para comparar de forma aislada, importar el JSON de la app habitual y dejar la nube sin vincular. Los audios locales requieren descargarse de nuevo. Ocho pruebas con Robolectric, incluidas capturas en android/native/build/native-preview. Pendiente comprobar la equivalencia completa en móvil físico, controles Bluetooth, widgets, nube y Garmin.
+
 Web v69 y floating.css v2. Minirreproductor de escritorio con tamaño solicitado de 184 × 48 px y sin pie. Comprobados los controles en Chrome sin interfaz y el contenido a 164 × 42, 184 × 48 y 240 × 100. El tamaño exterior y el marco dependen del navegador. Se publica desde main:/docs.
 
 Web v68, catalog.css v3 y floating.css v1. Publicación desde main:/docs. Pruebas con node --test tests/*.test.mjs y Chrome sin interfaz. Ventana nativa con audio de prueba, cambios de pestaña, pausa, saltos y cierre. Verificado el desplazamiento independiente de la lista y la descripción entre 960 × 580 y 1920 × 1080. Pendiente comprobar tamaño y colocación de la ventana en el escritorio real. El APK sigue en 0.46.0.

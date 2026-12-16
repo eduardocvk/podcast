@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android Native 0.1.0 es una versión de prueba independiente. Incluye biblioteca y búsqueda, novedades, listas con gestos, descargas, historial, reproductor, ajustes, widgets, ventana flotante y sincronización. En el primer inicio se puede importar una biblioteca JSON. Las descargas locales y los ajustes se mantienen separados.
+
 Web v69. El minirreproductor muestra solo portada, retroceso, reproducción o pausa y avance. El navegador decide el marco y el tamaño mínimo.
 
 Web v68. Minirreproductor flotante en navegadores compatibles, con carátula, saltos de 30 segundos, pausa y tiempo restante. Descripción plegable y desplazamiento independiente del contenido central en escritorio.
