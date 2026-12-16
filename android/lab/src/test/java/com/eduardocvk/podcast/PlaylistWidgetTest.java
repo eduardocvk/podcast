@@ -91,6 +91,29 @@ public class PlaylistWidgetTest {
                 .findViewById(R.id.list_now).getVisibility());
     }
 
+    @Test public void appThemeOnLightSystem() { verifyTheme(); }
+
+    @Test @Config(qualifiers="night-mdpi") public void appThemeOnDarkSystem() { verifyTheme(); }
+
+    private void verifyTheme() {
+        WidgetBridge bridge = new WidgetBridge(context);
+        rows.onDataSetChanged();
+        for (boolean dark : new boolean[]{false, true, false}) {
+            bridge.setTheme(dark ? "dark" : "light");
+            int ink = context.getColor(dark ? R.color.playlist_ink_dark : R.color.playlist_ink);
+            View list = inflate(PlaylistWidget.layout(context, 1, false, false), 360, 320);
+            assertEquals(ink, ((TextView) list.findViewById(R.id.list_title)).getCurrentTextColor());
+            View row = inflate(rows.getViewAt(0), 360, 62);
+            assertEquals(ink, ((TextView) row.findViewById(R.id.row_title)).getCurrentTextColor());
+            for (int height : new int[]{90, 195}) {
+                android.os.Bundle options = new android.os.Bundle();
+                options.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height);
+                View view = inflate(PlayerWidget.layout(context, 1, options, false), 360, height);
+                assertEquals(ink, ((TextView) view.findViewById(R.id.player_title)).getCurrentTextColor());
+            }
+        }
+    }
+
     @Test public void downloadBadgeAndUnknownDurations() throws Exception {
         entries.getJSONObject(1).remove("duration");
         assertEquals("3 episodios", PlaylistWidget.summary(entries, false));

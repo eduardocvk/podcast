@@ -1,18 +1,5 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/player_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/player_panel" android:paddingHorizontal="12dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical">
-        <include layout="@layout/player_identity" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"/>
-        <ImageView android:id="@+id/player_back" android:layout_width="wrap_content" android:layout_height="match_parent"
-            android:src="@drawable/ic_floating_rewind" android:tint="@color/playlist_active"
-            android:scaleType="centerInside" android:contentDescription="@string/system_rewind_30"/>
-        <ImageView android:id="@+id/player_toggle" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:src="@drawable/playlist_play" android:tint="@color/playlist_on_focus"
-            android:background="@drawable/playlist_focus" android:contentDescription="Reproducir"/>
-        <ImageView android:id="@+id/player_forward" android:layout_width="wrap_content" android:layout_height="match_parent"
-            android:src="@drawable/ic_floating_forward" android:tint="@color/playlist_active"
-            android:scaleType="centerInside" android:contentDescription="@string/system_forward_30"/>
-    </LinearLayout>
-    <include layout="@layout/player_progress"/>
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:theme="@style/WidgetLight">
+    <include layout="@layout/player_widget_content"/>
+</FrameLayout>

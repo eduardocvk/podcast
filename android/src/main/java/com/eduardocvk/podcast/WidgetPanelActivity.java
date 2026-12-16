@@ -31,11 +31,17 @@ public final class WidgetPanelActivity extends Activity {
 
     private int dp(int size) { return PlaylistWidget.dp(this, size); }
 
+    private int widgetColor(int attr) {
+        android.util.TypedValue value = new android.util.TypedValue();
+        getTheme().resolveAttribute(attr, value, true);
+        return value.data;
+    }
+
     private TextView label(String text, int size, int color) {
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextSize(size);
-        view.setTextColor(getColor(color));
+        view.setTextColor(widgetColor(color));
         view.setGravity(Gravity.CENTER_VERTICAL);
         view.setSingleLine();
         view.setEllipsize(TextUtils.TruncateAt.END);
@@ -43,7 +49,7 @@ public final class WidgetPanelActivity extends Activity {
     }
 
     private TextView button(String text, String description, View.OnClickListener click) {
-        TextView view = label(text, 23, R.color.playlist_mint);
+        TextView view = label(text, 23, R.attr.playlist_mint);
         view.setContentDescription(description);
         view.setGravity(Gravity.CENTER);
         view.setBackgroundResource(R.drawable.playlist_button);
@@ -55,6 +61,7 @@ public final class WidgetPanelActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        getTheme().applyStyle(WidgetBridge.dark(this) ? R.style.WidgetDark : R.style.WidgetLight, true);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         boolean speed = SPEED.equals(getIntent().getAction());
         if (!speed && !QUEUE.equals(getIntent().getAction())) { finish(); return; }
@@ -63,7 +70,7 @@ public final class WidgetPanelActivity extends Activity {
         panel.setBackgroundResource(R.drawable.playlist_panel);
         panel.setPadding(dp(16), dp(15), dp(16), dp(16));
         LinearLayout header = new LinearLayout(this);
-        TextView title = label(speed ? "Velocidad de reproducción" : "Cola de reproducción", 17, R.color.playlist_ink);
+        TextView title = label(speed ? "Velocidad de reproducción" : "Cola de reproducción", 17, R.attr.playlist_ink);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setSingleLine(false);
         title.setMaxLines(2);
@@ -76,7 +83,7 @@ public final class WidgetPanelActivity extends Activity {
             step.setPadding(0, dp(18), 0, dp(12));
             minus = button("−", "Bajar velocidad", v -> adjust(-1));
             plus = button("+", "Subir velocidad", v -> adjust(1));
-            value = label("", 24, R.color.playlist_mint);
+            value = label("", 24, R.attr.playlist_mint);
             value.setGravity(Gravity.CENTER);
             value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             step.addView(minus);
@@ -85,7 +92,7 @@ public final class WidgetPanelActivity extends Activity {
             panel.addView(step);
         } else {
             list = new ListView(this);
-            list.setDivider(new ColorDrawable(getColor(R.color.playlist_line)));
+            list.setDivider(new ColorDrawable(widgetColor(R.attr.playlist_line)));
             list.setDividerHeight(dp(1));
             list.setPadding(0, dp(8), 0, 0);
             adapter = new QueueAdapter();
@@ -178,7 +185,7 @@ public final class WidgetPanelActivity extends Activity {
     private final class QueueRow extends LinearLayout {
         final ImageView cover = new ImageView(getContext());
         final ImageView action = new ImageView(getContext());
-        final TextView title = label("", 14, R.color.playlist_ink);
+        final TextView title = label("", 14, R.attr.playlist_ink);
         boolean loaded;
 
         QueueRow() {
@@ -191,14 +198,14 @@ public final class WidgetPanelActivity extends Activity {
             addView(cover, dp(40), dp(40));
             title.setPadding(dp(10), 0, dp(8), 0);
             addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-            action.setColorFilter(getContext().getColor(R.color.playlist_mint));
+            action.setColorFilter(widgetColor(R.attr.playlist_mint));
             addView(action, dp(22), dp(22));
         }
 
         void bind(JSONObject episode, boolean current) {
             setTag(episode);
             title.setText(episode.optString("title"));
-            title.setTextColor(getContext().getColor(current ? R.color.playlist_mint : R.color.playlist_ink));
+            title.setTextColor(widgetColor(current ? R.attr.playlist_mint : R.attr.playlist_ink));
             action.setImageResource(current && playing ? R.drawable.ic_floating_pause : R.drawable.playlist_play);
             setContentDescription((current && playing ? "Pausar " : "Reproducir ") + title.getText());
             loaded = false;

@@ -13,6 +13,22 @@ final class WidgetBridge {
     private final Handler main = new Handler(Looper.getMainLooper());
     WidgetBridge(Context context) { this.context = context.getApplicationContext(); }
 
+    static boolean dark(Context context) {
+        return context.getSharedPreferences("podcast-widgets", Context.MODE_PRIVATE).getBoolean("dark", false);
+    }
+
+    @JavascriptInterface public void setTheme(String theme) {
+        if (!"light".equals(theme) && !"dark".equals(theme)) return;
+        boolean dark = "dark".equals(theme);
+        android.content.SharedPreferences prefs = context.getSharedPreferences("podcast-widgets", Context.MODE_PRIVATE);
+        if (prefs.contains("dark") && dark(context) == dark) return;
+        prefs.edit().putBoolean("dark", dark).apply();
+        main.post(() -> {
+            PlayerWidget.refresh(context);
+            PlaylistWidget.refresh(context);
+        });
+    }
+
     @JavascriptInterface public String selectedPlaylist() {
         JSONObject list = PlaylistWidget.selectedPlaylist(context);
         return list == null ? "" : list.optString("id");

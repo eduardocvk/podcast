@@ -10,4 +10,54 @@
     <color name="playlist_line">#20163F3D</color>
     <color name="playlist_focus">#086A5A</color>
     <color name="playlist_on_focus">#FFFFFF</color>
+
+    <color name="playlist_panel_dark">#F7111F22</color>
+    <color name="playlist_live_dark">#204740</color>
+    <color name="playlist_ink_dark">#F4FAF9</color>
+    <color name="playlist_dim_dark">#B3C9C7</color>
+    <color name="playlist_mint_dark">#9AEFDA</color>
+    <color name="playlist_active_dark">#D3FBEF</color>
+    <color name="playlist_track_dark">#59827B</color>
+    <color name="playlist_button_dark">#0FFFFFFF</color>
+    <color name="playlist_line_dark">#21B3E8D5</color>
+    <color name="playlist_focus_dark">#A0F4DC</color>
+    <color name="playlist_on_focus_dark">#0C3C35</color>
+
+    <attr name="playlist_panel" format="color"/>
+    <attr name="playlist_live" format="color"/>
+    <attr name="playlist_ink" format="color"/>
+    <attr name="playlist_dim" format="color"/>
+    <attr name="playlist_mint" format="color"/>
+    <attr name="playlist_active" format="color"/>
+    <attr name="playlist_track" format="color"/>
+    <attr name="playlist_button" format="color"/>
+    <attr name="playlist_line" format="color"/>
+    <attr name="playlist_focus" format="color"/>
+    <attr name="playlist_on_focus" format="color"/>
+    <style name="WidgetLight">
+        <item name="playlist_panel">@color/playlist_panel</item>
+        <item name="playlist_live">@color/playlist_live</item>
+        <item name="playlist_ink">@color/playlist_ink</item>
+        <item name="playlist_dim">@color/playlist_dim</item>
+        <item name="playlist_mint">@color/playlist_mint</item>
+        <item name="playlist_active">@color/playlist_active</item>
+        <item name="playlist_track">@color/playlist_track</item>
+        <item name="playlist_button">@color/playlist_button</item>
+        <item name="playlist_line">@color/playlist_line</item>
+        <item name="playlist_focus">@color/playlist_focus</item>
+        <item name="playlist_on_focus">@color/playlist_on_focus</item>
+    </style>
+    <style name="WidgetDark">
+        <item name="playlist_panel">@color/playlist_panel_dark</item>
+        <item name="playlist_live">@color/playlist_live_dark</item>
+        <item name="playlist_ink">@color/playlist_ink_dark</item>
+        <item name="playlist_dim">@color/playlist_dim_dark</item>
+        <item name="playlist_mint">@color/playlist_mint_dark</item>
+        <item name="playlist_active">@color/playlist_active_dark</item>
+        <item name="playlist_track">@color/playlist_track_dark</item>
+        <item name="playlist_button">@color/playlist_button_dark</item>
+        <item name="playlist_line">@color/playlist_line_dark</item>
+        <item name="playlist_focus">@color/playlist_focus_dark</item>
+        <item name="playlist_on_focus">@color/playlist_on_focus_dark</item>
+    </style>
 </resources>

@@ -8,6 +8,7 @@ import { mergeDailyNews, smartKey, smartSettings, smartDownloads } from './daily
 
 const $ = id => document.getElementById(id);
 document.documentElement.dataset.theme = localStorage.getItem('podcast-theme') || 'light';
+window.PodcastWidgets?.setTheme?.(document.documentElement.dataset.theme);
 document.documentElement.classList.toggle('android-app', location.hostname === 'podcast.local');
 const ui = { view: 'library', selected: null, query: '', results: null, searching: false };
 let library = readLibrary();
@@ -2095,6 +2096,7 @@ function settingsView() {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('podcast-theme', theme);
+    window.PodcastWidgets?.setTheme?.(theme);
     render();
   });
   display.append(element('h2', 'Visualización'), theme);

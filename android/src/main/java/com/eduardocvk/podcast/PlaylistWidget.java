@@ -134,7 +134,7 @@ public final class PlaylistWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, PlaylistWidget.class));
         if (ids.length == 0 || duration <= 0) return;
-        RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.playlist_widget);
+        RemoteViews view = new RemoteViews(context.getPackageName(), WidgetBridge.dark(context) ? R.layout.playlist_widget_dark : R.layout.playlist_widget);
         PlayerWidget.showProgress(view, position, duration, R.id.list_progress_row, R.id.list_progress, R.id.list_remaining);
         manager.partiallyUpdateAppWidget(ids, view);
     }
@@ -145,7 +145,7 @@ public final class PlaylistWidget extends AppWidgetProvider {
         if (ids.length == 0) return;
         JSONObject episode = playback().optJSONObject("episode");
         if (episode == null) return;
-        RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.playlist_widget);
+        RemoteViews view = new RemoteViews(context.getPackageName(), WidgetBridge.dark(context) ? R.layout.playlist_widget_dark : R.layout.playlist_widget);
         String address = episode.optString("artwork");
         if (address.isEmpty()) {
             JSONObject list = selectedPlaylist(context);
@@ -171,7 +171,7 @@ public final class PlaylistWidget extends AppWidgetProvider {
         JSONObject list = selectedPlaylist(context);
         String listId = list == null ? "podcast-default-global" : list.optString("id");
         JSONArray entries = list == null ? null : list.optJSONArray("entries");
-        RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.playlist_widget);
+        RemoteViews view = new RemoteViews(context.getPackageName(), WidgetBridge.dark(context) ? R.layout.playlist_widget_dark : R.layout.playlist_widget);
         int padding = dp(context, small ? 8 : 12);
         view.setViewPadding(R.id.list_header, dp(context, 8), padding, dp(context, 8), padding);
         view.setTextViewText(R.id.list_summary, summary(entries, narrow));

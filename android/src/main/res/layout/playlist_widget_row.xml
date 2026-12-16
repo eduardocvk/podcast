@@ -1,32 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/row_root" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:orientation="vertical" android:paddingStart="7dp" android:paddingEnd="5dp">
-    <TextView android:id="@+id/row_divider" android:layout_width="match_parent" android:layout_height="1dp"
-        android:layout_marginStart="50dp" android:background="@color/playlist_line"/>
-    <LinearLayout android:id="@+id/row_content" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:gravity="center_vertical">
-        <ImageView android:id="@+id/row_artwork" android:layout_width="40dp" android:layout_height="40dp"
-            android:background="@drawable/playlist_cover" android:clipToOutline="true" android:scaleType="centerCrop"
-            android:src="@drawable/podcast_icon" android:contentDescription="Portada del podcast"/>
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:layout_marginHorizontal="9dp" android:orientation="vertical">
-            <TextView android:id="@+id/row_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"
-                android:textColor="@color/playlist_ink" android:textSize="14sp" android:textStyle="bold"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center_vertical" android:layout_marginTop="3dp">
-                <ImageView android:id="@+id/row_download" android:layout_width="14dp" android:layout_height="14dp"
-                    android:layout_marginEnd="4dp" android:contentDescription="Descargado" android:src="@drawable/playlist_download"/>
-                <TextView android:id="@+id/row_podcast" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"
-                    android:textColor="@color/playlist_dim" android:textSize="12sp"/>
-            </LinearLayout>
-        </LinearLayout>
-        <TextView android:id="@+id/row_duration" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="12sp" android:layout_marginEnd="9dp" android:textColor="@color/playlist_dim"/>
-        <ImageView android:id="@+id/row_play" android:layout_width="32dp" android:layout_height="32dp"
-            android:background="@drawable/playlist_button" android:padding="7dp" android:src="@drawable/playlist_play"
-            android:tint="@color/playlist_ink" android:contentDescription="Reproducir episodio"/>
-    </LinearLayout>
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:theme="@style/WidgetLight">
+    <include layout="@layout/playlist_widget_row_content"/>
+</FrameLayout>

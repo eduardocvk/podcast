@@ -45,7 +45,7 @@ public final class PlaylistWidgetService extends RemoteViewsService {
         @Override public RemoteViews getViewAt(int position) {
             if (position < 0 || position >= entries.size()) return null;
             JSONObject entry = entries.get(position);
-            RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.playlist_widget_row);
+            RemoteViews view = new RemoteViews(context.getPackageName(), WidgetBridge.dark(context) ? R.layout.playlist_widget_row_dark : R.layout.playlist_widget_row);
             String key = entry.optString("key");
             int gap = PlaylistWidget.dp(context, compact ? 7 : 11);
             view.setViewPadding(R.id.row_content, 0, gap, 0, gap);
@@ -62,7 +62,7 @@ public final class PlaylistWidgetService extends RemoteViewsService {
             return view;
         }
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return 1; }
+        @Override public int getViewTypeCount() { return 2; }
         @Override public long getItemId(int position) { return position; }
         @Override public boolean hasStableIds() { return false; }
     }

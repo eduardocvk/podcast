@@ -23,7 +23,7 @@ public final class PlayerWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, PlayerWidget.class));
         if (ids.length == 0) return;
-        RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.player_widget);
+        RemoteViews view = new RemoteViews(context.getPackageName(), WidgetBridge.dark(context) ? R.layout.player_widget_dark : R.layout.player_widget);
         showProgress(view, position, duration);
         manager.partiallyUpdateAppWidget(ids, view);
     }
@@ -86,7 +86,10 @@ public final class PlayerWidget extends AppWidgetProvider {
         boolean large = height >= 130;
         boolean narrow = width < 310;
         boolean tight = height < (large ? 173 : 78);
-        RemoteViews view = new RemoteViews(context.getPackageName(), large ? R.layout.player_widget_large : R.layout.player_widget);
+        int layout = WidgetBridge.dark(context)
+                ? (large ? R.layout.player_widget_large_dark : R.layout.player_widget_dark)
+                : (large ? R.layout.player_widget_large : R.layout.player_widget);
+        RemoteViews view = new RemoteViews(context.getPackageName(), layout);
         JSONObject state = PlaylistWidget.playback();
         JSONObject episode = state.optJSONObject("episode");
         boolean playing = episode != null && state.optBoolean("playing");
