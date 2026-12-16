@@ -254,7 +254,7 @@ public final class MainActivity extends Activity {
             if (path != null && path.startsWith("/offline-audio/")) return downloads.serve(path.substring("/offline-audio/".length()), request);
             String mime;
             if ("/index.html".equals(path)) mime = "text/html";
-            else if ("/style.css".equals(path)) mime = "text/css";
+            else if ("/style.css".equals(path) || "/preferences.css".equals(path)) mime = "text/css";
             else if ("/app.js".equals(path) || "/library.js".equals(path) || "/watch-sync.js".equals(path) || "/player.js".equals(path) || "/native-player.js".equals(path) || "/downloads.js".equals(path) || "/browser-downloads.js".equals(path) || "/library-sync.js".equals(path) || "/daily-news.js".equals(path)) mime = "text/javascript";
             else return error(404, "Not found");
             try { return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1))); }

@@ -82,7 +82,7 @@ dialog.compact #detail>div>button{color:#9aefda}
 </style>
 <main class="widget">
 <button class="grip" aria-label="Minimizar"></button>
-<header><button id="theme" aria-label="Cambiar tema"></button><div class="brand">Total Podcast</div><button id="mini" aria-label="Minirreproductor flotante"></button></header>
+<header><span style="width:44px"></span><div class="brand">Total Podcast</div><button id="mini" aria-label="Minirreproductor flotante"></button></header>
 <div class="pages"><div class="slides"><div id="cover"></div><article tabindex="0"></article></div></div>
 <div class="dots"><button aria-label="Portada"></button><button aria-label="Descripción"></button></div>
 <div class="panel"><h1></h1><div class="show"></div>
@@ -213,11 +213,7 @@ $('.rate').onclick=()=>{
  $('.step button:last-child').onclick=()=>adjust(1);
  adjust(0);
 };
-$('#theme').innerHTML=icon('sun');
-$('#theme').onclick=()=>{
- each('.widget',w=>w.classList.toggle('light'));
- $('#theme').innerHTML=icon($('.widget.light')?'moon':'sun');
-};
+if(location.hash==='#light')$('.widget').classList.add('light');
 
 $('#mini').onclick=()=>{
  openPanel('Minirreproductor');

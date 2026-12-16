@@ -151,6 +151,9 @@ const compactActions = new Map([
 ]);
 
 const iconPaths = {
+  stats: 'M4 20v-7m8 7V4m8 16V9',
+  widgets: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  bluetooth: 'M5 6l13 11-6 5V2l6 5L5 18',
   subscription: 'M6 4h12v16l-6-4-6 4zM9 10l2 2 4-4',
   '←': 'M20 12H4m6-6-6 6 6 6',
   '⏪': 'M11 6l-7 6 7 6zm9 0-7 6 7 6z', '⏩': 'M4 6l7 6-7 6zm9 0 7 6-7 6z',
@@ -2088,20 +2091,55 @@ function playbackLab(bridge) {
   return panel;
 }
 
-function toggleTheme() {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem('podcast-theme', theme);
-  window.PodcastWidgets?.setTheme?.(theme);
-  if (ui.view === 'settings') render();
+function settingsTheme() {
+  const panel = element('div', undefined, 'theme-picker');
+  panel.append(element('strong', 'Tema'));
+  const options = element('div');
+  options.setAttribute('role', 'group');
+  options.setAttribute('aria-label', 'Tema de la aplicación');
+  for (const [theme, label, glyph] of [['light', 'Claro', '☀'], ['dark', 'Oscuro', '☾']]) {
+    const choice = button(label, () => {
+      if (theme === document.documentElement.dataset.theme) return;
+      localStorage.setItem('podcast-theme', theme);
+      document.documentElement.dataset.theme = theme;
+      window.PodcastWidgets?.setTheme?.(theme);
+      for (const item of options.children) item.setAttribute('aria-pressed', String(item === choice));
+    }, 'theme-choice');
+    choice.setAttribute('aria-pressed', String(theme === document.documentElement.dataset.theme));
+    addIcon(choice, glyph);
+    options.append(choice);
+  }
+  panel.append(options);
+  return panel;
+}
+
+function preferencesGroup(title, ...rows) {
+  const group = element('section', undefined, 'preferences-group');
+  const content = element('div', undefined, 'preferences-list');
+  content.append(...rows);
+  group.append(element('h2', title), content);
+  return group;
+}
+
+function preferencesLink(title, glyph, action) {
+  const link = button(title, action, 'preference');
+  addIcon(link, glyph);
+  return link;
+}
+
+function preferencesDetail(title, glyph, ...children) {
+  const detail = element('details');
+  const summary = element('summary', title, 'preference');
+  addIcon(summary, glyph);
+  const fields = element('div', undefined, 'preference-fields stack');
+  fields.append(...children);
+  detail.append(summary, fields);
+  return detail;
 }
 
 function settingsView() {
   const state = sync.status();
   const controls = element('div', undefined, 'tools');
-  const display = element('section', undefined, 'surface stack');
-  const theme = button(document.documentElement.dataset.theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro', toggleTheme);
-  display.append(element('h2', 'Visualización'), theme);
   const intro = element('p', state.code ? 'Las suscripciones, las playlists y el progreso se sincronizan con los dispositivos vinculados. Las descargas se quedan en cada móvil.' : 'Vincula Android y la web para compartir las suscripciones, las playlists y el progreso de escucha.');
   const status = element('p', state.code ? syncStatus(state) : '', 'muted');
   status.id = 'library-sync-status';
@@ -2135,20 +2173,16 @@ function settingsView() {
       notice('Dispositivo vinculado.');
     }, 'Vincular')));
   }
-  const shared = element('section', undefined, 'surface stack');
-  shared.append(element('h2', 'Sincronización'), intro, status, controls);
-  const imports = element('section', undefined, 'surface stack');
   const importControls = element('div', undefined, 'tools');
   importControls.append(button('Importar o exportar JSON', libraryBackup), button('Importar de Podcast Addict', importPodcastAddict));
-  imports.append(element('h2', 'Importar y exportar'), importControls);
-  const sections = [display];
+  const sections = [settingsTheme()];
   if (typeof window.PodcastPlayback?.statistics === 'function') {
-    const activity = element('section', undefined, 'surface');
-    const links = element('div', undefined, 'listening-links');
-    links.append(button('Historial', () => changeView('history')), button('Estadísticas', () => changeView('stats')));
-    activity.append(element('h2', 'Mi escucha'), links);
-    sections.unshift(activity);
+    const activity = element('div', undefined, 'activity-links');
+    activity.append(preferencesLink('Historial', '◷', () => changeView('history')),
+      preferencesLink('Estadísticas', 'stats', () => changeView('stats')));
+    sections.push(activity);
   }
+  const preferences = [];
   if (typeof window.PodcastNews?.save === 'function') {
     const bridge = window.PodcastNews;
     const timeLabel = label => String(label).padStart(2, '0');
@@ -2160,7 +2194,7 @@ function settingsView() {
     toggle.append(enabled, 'Actualizar a diario');
     const time = input('news-time', 'Hora', { type: 'time', required: true, value: `${timeLabel(Math.floor(minutes / 60))}:${timeLabel(minutes % 60)}` });
     const hour = time.querySelector('input');
-    const settings = element('section', undefined, 'surface stack');
+
     const save = button('Guardar', run(() => {
       if (!hour.reportValidity()) return;
       const [hours, mins] = hour.value.split(':').map(Number);
@@ -2168,33 +2202,37 @@ function settingsView() {
       render();
       notice(enabled.checked ? 'Actualización automática guardada.' : 'Actualización automática desactivada.');
     }));
-    settings.append(element('h2', 'Novedades'), toggle, time, element('div', undefined, 'tools'));
-    settings.querySelector('.tools').append(save);
+    const settings = preferencesDetail('Novedades', '↻', toggle, time, save);
+    const schedule = element('small', enabled.checked ? hour.value : 'Manual');
+    settings.querySelector('summary').append(schedule);
     if (enabled.checked && !bridge.notificationsAllowed()) settings.append(element('p', 'Permite las notificaciones de Total Podcast en Android para recibir el aviso.', 'muted'));
-    sections.push(settings);
+    preferences.push(settings);
   }
   if (typeof window.PodcastWidgets?.selectPlaylist === 'function') {
-    const widgets = element('section', undefined, 'surface stack');
-    widgets.append(element('h2', 'Widgets'), playlistSetting('Playlist del widget', window.PodcastWidgets.selectedPlaylist(), id => {
+    const widget = playlistSetting('Playlist del widget', window.PodcastWidgets.selectedPlaylist(), id => {
       if (!window.PodcastWidgets.selectPlaylist(id)) throw new Error('No se pudo actualizar la playlist del widget.');
-    }));
-    sections.push(widgets);
+    });
+    addIcon(widget, 'widgets');
+    preferences.push(widget);
   }
   if (downloadsAvailable) {
-    const downloads = element('section', undefined, 'surface stack');
-    downloads.append(element('h2', 'Descargas'), playlistSetting('Añadir episodios descargados a', localStorage.getItem(downloadPlaylistKey),
-      id => localStorage.setItem(downloadPlaylistKey, id)));
-    sections.push(downloads);
+    const downloads = playlistSetting('Añadir descargas a', localStorage.getItem(downloadPlaylistKey),
+      id => localStorage.setItem(downloadPlaylistKey, id));
+    addIcon(downloads, '⤓');
+    preferences.push(downloads);
   }
+  if (preferences.length) sections.push(preferencesGroup('Preferencias', ...preferences));
+  const devices = [];
   if (typeof window.PodcastBluetooth?.open === 'function') {
-    const bluetooth = element('section', undefined, 'surface stack');
-    bluetooth.append(element('h2', 'Bluetooth'), button('Elige los dispositivos de reproducción automática', () => window.PodcastBluetooth.open()));
-    sections.push(bluetooth);
+    devices.push(preferencesLink('Reproducción por Bluetooth', 'bluetooth', () => window.PodcastBluetooth.open()));
   }
-  const garmin = element('section', undefined, 'surface stack');
-  garmin.append(element('h2', 'Garmin'), button('Gestionar el reloj', () => changeView('watch')));
-  if (typeof window.PodcastPlayback?.trials === 'function') sections.unshift(playbackLab(window.PodcastPlayback));
-  return [...sections, garmin, shared, imports];
+  devices.push(preferencesLink('Reloj Garmin', '◉', () => changeView('watch')));
+  sections.push(preferencesGroup('Dispositivos', ...devices));
+  sections.push(preferencesGroup('Biblioteca',
+    preferencesDetail('Sincronización', '⇄', intro, status, controls),
+    preferencesDetail('Importar y exportar', '▱', importControls)));
+  if (typeof window.PodcastPlayback?.trials === 'function') sections.push(playbackLab(window.PodcastPlayback));
+  return sections;
 }
 
 $('connection').onclick = () => changeView('settings');
@@ -2224,7 +2262,6 @@ if (window.PodcastPlayback?.load) {
   transport.prepend($('player-speed-open'));
   transport.append($('player-forward'), $('player-queue'));
   $('player-brand').append($('player-floating'));
-  $('player-theme').onclick = toggleTheme;
   $('player-queue').onclick = () => window.PodcastNavigation.showQueue();
   $('player-queue').hidden = !window.PodcastNavigation?.showQueue;
   for (const id of ['player-back', 'player-forward']) {

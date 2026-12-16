@@ -536,9 +536,7 @@ html.android-app #player.expanded #player-brand{display:flex;align-items:center;
 #player-brand svg,#native-transport button:not(#native-player-toggle) svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #player-brand>svg{color:var(--mint)}
 #player.expanded #player-brand button{display:grid;place-items:center;position:absolute;top:0;width:44px;height:44px;background:none;border:0;color:inherit;padding:0}
-#player-theme{left:0}
 #player-brand #player-floating{right:0}
-html[data-theme=dark] #player-theme svg:last-child,html[data-theme=light] #player-theme svg:first-child{display:none}
 html.android-app #player.expanded .player-track{
   flex:none;padding:17px 18px 12px;text-align:left;border-radius:24px;background:var(--live);width:100%;
 }
