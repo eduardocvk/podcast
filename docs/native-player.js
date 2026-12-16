@@ -196,6 +196,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
 
   return {
     play,
+    refresh,
     mark: (episode, complete) => {
       importProgress();
       if (current?.key === episode.key) close(false);

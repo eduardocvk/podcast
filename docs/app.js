@@ -1,7 +1,7 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=25';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=20';
-import { createNativePlayer } from './native-player.js?v=20';
+import { createNativePlayer } from './native-player.js?v=21';
 import { allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=6';
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=10';
 import { mergeDailyNews, smartKey, smartSettings, smartDownloads } from './daily-news.js?v=3';
@@ -2332,6 +2332,16 @@ $('player-speed-up').onclick = () => stepSpeed(1);
 displaySpeed();
 const playerPanel = $('player');
 const playerHandle = $('player-handle');
+window.podcastOpenPlayer = () => {
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', window.podcastOpenPlayer, { once: true });
+    return;
+  }
+  player.refresh?.();
+  if (playerPanel.hidden) return;
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  expandPlayer(true);
+};
 if (typeof window.PodcastNavigation?.miniPlayer === 'function') {
   $('player-floating').hidden = false;
   $('player-floating').onclick = () => window.PodcastNavigation.miniPlayer();

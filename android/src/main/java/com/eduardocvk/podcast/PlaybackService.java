@@ -101,6 +101,7 @@ public final class PlaybackService extends Service {
     private long position, duration, lastSaved, savedPosition;
     private String error = "";
     private String widgetSignature = "";
+    private float widgetSpeed;
     private long widgetPosition, widgetDuration;
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
@@ -284,6 +285,22 @@ public final class PlaybackService extends Service {
             case NEXT: playQueueItem(index + 1); break;
             default: break;
         }
+    }
+
+    // Widget panels run on the same main looper as the session.
+    static PlaybackService widgetSession() {
+        return instance != null && instance.episode != null && !instance.closing ? instance : null;
+    }
+
+    int queueIndex() { return index; }
+    List<JSONObject> widgetQueue() { return java.util.Collections.unmodifiableList(queue); }
+    float currentSpeed() { return speed; }
+    boolean isPlaying() { return phase == PlaybackState.STATE_PLAYING || wantsPlay; }
+
+    void selectFromWidget(int target, JSONObject expected) {
+        if (queue == null || target < 0 || target >= queue.size() || queue.get(target) != expected) return;
+        if (target == index) toggle();
+        else playQueueItem(target);
     }
 
     private void playQueueItem(int target) {
@@ -690,12 +707,16 @@ public final class PlaybackService extends Service {
                     .put("speed", speed).put("error", error).toString();
         } catch (JSONException ignored) { }
         String signature = (episode == null ? "" : episode.optString("key") + episode.optString("title") + episode.optString("podcast")) + ":" + (phase == PlaybackState.STATE_PLAYING || wantsPlay);
+        boolean playerChanged = !signature.equals(widgetSignature) || speed != widgetSpeed;
+        if (playerChanged) {
+            PlayerWidget.refresh(this);
+            widgetSpeed = speed;
+        }
         if (!signature.equals(widgetSignature)) {
             widgetSignature = signature;
-            PlayerWidget.refresh(this);
             PlaylistWidget.refresh(this);
         } else if (position != widgetPosition || duration != widgetDuration) {
-            PlayerWidget.refreshProgress(this, position, duration);
+            if (!playerChanged) PlayerWidget.refreshProgress(this, position, duration);
             if (duration != widgetDuration) PlaylistWidget.refresh(this);
             else PlaylistWidget.refreshProgress(this, position, duration);
         }

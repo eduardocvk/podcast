@@ -14,8 +14,7 @@ public final class WidgetActions extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
         if ("toggle".equals(action)) PlaybackService.control(PlaybackService::toggle);
-        else if ("playlist-back".equals(action)) PlaybackService.control(service -> service.skip(-30));
-        else if ("back".equals(action)) PlaybackService.control(service -> service.skip(-15));
+        else if ("playlist-back".equals(action) || "back".equals(action)) PlaybackService.control(service -> service.skip(-30));
         else if ("forward".equals(action)) PlaybackService.control(service -> service.skip(30));
         else if ("play-row".equals(action)) play(context, intent);
     }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.eduardocvk.podcast" android:versionCode="57" android:versionName="0.42.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.eduardocvk.podcast" android:versionCode="58" android:versionName="0.43.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.INTERNET"/>
@@ -23,6 +23,8 @@
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity>
+    <activity android:name=".WidgetPanelActivity" android:exported="false" android:excludeFromRecents="true"
+        android:taskAffinity="" android:theme="@android:style/Theme.Material.Dialog.NoActionBar"/>
     <activity android:name=".BluetoothSettingsActivity" android:exported="false"/>
     <receiver android:name=".BluetoothAudioReceiver" android:exported="true" android:permission="android.permission.BLUETOOTH_PRIVILEGED">
       <intent-filter>

@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.43.0. El widget de reproducción cambia entre compacto y ampliado al redimensionarlo. Ambos tienen portada pulsable, controles de reproducción, saltos de 30 segundos, progreso y tiempo restante. El ampliado añade tiempo transcurrido y paneles para elegir episodio de la cola y ajustar la velocidad de la sesión entre 0,5× y 2× en pasos de 0,1×.
+
 Android 0.42.0. Widget de playlist con episodio fijo durante la escucha y la pausa, saltos de 30 segundos, progreso parcial sin recargar la lista, título y portada pulsables, duraciones, descargas y temas de Android. Cuando no hay episodio activo se aprovecha todo el espacio para la lista.
 
 Android 0.41.1. Minirreproductor opcional sobre otras aplicaciones del teléfono. Óvalo móvil de 212 × 48 dp o 88 × 48 dp, con portada, reproducción, pausa, flechas sin cifra para saltos de 30 segundos y cierre independiente en modo completo. Pendiente comprobar sobre Maps en el teléfono.

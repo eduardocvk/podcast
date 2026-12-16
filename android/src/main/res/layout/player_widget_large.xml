@@ -1,0 +1,32 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/player_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/playlist_panel">
+    <LinearLayout android:id="@+id/player_card" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="vertical" android:background="@drawable/playlist_live">
+        <include layout="@layout/player_identity" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+        <include layout="@layout/player_progress"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/player_footer" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingHorizontal="4dp">
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <TextView android:id="@+id/player_rate" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical" android:paddingHorizontal="9dp" android:paddingVertical="6dp"
+                android:textSize="14sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1"
+                android:textColor="@color/playlist_mint" android:background="@drawable/playlist_button"/>
+        </FrameLayout>
+        <ImageView android:id="@+id/player_back" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:scaleType="centerInside" android:tint="@color/playlist_active"
+            android:src="@drawable/ic_floating_rewind" android:contentDescription="@string/system_rewind_30"/>
+        <ImageView android:id="@+id/player_toggle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:background="@drawable/playlist_focus" android:src="@drawable/playlist_play"
+            android:scaleType="fitCenter" android:tint="@color/playlist_on_focus" android:contentDescription="Reproducir"/>
+        <ImageView android:id="@+id/player_forward" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:scaleType="centerInside" android:tint="@color/playlist_active"
+            android:src="@drawable/ic_floating_forward" android:contentDescription="@string/system_forward_30"/>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <ImageView android:id="@+id/player_queue" android:layout_width="44dp" android:layout_height="match_parent"
+                android:layout_gravity="end" android:scaleType="centerInside" android:src="@drawable/player_queue"
+                android:contentDescription="Ver cola de reproducción"/>
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

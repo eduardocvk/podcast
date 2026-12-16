@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/player_progress_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:visibility="gone">
+    <TextView android:id="@+id/player_elapsed" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginEnd="9dp" android:includeFontPadding="false" android:visibility="gone"
+        android:textColor="@color/playlist_active" android:textSize="11sp" android:textStyle="bold"/>
+    <ProgressBar android:id="@+id/player_progress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="4dp"
+        android:progressDrawable="@drawable/playlist_progress" android:contentDescription="Progreso de reproducción"/>
+    <TextView android:id="@+id/player_remaining" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="9dp" android:includeFontPadding="false"
+        android:textColor="@color/playlist_active" android:textSize="11sp" android:textStyle="bold"/>
+</LinearLayout>

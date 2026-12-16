@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
     private String pendingExport;
     private String pendingAudioList;
     private String pendingWidgetPlaylist, pendingWidgetEpisode;
-    private boolean pendingNews;
+    private boolean pendingNews, pendingPlayer;
     private final SharedPreferences.OnSharedPreferenceChangeListener newsUpdates = (preferences, key) -> {
         if (DailyNews.PENDING.equals(key) && preferences.contains(key) && this.pageReady) {
             web.evaluateJavascript("window.podcastImportDailyNews?.()", null);
@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
         pendingWidgetPlaylist = getIntent().getStringExtra("widget_playlist");
         pendingWidgetEpisode = getIntent().getStringExtra("widget_episode");
         pendingNews = DailyNews.OPEN.equals(getIntent().getAction());
+        pendingPlayer = PlayerWidget.OPEN.equals(getIntent().getAction());
         web = new WebView(this);
         downloads = EpisodeDownloads.get(this);
         web.setBackgroundColor(Color.rgb(238, 244, 243));
@@ -263,10 +264,16 @@ public final class MainActivity extends Activity {
         pendingWidgetPlaylist = intent.getStringExtra("widget_playlist");
         pendingWidgetEpisode = intent.getStringExtra("widget_episode");
         pendingNews = DailyNews.OPEN.equals(intent.getAction());
+        pendingPlayer = PlayerWidget.OPEN.equals(intent.getAction());
         if (pageReady) { openWidgetPlaylist(); openNews(); }
     }
 
     private void openWidgetPlaylist() {
+        if (pendingPlayer) {
+            pendingPlayer = false;
+            web.evaluateJavascript("window.podcastOpenPlayer?.()", null);
+            return;
+        }
         if (pendingWidgetPlaylist == null) return;
         String id = pendingWidgetPlaylist;
         String key = pendingWidgetEpisode;
