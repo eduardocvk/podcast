@@ -1,4 +1,4 @@
-import { browserDownloads, restoreBrowserDownloads, startBrowserDownload, removeBrowserDownload, browserAudio } from './browser-downloads.js?v=1';
+import { pauseBrowserDownload, browserDownloads, restoreBrowserDownloads, startBrowserDownload, removeBrowserDownload, browserAudio } from './browser-downloads.js?v=2';
 
 const nativeDownloads = typeof window.PodcastDownloads?.list === 'function';
 export const downloadsAvailable = nativeDownloads || (location.hostname !== 'podcast.local' && typeof indexedDB !== 'undefined');
@@ -30,6 +30,11 @@ export function downloadEpisode(episode) {
   checkResult(window.PodcastDownloads.enqueue(JSON.stringify(episode)));
 }
 
+export function pauseDownload(id, paused) {
+  if (!nativeDownloads) return pauseBrowserDownload(id, paused);
+  checkResult(window.PodcastDownloads.pause(id, paused));
+}
+
 export function removeDownload(id) {
   if (!nativeDownloads) return removeBrowserDownload(id);
   checkResult(window.PodcastDownloads.remove(id));
@@ -50,6 +55,7 @@ export function downloadStatus(entry) {
     const mb = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(entry.bytes / 1024 ** 2);
     return `${mb} MB`;
   }
+  if (entry.state === 'paused') return 'En pausa';
   if (entry.state === 'running') {
     return entry.total > 0 ? `Descargando · ${Math.min(99, Math.max(0, Math.floor(100 * entry.bytes / entry.total)))} %` : 'Descargando…';
   }

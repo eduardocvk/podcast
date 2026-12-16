@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.46.0 y web. Descargas con filtros, orden, progreso, pausa, reintento y limpieza selectiva. Android reinicia desde cero al reanudar. Navegación compartida con Biblioteca, Novedades, Playlists y Configuración. El reproductor lateral web permite retomar la última escucha pendiente.
+
 Android 0.45.0. Biblioteca en cuadrícula con pendientes y fecha. Novedades por día con filtros de sesión y descargas. Playlists con progreso en directo, selección múltiple, descripción en línea y acciones diferenciadas de añadir y mover. El tema se elige en Configuración.
 
 Android 0.44.1. El selector Claro/Oscuro está únicamente en Configuración. Historial y Estadísticas tienen accesos directos. Preferencias, Dispositivos y Biblioteca agrupan los ajustes.

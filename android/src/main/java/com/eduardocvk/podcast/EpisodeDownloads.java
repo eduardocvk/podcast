@@ -73,6 +73,7 @@ public final class EpisodeDownloads {
             File local = file(id, ".audio");
             if (local == null || local.getParentFile().getUsableSpace() < FREE_SPACE) return result(false, "No hay espacio disponible para la descarga.");
             JSONObject previous = record(id);
+            if (previous != null && previous.optBoolean("paused")) return result(false, "Reanuda el episodio desde Descargas.");
             if (previous != null) {
                 Job old = job(previous.getLong("job"));
                 promote(previous, old);
@@ -88,6 +89,7 @@ public final class EpisodeDownloads {
             JSONObject entry = new JSONObject().put("id", id).put("key", key).put("audio", url)
                     .put("title", title).put("podcast", bounded(raw, "podcast", 300))
                     .put("date", bounded(raw, "date", 40)).put("mime", bounded(raw, "mime", 80))
+                    .put("duration", raw.optLong("duration", 0)).put("artwork", bounded(raw, "artwork", 2048))
                     .put("wifiOnly", raw.optBoolean("wifiOnly", false)).put("created", System.currentTimeMillis());
             if (!submit(entry, remote)) return result(false, "No se pudo guardar la descarga.");
             return result(true, null);
@@ -115,7 +117,7 @@ public final class EpisodeDownloads {
             promote(entry, job);
             File file = file(entry.optString("id"), ".audio");
             try {
-                String state = state(job, file);
+                String state = entry.optBoolean("paused") ? "paused" : state(job, file);
                 if ("error".equals(state) && recoverRedirect(entry, job)) state = "waiting";
                 String redirectError = entry.optString("redirectError");
                 entry.remove("redirectError");
@@ -129,6 +131,36 @@ public final class EpisodeDownloads {
             } catch (JSONException ignored) { /* Ignore corrupt metadata. */ }
         }
         return out.toString();
+    }
+
+    // DownloadManager cannot suspend an individual request. Keep its metadata for a fresh request.
+    @JavascriptInterface public synchronized String pause(String id, boolean paused) {
+        JSONObject entry = record(id);
+        if (entry == null || manager == null) return result(false, "Descarga no disponible.");
+        if (entry.optBoolean("paused") == paused) return result(true, null);
+        try {
+            if (paused) {
+                Job active = job(entry.getLong("job"));
+                if (active == null || active.status == DownloadManager.STATUS_SUCCESSFUL) return result(false, "La descarga ya ha terminado.");
+                entry.put("paused", true);
+                if (!metadata.edit().putString(id, entry.toString()).commit()) return result(false, "No se pudo guardar la pausa.");
+                if (manager.remove(entry.getLong("job")) == 0) {
+                    entry.remove("paused");
+                    metadata.edit().putString(id, entry.toString()).commit();
+                    return result(false, "La descarga ya no está activa.");
+                }
+            } else {
+                if (!discardTransfer(transfer(entry))) return result(false, "No se pudo reiniciar la descarga.");
+                entry.remove("paused");
+                entry.remove("redirectError");
+                entry.remove("redirectRetried");
+                URI remote = new URI(entry.getString("audio").replaceFirst("(?i)^http:", "https:"));
+                if (!submit(entry, remote)) return result(false, "No se pudo iniciar la descarga.");
+            }
+            return result(true, null);
+        } catch (Exception problem) {
+            return result(false, "No se pudo cambiar el estado de la descarga.");
+        }
     }
 
     @JavascriptInterface public synchronized String remove(String id) {
@@ -293,7 +325,7 @@ public final class EpisodeDownloads {
         resolving.remove(failedId);
         JSONObject entry = record(id);
         // The user may have removed the download or started another one while resolving the URL.
-        if (entry == null || entry.optLong("job") != failedId) return;
+        if (entry == null || entry.optBoolean("paused") || entry.optLong("job") != failedId) return;
         if (remote != null) {
             File oldTransfer = transfer(entry);
             boolean submitted = false;

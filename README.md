@@ -10,7 +10,10 @@ Variante experimental de Android con icono morado y datos independientes. Para p
 
 En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Android MediaPlayer (referencia). La selección se aplica al abrir otro episodio. Repite la misma serie con ambos motores y compara las medianas de cada categoría, fallos y reintentos. El reloj comienza al preparar el episodio y termina al primer avance de posición observado cada 25 ms. La medición excluye el inicio de la aplicación y la latencia de salida. Se conservan en local hasta 60 resultados sin nombres ni enlaces.
 
-## Android 0.45.0 y Garmin 0.4.0
+## Android 0.46.0 y Garmin 0.4.0
+
+- Descargas permite filtrar, ordenar y liberar espacio sin quitar los episodios de las playlists. En Android, una descarga pausada vuelve a empezar al reanudarla. En la web, mantén la pestaña abierta durante la pausa. El total de tiempo aparece cuando se conocen todas las duraciones.
+- Desde 960 px, la web muestra la navegación a la izquierda y el reproductor a la derecha, con posición, saltos de 30 segundos, velocidad y descripción. Si hay una escucha pendiente, pulsa Retomar para continuar.
 
 - En Biblioteca, pulsa la portada para ver capítulos. La cifra junto a la fecha indica cuántos quedan por escuchar entre los episodios cargados. Usa la lupa para filtrar tu biblioteca o buscar nuevos podcasts. En la ficha, Auto abre la descarga automática y la velocidad del programa.
 - Novedades agrupa por día los 50 episodios recientes por escuchar. Filtra por nuevos de la sesión o descargados. Pulsa una portada para leer la ficha.

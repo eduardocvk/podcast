@@ -214,7 +214,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     audio.defaultPlaybackRate = Number(speed.value);
     rememberSpeed(current, speed.value);
   };
-  get('player-back').onclick = () => seek(-15);
+  get('player-back').onclick = () => seek(-30);
   get('player-forward').onclick = () => seek(30);
   get('player-close').onclick = close;
   audio.addEventListener('loadedmetadata', () => { audio.playbackRate = Number(speed.value); applyStart(); });

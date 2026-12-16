@@ -43,7 +43,7 @@ export function startBrowserDownload(episode) {
   const id = episode.key;
   if (entries.some(item => item.id === id && item.state !== 'error')) return;
   const entry = { id, key: id, title: episode.title, podcast: episode.podcast, audio: url.href,
-    artwork: episode.artwork, state: 'running', bytes: 0, total: 0 };
+    artwork: episode.artwork, duration: episode.duration, created: Date.now(), state: 'running', bytes: 0, total: 0 };
   const controller = new AbortController();
   transfers.set(id, controller);
   update(id, entry);
@@ -62,6 +62,8 @@ async function transfer(entry, controller) {
     reader = response.body.getReader();
     const chunks = [];
     for (;;) {
+      if (controller.resume) await controller.pending;
+      if (controller.signal.aborted) return;
       const { done, value } = await reader.read();
       if (done) break;
       entry.bytes += value.byteLength;
@@ -86,9 +88,23 @@ async function transfer(entry, controller) {
   }
 }
 
+export function pauseBrowserDownload(id, paused) {
+  const active = transfers.get(id);
+  const entry = entries.find(item => item.id === id);
+  if (!active || !entry) throw new Error('La descarga ya no está activa.');
+  if (paused && !active.resume) {
+    active.pending = new Promise(resolve => { active.resume = resolve; });
+  } else if (!paused && active.resume) {
+    active.resume();
+    active.resume = null;
+  }
+  entry.state = paused ? 'paused' : 'running';
+  update(id, entry);
+}
+
 export async function removeBrowserDownload(id) {
   const active = transfers.get(id);
-  if (active) active.abort();
+  if (active) { active.abort(); active.resume?.(); }
   // This transaction comes after any save already started by the cancelled transfer.
   await access(['episodes', 'audio'], 'readwrite', tx => {
     tx.objectStore('audio').delete(id);
