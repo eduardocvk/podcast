@@ -39,7 +39,7 @@ Variante experimental de Android con icono morado y datos independientes. Para p
 
 En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Android MediaPlayer (referencia). La selección se aplica al abrir otro episodio. Repite la misma serie con ambos motores y compara las medianas de cada categoría, fallos y reintentos. El reloj comienza al preparar el episodio y termina al primer avance de posición observado cada 25 ms. La medición excluye el inicio de la aplicación y la latencia de salida. Se conservan en local hasta 60 resultados sin nombres ni enlaces.
 
-## Android 0.46.1 y Garmin 0.4.0
+## Android 0.46.1 y Garmin 0.4.1 (en pruebas)
 
 - En el ordenador, empieza a reproducir y pulsa el icono de ventana junto a la X si el navegador admite Document Picture-in-Picture. La portada permite volver a la pestaña. El navegador controla el tamaño mínimo y la barra superior. Arrastra la ventana por esa barra y deja abierta la pestaña original. Cerrar la ventana flotante conserva el audio.
 - La columna central tiene desplazamiento propio. En el reproductor lateral pulsa Leer más para desplazar una descripción larga y Leer menos para recogerla.
@@ -135,7 +135,7 @@ El progreso se intercambia a través de la biblioteca compartida. Si una descarg
 3. Apaga el móvil y sal del alcance del Wi‑Fi. Inicia una actividad y reproduce **Audio largo** con los auriculares o con el altavoz del reloj.
 4. Elige **Probar inicio a 60 s**, escucha otros 20 segundos y pausa. Sal del reproductor y vuelve a abrir el proveedor. Compara los segundos mostrados junto a **Audio largo** con la posición que indicaba el reproductor. Abre el audio otra vez y comprueba dónde empieza.
 5. Deja terminar **Audio corto** y comprueba si aparece **Escuchado**. Reinicia el reloj y comprueba que el archivo y el estado siguen disponibles.
-6. Desde la beta 0.3.10, el reloj reintenta una vez la descarga del episodio ante un fallo temporal o un archivo incompleto. Si vuelve a fallar, anota el texto y el código de Garmin. Al volver a pulsar **Sincronizar**, el reloj reutiliza los audios que ya descargó.
+6. Desde la beta 0.3.10, el reloj reintenta una vez la descarga del episodio ante un fallo temporal o un archivo incompleto. Desde 0.4.1, si Garmin indica que no puede procesar el archivo, la descarga se detiene sin repetirla. Si vuelve a fallar, anota el texto y el código de Garmin. Al volver a pulsar **Sincronizar**, el reloj reutiliza los audios que ya descargó.
 
 La red, el reproductor nativo y los eventos de pausa y final deben verificarse en el reloj. El inicio a 60 segundos aproxima una posición futura importada desde Android. El intercambio de estado con Android y la web se construirá después de medir ese comportamiento.
 

@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Garmin 0.4.1 (en pruebas). Al reabrir el reproductor tras sincronizar, localiza el capítulo por identificador aunque cambie de posición. Comprueba los metadatos del audio antes de reutilizarlo y conserva la copia anterior hasta validar y guardar el reemplazo.
+
 Android Native 0.1.2 es una versión de prueba independiente. Incluye biblioteca y búsqueda, novedades, listas con gestos, descargas, historial, reproductor, ajustes, widgets, ventana flotante y sincronización. En el primer inicio se puede importar una biblioteca JSON. Total Podcast 0.46.1 y Native 0.1.2 permiten escuchar las descargas de la otra edición en el mismo móvil. El asistente temporal de Native combina la biblioteca, importa ajustes y estadísticas y guarda sus propias copias de los audios. Comprueba los vínculos de sincronización y Garmin. El JSON normal sigue sin incluir credenciales. El minirreproductor separa la portada, la pausa y Biblioteca. Historial y Estadísticas pasan a filas separadas si falta espacio. Sincronización permite copiar el código privado sin espacios al crear una biblioteca o al volver a mostrarlo. Al reordenar una playlist, las tarjetas dejan hueco y la cabecera anticipa la posición. Se actualiza la cola de reproducción y al retomar desde la barra se prefiere la última lista utilizada que contenga el episodio, seguida de Global.
 
 Web v69. El minirreproductor muestra solo portada, retroceso, reproducción o pausa y avance. El navegador decide el marco y el tamaño mínimo.

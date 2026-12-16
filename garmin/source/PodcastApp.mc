@@ -39,20 +39,62 @@ function visiblePairCode() as String or Null {
     return code.substring(0, 5) + " " + code.substring(5, 10);
 }
 
-function cachedReference(id as String) as Media.ContentRef or Null {
+// Enumerate once per menu. A media database in transition must not prevent
+// opening Settings or the download report.
+function audioCache() as Dictionary {
+    var cache = {};
+    try {
+        var refs = Media.getContentRefIter({ :contentType => Media.CONTENT_TYPE_AUDIO });
+        var ref = refs.next();
+        while (ref != null) {
+            var key = ref.getId();
+            if (cache.hasKey(key)) { return { :unavailable => true }; }
+            cache[key] = ref;
+            ref = refs.next();
+        }
+    } catch (error) { return { :unavailable => true }; }
+    return cache;
+}
+
+function cacheLookup(cache as Dictionary, id as String) as Media.ContentRef or Null {
     var saved = savedEpisode(id);
-    if (saved == null || saved["cacheId"] == null) {
+    if (saved == null || saved["cacheId"] == null) { return null; }
+    return cache[saved["cacheId"]] as Media.ContentRef or Null;
+}
+
+function cachedReference(id as String) as Media.ContentRef or Null {
+    return cacheLookup(audioCache(), id);
+}
+
+function showArtwork(id as String or Null) as Void {
+    try {
+        var image = id == null ? null : Storage.getValue("art-" + id);
+        if (image instanceof WatchUi.BitmapResource || image instanceof Graphics.BitmapReference) { Media.setAlbumArt(image); }
+        else { Media.setAlbumArt(null); }
+    } catch (error) { /* Artwork is optional. */ }
+}
+
+// Garmin can restore the parameters of an earlier playback session after
+// a sync. Resolve a stable episode id, never blindly reuse the old offset.
+function resolveEpisode(lists as Array, args as Object or Null, last as Object or Null) as Dictionary or Null {
+    if (!(args instanceof Dictionary)) { return null; }
+    var wanted = last instanceof String ? last : args["id"];
+    if (wanted instanceof String) {
+        for (var n = 0; n < lists.size(); n += 1) {
+            var row = lists[n];
+            if (!(row instanceof Dictionary) || !(row["ids"] instanceof Array)) { continue; }
+            var found = row["ids"].indexOf(wanted);
+            if (found >= 0) { return { "list" => n, "index" => found, "id" => wanted }; }
+        }
         return null;
     }
-    var refs = Media.getContentRefIter({ :contentType => Media.CONTENT_TYPE_AUDIO });
-    var ref = refs.next();
-    while (ref != null) {
-        if (ref.getId().equals(saved["cacheId"])) {
-            return ref;
-        }
-        ref = refs.next();
-    }
-    return null;
+    var list = args["list"];
+    var index = args["index"];
+    if (!(list instanceof Number) || list < 0 || list >= lists.size() ||
+        !(index instanceof Number) || index < 0 || !(lists[list] instanceof Dictionary)) { return null; }
+    var ids = lists[list]["ids"];
+    if (!(ids instanceof Array) || index >= ids.size() || !(ids[index] instanceof String)) { return null; }
+    return { "list" => list, "index" => index, "id" => ids[index] };
 }
 
 function beginLink() as Void {
@@ -157,23 +199,30 @@ class PodcastApp extends Application.AudioContentProviderApp {
     function getSyncDelegate() as Communications.SyncDelegate or Null { return new PodcastSync(); }
 
     function getContentDelegate(args as Application.PersistableType) as Media.ContentDelegate {
-        var selection = args as Dictionary;
-        var list = storedArray("watch-lists")[selection["list"]];
-        var image = Storage.getValue("art-" + list["ids"][selection["index"]]);
-        if (image instanceof WatchUi.BitmapResource || image instanceof Graphics.BitmapReference) { Media.setAlbumArt(image); }
-        else { Media.setAlbumArt(null); }
-        return new PodcastPlayback(list["ids"], selection["index"]);
+        var lists = storedArray("watch-lists");
+        var selection = resolveEpisode(lists, args, Storage.getValue("last-episode-id"));
+        var cache = audioCache();
+        if (selection == null || cacheLookup(cache, selection["id"]) == null) {
+            selection = resumeSelection(cache);
+        }
+        if (selection == null) {
+            showArtwork(null);
+            return new PodcastPlayback([], 0);
+        }
+        showArtwork(selection["id"]);
+        return new PodcastPlayback(lists[selection["list"]]["ids"], selection["index"]);
     }
 }
 
-function resumeSelection() as Dictionary or Null {
+function resumeSelection(cache as Dictionary) as Dictionary or Null {
     var lists = storedArray("watch-lists");
     var lastId = Storage.getValue("last-episode-id");
     var fallback = null;
     for (var listIndex = 0; listIndex < lists.size(); listIndex += 1) {
+        if (!(lists[listIndex] instanceof Dictionary) || !(lists[listIndex]["ids"] instanceof Array)) { continue; }
         var ids = lists[listIndex]["ids"] as Array;
         for (var index = 0; index < ids.size(); index += 1) {
-            if (savedEpisode(ids[index]) == null || cachedReference(ids[index]) == null) { continue; }
+            if (!(ids[index] instanceof String) || cacheLookup(cache, ids[index]) == null) { continue; }
             var selection = { "list" => listIndex, "index" => index, "id" => ids[index] };
             if (lastId instanceof String && lastId.equals(ids[index])) { return selection; }
             if (fallback == null) { fallback = selection; }
@@ -184,7 +233,9 @@ function resumeSelection() as Dictionary or Null {
 
 function getPlaylistsMenu() as WatchUi.Menu2 {
     var menu = new WatchUi.Menu2({ :title => "Playlists" });
-    var selection = resumeSelection();
+    var cache = audioCache();
+    var selection = resumeSelection(cache);
+    if (cache.hasKey(:unavailable)) { menu.addItem(new WatchUi.MenuItem("Audio no disponible", "Consulta Ajustes", :info, {})); }
     if (selection != null) {
         var episode = savedEpisode(selection["id"]);
         menu.addItem(new WatchUi.MenuItem("Continuar", episode == null ? null : episode["title"], :resume, {}));
@@ -196,10 +247,11 @@ function getPlaylistsMenu() as WatchUi.Menu2 {
     }
     for (var index = 0; index < lists.size(); index += 1) {
         var list = lists[index];
+        if (!(list instanceof Dictionary) || !(list["ids"] instanceof Array)) { continue; }
         var ids = list["ids"] as Array;
         var ready = 0;
         for (var itemIndex = 0; itemIndex < ids.size(); itemIndex += 1) {
-            if (cachedReference(ids[itemIndex]) != null) { ready += 1; }
+            if (ids[itemIndex] instanceof String && cacheLookup(cache, ids[itemIndex]) != null) { ready += 1; }
         }
         menu.addItem(new WatchUi.MenuItem(list["name"], ready + "/" + ids.size() + " descargados", index, {}));
     }
@@ -250,10 +302,10 @@ class PlaylistMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
         if (id == :resume) {
-            var selection = resumeSelection();
+            var selection = resumeSelection(audioCache());
             if (selection != null) {
                 Storage.setValue("last-episode-id", selection["id"]);
-                Media.startPlayback({ "list" => selection["list"], "index" => selection["index"] });
+                Media.startPlayback(selection);
             }
             return;
         }
@@ -263,14 +315,18 @@ class PlaylistMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
         if (id instanceof Number) {
-            var list = storedArray("watch-lists")[id];
+            var lists = storedArray("watch-lists");
+            if (id < 0 || id >= lists.size()) { return; }
+            var list = lists[id];
+            if (!(list instanceof Dictionary) || !(list["ids"] instanceof Array)) { return; }
+            var cache = audioCache();
             var ids = list["ids"] as Array;
             var menu = new WatchUi.Menu2({ :title => list["name"] });
             for (var index = 0; index < ids.size(); index += 1) {
                 var saved = savedEpisode(ids[index]);
                 if (saved != null) {
                     var status = "Pendiente de descarga";
-                    if (cachedReference(ids[index]) != null) {
+                    if (cacheLookup(cache, ids[index]) != null) {
                         status = saved["complete"] ? "Escuchado · repetir" : "Descargado";
                         if (!saved["complete"] && saved["position"] > 0) {
                             status = "Retomar en " + saved["position"] + " s";
@@ -305,17 +361,28 @@ class EpisodeMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item as WatchUi.MenuItem) as Void {
         var index = item.getId();
-        if (index instanceof Number && cachedReference(_ids[index]) != null) {
+        if (index instanceof Number && index >= 0 && index < _ids.size() && cachedReference(_ids[index]) != null) {
             Storage.setValue("last-episode-id", _ids[index]);
-            Media.startPlayback({ "list" => _list, "index" => index });
+            Media.startPlayback({ "list" => _list, "index" => index, "id" => _ids[index] });
         }
     }
+}
+
+function separateAudio(oldId as Object, newId as Object) as Boolean {
+    return !oldId.equals(newId);
+}
+
+function transientAudioError(code as Number) as Boolean {
+    return code == Communications.NETWORK_REQUEST_TIMED_OUT ||
+        code == Communications.REQUEST_CONNECTION_DROPPED ||
+        code == 408 || code == 500 || code == 502 || code == 503 || code == 504;
 }
 
 class PodcastSync extends Communications.SyncDelegate {
     private var _receivedBytes as Number = 0;
     private var _expectedBytes as Number or Null;
     private var _retriedAudio as Boolean = false;
+    private var _replacing as Media.ContentRef or Null;
     private var _key as String or Null;
     private var _index as Number = 0;
     private var _active as Boolean = false;
@@ -497,12 +564,14 @@ class PodcastSync extends Communications.SyncDelegate {
 
     private function pruneCache(keepIds as Array) as Void {
         var known = storedArray("watch-cache-ids");
+        var cache = audioCache();
+        if (cache.hasKey(:unavailable)) { return; }
         var retained = [];
         for (var index = 0; index < known.size(); index += 1) {
             var id = known[index];
             if (keepIds.indexOf(id) != -1) { retained.add(id); continue; }
             try {
-                var ref = cachedReference(id);
+                var ref = cacheLookup(cache, id);
                 if (ref != null) { Media.deleteCachedItem(ref); }
                 Storage.deleteValue("episode-" + id);
                 Storage.deleteValue("art-" + id);
@@ -512,17 +581,24 @@ class PodcastSync extends Communications.SyncDelegate {
     }
 
     private function downloadNext() as Void {
+        _replacing = null;
+        var cache = audioCache();
+        if (cache.hasKey(:unavailable)) { finish("Biblioteca de audio ocupada"); return; }
         while (_index < _episodes.size()) {
             var id = _episodes[_index]["id"];
             var saved = savedEpisode(id);
-            var ref = cachedReference(id);
+            var ref = cacheLookup(cache, id);
             if (ref == null) { break; }
-            // Replace cached copies from older versions once, keeping the listening bookmark.
+            // Keep the old audio until the new reference has been opened and saved.
             if (saved == null || saved["downloadVersion"] != 1) {
-                try { Media.deleteCachedItem(ref); } catch (error) {
-                    finish("No se pudo renovar el audio " + (_index + 1));
-                    return;
-                }
+                _replacing = ref;
+                break;
+            }
+            try {
+                Media.getCachedContentObj(ref).getMetadata();
+            } catch (error) {
+                _replacing = ref;
+                recordItem("Renovando audio");
                 break;
             }
             recordItem("Ya disponible");
@@ -648,13 +724,20 @@ class PodcastSync extends Communications.SyncDelegate {
         }
     }
 
+    private function discardNew(ref as Media.ContentRef) as Void {
+        if (_replacing == null || separateAudio(_replacing.getId(), ref.getId())) {
+            Media.deleteCachedItem(ref);
+        }
+    }
+
     function onDownloaded(code as Number, body as Communications.ContentType or Null) as Void {
         if (!_active) { return; }
         if (code != 200 || !(body instanceof Media.ContentRef)) {
-            var retryable = code == Communications.NETWORK_REQUEST_TIMED_OUT ||
-                code == Communications.REQUEST_CONNECTION_DROPPED ||
-                code == Communications.UNABLE_TO_PROCESS_MEDIA ||
-                code == 408 || code == 500 || code == 502 || code == 503 || code == 504;
+            if (code == Communications.UNABLE_TO_PROCESS_MEDIA) {
+                finish("Audio ilegible " + (_index + 1) + " · " + code);
+                return;
+            }
+            var retryable = transientAudioError(code);
             if (retryable && !_retriedAudio) {
                 _retriedAudio = true;
                 requestAudio();
@@ -664,7 +747,7 @@ class PodcastSync extends Communications.SyncDelegate {
             return;
         }
         if (_expectedBytes != null && _receivedBytes < _expectedBytes) {
-            try { Media.deleteCachedItem(body); } catch (error) {
+            try { discardNew(body); } catch (error) {
                 finish("No se pudo retirar el audio incompleto " + (_index + 1));
                 return;
             }
@@ -677,13 +760,19 @@ class PodcastSync extends Communications.SyncDelegate {
             return;
         }
         try {
-            Media.getCachedContentObj(body);
+            Media.getCachedContentObj(body).getMetadata();
         } catch (error) {
-            try { Media.deleteCachedItem(body); } catch (failure) {}
+            try { discardNew(body); } catch (failure) {}
             finish("El reloj no pudo abrir el audio " + (_index + 1));
             return;
         }
         saveDownloaded(_episodes[_index], body);
+        if (_replacing != null) {
+            try {
+                if (separateAudio(_replacing.getId(), body.getId())) { Media.deleteCachedItem(_replacing); }
+            } catch (error) { /* A busy old reference must not interrupt playback. */ }
+            _replacing = null;
+        }
         _newCount += 1;
         recordItem((_retriedAudio ? "Listo tras reintento" : "Descargado") + (_receivedBytes > 0 ? " · " + (_receivedBytes / 1048576) + " MB" : ""));
         _index += 1;
@@ -708,7 +797,13 @@ class PodcastPlayback extends Media.ContentDelegate {
         _index = index;
     }
 
-    function getContentIterator() as Media.ContentIterator or Null { return new EpisodeIterator(_ids, _index); }
+    function getContentIterator() as Media.ContentIterator or Null {
+        if (_ids.size() == 0) { return null; }
+        var iterator = new EpisodeIterator(_ids, _index);
+        // Garmin can restore a session just as its audio cache changes.
+        if (!iterator.prepare()) { return null; }
+        return iterator;
+    }
 
     function onSong(cacheId as Object, event as Media.SongEvent, position as Number or Media.PlaybackPosition) as Void {
         if (event != Media.SONG_EVENT_PAUSE && event != Media.SONG_EVENT_STOP &&
@@ -717,9 +812,7 @@ class PodcastPlayback extends Media.ContentDelegate {
             var id = _ids[index];
             var saved = savedEpisode(id);
             if (saved == null || !cacheId.equals(saved["cacheId"])) { continue; }
-            var image = Storage.getValue("art-" + id);
-            if (image instanceof WatchUi.BitmapResource || image instanceof Graphics.BitmapReference) { Media.setAlbumArt(image); }
-            else { Media.setAlbumArt(null); }
+            if (index != _index) { showArtwork(id); _index = index; }
             Storage.setValue("last-episode-id", id);
             if (event == Media.SONG_EVENT_COMPLETE) {
                 saved["complete"] = true;
@@ -759,17 +852,31 @@ class EpisodeIterator extends Media.ContentIterator {
         _index = index;
     }
 
-    function get() as Media.Content or Null { return episodeAt(_index); }
+    private var _initial as Media.Content or Null;
+
+    function prepare() as Boolean {
+        _initial = episodeAt(_index);
+        return _initial != null;
+    }
+
+    function get() as Media.Content or Null {
+        if (_initial != null) {
+            var content = _initial;
+            _initial = null;
+            return content;
+        }
+        return episodeAt(_index);
+    }
     function peekNext() as Media.Content or Null { return episodeAt(_index + 1); }
     function peekPrevious() as Media.Content or Null { return episodeAt(_index - 1); }
 
     function next() as Media.Content or Null {
-        if (_index < _ids.size() - 1) { _index += 1; return get(); }
+        if (_index < _ids.size() - 1) { _initial = null; _index += 1; return get(); }
         return null;
     }
 
     function previous() as Media.Content or Null {
-        if (_index > 0) { _index -= 1; return get(); }
+        if (_index > 0) { _initial = null; _index -= 1; return get(); }
         return null;
     }
 
@@ -793,6 +900,7 @@ class EpisodeIterator extends Media.ContentIterator {
     private function episodeAt(index as Number) as Media.Content or Null {
         if (index < 0 || index >= _ids.size()) { return null; }
         var id = _ids[index];
+        if (!(id instanceof String)) { return null; }
         var ref = cachedReference(id);
         var saved = savedEpisode(id);
         if (ref == null || saved == null) { return null; }
@@ -801,8 +909,13 @@ class EpisodeIterator extends Media.ContentIterator {
             var metadata = content.getMetadata();
             metadata.title = saved["title"];
             metadata.artist = saved["podcast"];
-            if (!saved["complete"] && saved["position"] > 0) {
-                return new Media.ActiveContent(ref, metadata, saved["position"]);
+            if (!saved["complete"] && saved["position"] instanceof Number && saved["position"] > 0) {
+                try {
+                    return new Media.ActiveContent(ref, metadata, saved["position"]);
+                } catch (seekError) {
+                    // A replacement file may reject the previous offset. Start at zero.
+                    System.println("Total Podcast: posicion no disponible");
+                }
             }
             content.setMetadata(metadata);
             return content;
