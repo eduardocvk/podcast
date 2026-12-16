@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Web v69. El minirreproductor muestra solo portada, retroceso, reproducción o pausa y avance. El navegador decide el marco y el tamaño mínimo.
+
 Web v68. Minirreproductor flotante en navegadores compatibles, con carátula, saltos de 30 segundos, pausa y tiempo restante. Descripción plegable y desplazamiento independiente del contenido central en escritorio.
 
 Android 0.46.0 y web. Descargas con filtros, orden, progreso, pausa, reintento y limpieza selectiva. Android reinicia desde cero al reanudar. Navegación compartida con Biblioteca, Novedades, Playlists y Configuración. El reproductor lateral web permite retomar la última escucha pendiente.

@@ -3020,14 +3020,14 @@ function setupFloatingPlayer(panel, audio) {
     }
     let mini;
     try {
-      mini = await pip.requestWindow({ width: 252, height: 74 });
+      mini = await pip.requestWindow({ width: 184, height: 48, disallowReturnToOpener: true });
     } catch {
       throw new Error('El navegador no ha podido abrir el minirreproductor flotante.');
     }
     if (panel.hidden) { mini.close(); return; }
     const doc = mini.document;
     try {
-      const response = await fetch(new URL('./floating.css?v=1', import.meta.url));
+      const response = await fetch(new URL('./floating.css?v=2', import.meta.url));
       if (!response.ok) throw new Error();
       const css = await response.text();
       if (mini.closed || panel.hidden) { mini.close(); return; }
@@ -3045,8 +3045,7 @@ function setupFloatingPlayer(panel, audio) {
         <button id="previous" aria-label="Retroceder 30 segundos"><svg viewBox="0 0 24 24"><path d="M12 5 3 12l9 7zM22 5l-9 7 9 7z"/></svg></button>
         <button id="toggle"><svg viewBox="0 0 24 24"><path/></svg></button>
         <button id="next" aria-label="Avanzar 30 segundos"></button>
-      </main>
-      <footer><progress aria-label="Progreso"></progress><span></span></footer>`;
+      </main>`;
     const get = id => doc.getElementById(id);
     get('next').append(get('previous').firstElementChild.cloneNode(true));
     get('previous').onclick = () => $('player-back').click();
@@ -3054,8 +3053,6 @@ function setupFloatingPlayer(panel, audio) {
     get('toggle').onclick = toggleAudio;
     get('return').onclick = () => window.focus();
     const art = doc.querySelector('img');
-    const bar = doc.querySelector('progress');
-    const time = doc.querySelector('footer span');
     const cover = $('player-cover');
     function details() {
       if (panel.hidden) { mini.close(); return; }
@@ -3068,19 +3065,12 @@ function setupFloatingPlayer(panel, audio) {
     function sync() {
       get('toggle').setAttribute('aria-label', audio.paused ? 'Reproducir' : 'Pausar');
       get('toggle').querySelector('path').setAttribute('d', audio.paused ? 'M6 3v18l15-9z' : 'M6 4h3v16H6zM15 4h3v16h-3z');
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        bar.value = audio.currentTime / audio.duration;
-        time.textContent = '−' + durationLabel(Math.max(0, audio.duration - audio.currentTime));
-      } else {
-        bar.removeAttribute('value');
-        time.textContent = '—';
-      }
     }
     const observer = new MutationObserver(details);
     observer.observe(panel, { attributes:true, attributeFilter:['hidden','data-episode-key'] });
     observer.observe(cover, { attributes:true, attributeFilter:['src','hidden'] });
     observer.observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
-    const events = ['play','pause','timeupdate','durationchange','emptied'];
+    const events = ['play','pause','emptied'];
     for (const event of events) audio.addEventListener(event, sync);
     mini.addEventListener('pagehide', () => {
       observer.disconnect();

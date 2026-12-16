@@ -12,7 +12,7 @@ En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Andro
 
 ## Android 0.46.0 y Garmin 0.4.0
 
-- En el ordenador, empieza a reproducir y pulsa el icono de ventana junto a la X si el navegador admite Document Picture-in-Picture. Arrastra la ventana por la barra superior y deja abierta la pestaña original. Cerrar la ventana flotante conserva el audio.
+- En el ordenador, empieza a reproducir y pulsa el icono de ventana junto a la X si el navegador admite Document Picture-in-Picture. La portada permite volver a la pestaña. El navegador controla el tamaño mínimo y la barra superior. Arrastra la ventana por esa barra y deja abierta la pestaña original. Cerrar la ventana flotante conserva el audio.
 - La columna central tiene desplazamiento propio. En el reproductor lateral pulsa Leer más para desplazar una descripción larga y Leer menos para recogerla.
 
 - Descargas permite filtrar, ordenar y liberar espacio sin quitar los episodios de las playlists. En Android, una descarga pausada vuelve a empezar al reanudarla. En la web, mantén la pestaña abierta durante la pausa. El total de tiempo aparece cuando se conocen todas las duraciones.

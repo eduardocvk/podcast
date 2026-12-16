@@ -1,5 +1,7 @@
 # Continuar Podcast desde otro equipo
 
+Web v69 y floating.css v2. Minirreproductor de escritorio con tamaño solicitado de 184 × 48 px y sin pie. Comprobados los controles en Chrome sin interfaz y el contenido a 164 × 42, 184 × 48 y 240 × 100. El tamaño exterior y el marco dependen del navegador. Se publica desde main:/docs.
+
 Web v68, catalog.css v3 y floating.css v1. Publicación desde main:/docs. Pruebas con node --test tests/*.test.mjs y Chrome sin interfaz. Ventana nativa con audio de prueba, cambios de pestaña, pausa, saltos y cierre. Verificado el desplazamiento independiente de la lista y la descripción entre 960 × 580 y 1920 × 1080. Pendiente comprobar tamaño y colocación de la ventana en el escritorio real. El APK sigue en 0.46.0.
 
 Android 0.46.0 (63), app v67, catalog.css v2, player v21, downloads v7 y browser-downloads v2. Implementada la maqueta de Descargas y el diseño de escritorio desde 960 px. Compilar con android/build.ps1 y publicar desde main:/docs. Pruebas con node --test tests/*.test.mjs y Chrome a 320, 390, 412, 760, 960 y 1280 px. Puente de descargas simulado y prueba web con IndexedDB, audio de prueba, saltos y eliminación conservando la playlist. Pendiente comprobar DownloadManager y la reanudación desde cero en Android físico.
