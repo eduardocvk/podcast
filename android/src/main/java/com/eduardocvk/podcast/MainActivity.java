@@ -36,6 +36,7 @@ import java.util.Collections;
 
 public final class MainActivity extends Activity {
     private static final String APP_HOST = "podcast.local";
+    private static final int ALLOW_FLOATING = 25;
     private static final int PICK_LIBRARY = 21;
     private static final int EXPORT_LIBRARY = 22;
     private static final int PICK_AUDIO = 23;
@@ -149,7 +150,29 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private void openFloating() {
+        if (isFinishing() || isDestroyed()) return;
+        if (android.provider.Settings.canDrawOverlays(this)) {
+            PlaybackService.showFloating(this);
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Minirreproductor flotante")
+                .setMessage("Para ver la barra sobre Maps y otras aplicaciones, activa Mostrar sobre otras aplicaciones para "
+                        + getString(R.string.app_name) + " y vuelve aquí. Puedes moverla arrastrando y cerrarla con la ×.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Abrir ajustes", (dialog, which) -> {
+                    Intent settings = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName()));
+                    try { startActivityForResult(settings, ALLOW_FLOATING); }
+                    catch (ActivityNotFoundException | SecurityException unavailable) {
+                        Toast.makeText(this, "No se puede abrir ese ajuste. Usa los controles de la notificación.", Toast.LENGTH_LONG).show();
+                    }
+                }).show();
+    }
+
     private final class LibraryNavigation {
+        @JavascriptInterface public void miniPlayer() { runOnUiThread(MainActivity.this::openFloating); }
         @JavascriptInterface public void setDetailOpen(boolean active) {
             runOnUiThread(() -> updatePodcastBack(active));
         }
@@ -374,6 +397,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request, result, intent);
+        if (request == ALLOW_FLOATING) {
+            if (android.provider.Settings.canDrawOverlays(this)) PlaybackService.showFloating(this);
+            else Toast.makeText(this, "Barra desactivada. Puedes usar los controles de la notificación.", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (request == PICK_AUDIO || request == PICK_AUDIO_FOLDER) {
             String listId = pendingAudioList;
             pendingAudioList = null;

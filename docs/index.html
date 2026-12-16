@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https:; img-src 'self' https:; media-src 'self' https: blob:; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <title>Total Podcast · Biblioteca</title>
   <link rel="icon" type="image/svg+xml" href="./total-podcast.svg">
-  <link rel="stylesheet" href="./style.css?v=47">
-  <script type="module" src="./app.js?v=59"></script>
+  <link rel="stylesheet" href="./style.css?v=48">
+  <script type="module" src="./app.js?v=60"></script>
 </head>
 <body>
   <header class="top"><div class="wrap top-content">
@@ -40,6 +40,9 @@
     </main>
   </div>
   <aside id="player" aria-label="Reproductor" class="player" hidden><div class="wrap player-content">
+    <button id="player-floating" type="button" aria-label="Abrir minirreproductor flotante" title="Minirreproductor flotante" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor"/></svg>
+    </button>
     <button id="player-handle" type="button" aria-expanded="false" aria-label="Ampliar reproductor" title="Ampliar reproductor"></button>
     <div class="player-heading">
       <div id="player-pages">

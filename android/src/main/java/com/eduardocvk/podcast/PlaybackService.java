@@ -57,6 +57,7 @@ public final class PlaybackService extends Service {
     private AudioManager audio;
     private AudioFocusRequest focus;
     private MediaSession session;
+    private FloatingPlayer floating;
     private NotificationManager notices;
     private long loadStarted;
     private EpisodePlayer player;
@@ -149,6 +150,19 @@ public final class PlaybackService extends Service {
         PlaybackService service = instance;
         if (service != null && service.episode != null && address.equals(service.episode.optString("artwork"))) {
             service.publishMetadata();
+        }
+    }
+
+    static void showFloating(Context context) {
+        PlaybackService service = instance;
+        if (service == null || service.closing || service.episode == null) {
+            android.widget.Toast.makeText(context, "Abre primero un episodio.", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (service.floating == null) service.floating = FloatingPlayer.create(service);
+        if (service.floating.show()) {
+            service.publishMetadata();
+            service.floating.playing(service.phase == PlaybackState.STATE_PLAYING || service.wantsPlay);
         }
     }
 
@@ -303,6 +317,7 @@ public final class PlaybackService extends Service {
                 .putString(MediaMetadata.METADATA_KEY_ALBUM, episode.optString("podcast"))
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, duration);
         Bitmap artwork = WidgetArtwork.get(this, episode.optString("artwork"));
+        if (floating != null) floating.artwork(artwork, episode.optString("title"));
         if (artwork != null) {
             metadata.putBitmap(MediaMetadata.METADATA_KEY_ART, artwork)
                     .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
@@ -658,6 +673,7 @@ public final class PlaybackService extends Service {
     }
 
     private void publish() {
+        if (floating != null) floating.playing(phase == PlaybackState.STATE_PLAYING || wantsPlay);
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE |
                 PlaybackState.ACTION_STOP | PlaybackState.ACTION_REWIND | PlaybackState.ACTION_FAST_FORWARD;
         if (duration > 0) actions |= PlaybackState.ACTION_SEEK_TO;
@@ -716,6 +732,7 @@ public final class PlaybackService extends Service {
     }
 
     @Override public void onDestroy() {
+        if (floating != null) floating.dismiss();
         remember(false);
         timer.removeCallbacksAndMessages(null);
         clearPlayer();

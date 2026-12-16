@@ -2316,6 +2316,10 @@ $('player-speed-up').onclick = () => stepSpeed(1);
 displaySpeed();
 const playerPanel = $('player');
 const playerHandle = $('player-handle');
+if (typeof window.PodcastNavigation?.miniPlayer === 'function') {
+  $('player-floating').hidden = false;
+  $('player-floating').onclick = () => window.PodcastNavigation.miniPlayer();
+}
 const reducePlayerMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let playerAnimation;
 let playerGesture;

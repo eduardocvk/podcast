@@ -10,7 +10,11 @@ Variante experimental de Android con icono morado y datos independientes. Para p
 
 En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Android MediaPlayer (referencia). La selección se aplica al abrir otro episodio. Repite la misma serie con ambos motores y compara las medianas de cada categoría, fallos y reintentos. El reloj comienza al preparar el episodio y termina al primer avance de posición observado cada 25 ms. La medición excluye el inicio de la aplicación y la latencia de salida. Se conservan en local hasta 60 resultados sin nombres ni enlaces.
 
-## Android 0.40.0 y Garmin 0.4.0
+## Android 0.41.1 y Garmin 0.4.0
+
+- Abre un episodio, amplía el reproductor y toca el icono de ventana de arriba a la derecha. Solo para esta función se necesita **Mostrar sobre otras aplicaciones**. Si Android abre el listado de aplicaciones, selecciona Total Podcast, activa el acceso y vuelve a la app. Sin ese acceso siguen disponibles la notificación multimedia y los widgets.
+- Arrastra el óvalo a una zona libre de la pantalla. Los botones saltan 30 segundos, pausan o reanudan. Toca la portada para volver a la app y retirar la barra o mantenla pulsada para alternar entre el óvalo completo y la portada con reproducción. La × del óvalo completo cierra solo la barra. La posición y el tamaño se recuerdan. La barra se activa manualmente en el teléfono y no necesita acceso a la ubicación ni a Maps.
+
 
 - En Android con barra inferior, toca la portada circular o desliza el óvalo hacia arriba para ampliar el reproductor. El botón contiguo pausa o reanuda el episodio. Si no hay episodio cargado, se muestran únicamente las secciones.
 

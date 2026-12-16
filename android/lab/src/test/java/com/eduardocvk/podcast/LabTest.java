@@ -23,6 +23,47 @@ public class LabTest {
         public void failed(EpisodePlayer source, boolean retryable) { fail(); }
     };
 
+    @Test public void overlayRequiresConsentAndCanBeMovedResizedAndClosed() {
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
+        FloatingPlayer view = FloatingPlayer.create(context);
+        assertFalse(view.show());
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+        try {
+            assertTrue(view.show());
+            assertTrue(view.show());
+            android.view.WindowManager.LayoutParams window = (android.view.WindowManager.LayoutParams) view.getLayoutParams();
+            assertEquals(android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, window.type);
+            assertTrue((window.flags & android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
+            int width = view.getMeasuredWidth();
+            int height = view.getMeasuredHeight();
+            view.layout(0, 0, width, height);
+            view.playing(true);
+            assertEquals("Pausar", view.getChildAt(2).getContentDescription());
+            view.playing(false);
+            assertEquals("Reproducir", view.getChildAt(2).getContentDescription());
+            int[] taps = {0};
+            view.getChildAt(2).setOnClickListener(v -> taps[0]++);
+            for (int action : new int[]{0, 2, 1}) {
+                android.view.MotionEvent event = android.view.MotionEvent.obtain(0, 10, action,
+                        width / 2f, action == 0 ? height / 2f : -5000, 0);
+                view.dispatchTouchEvent(event);
+                event.recycle();
+            }
+            assertEquals(0, taps[0]);
+            assertEquals(0, window.y);
+            assertTrue(view.getChildAt(0).performLongClick());
+            assertTrue(view.getMeasuredWidth() < width / 2);
+            assertEquals(android.view.View.GONE, view.getChildAt(1).getVisibility());
+            assertTrue(view.getChildAt(0).performLongClick());
+            assertEquals(width, view.getMeasuredWidth());
+            view.getChildAt(4).performClick();
+            assertNull(view.getParent());
+        } finally {
+            view.dismiss();
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
+        }
+    }
+
     @Test public void switchDiscardsWrongPreloadAndKeepsBridge() throws Exception {
         assertTrue(bridge.useExo());
         assertTrue(bridge.getClass().getMethod("state").isAnnotationPresent(JavascriptInterface.class));

@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Android 0.41.1. Minirreproductor opcional sobre otras aplicaciones del teléfono. Óvalo móvil de 212 × 48 dp o 88 × 48 dp, con portada, reproducción, pausa, flechas sin cifra para saltos de 30 segundos y cierre independiente en modo completo. Pendiente comprobar sobre Maps en el teléfono.
+
 Android Lab 0.40.0-lab.1. Comparador local Media3 ExoPlayer / MediaPlayer en Configuración. Tiempos de arranque separados por origen, precarga, reintentos y fallos. Pendiente comparar la experiencia real y la estabilidad con pantalla apagada y Bluetooth antes de adoptar otro motor.
 
 Android 0.40.0. Barra flotante con portada circular y reproducción o pausa a la izquierda de las cinco secciones en pantallas de hasta 720 px CSS. Los saltos y la velocidad siguen disponibles en el reproductor ampliado.
