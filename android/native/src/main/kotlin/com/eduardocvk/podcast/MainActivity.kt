@@ -40,6 +40,25 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
+// Collection widgets share a single pending-intent template. Keep the play
+// button independent from navigation without opening a second player window.
+class WidgetRowActivity: android.app.Activity() {
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
+        try {
+            if(intent.getBooleanExtra("play_only",false)) {
+                WidgetActions().onReceive(this,intent)
+            } else {
+                val list=intent.getStringExtra("playlist_id") ?: return
+                val key=intent.getStringExtra("episode_key") ?: return
+                startActivity(Intent(this,MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("widget_playlist",list).putExtra("widget_episode",key))
+            }
+        } finally { finish() }
+    }
+}
+
 class MainActivity: FragmentActivity() {
     private val store by lazy { Store.get(this) }
     private var target by mutableStateOf<Intent?>(null)
@@ -84,6 +103,24 @@ internal class Ui(val s:Store) {
     var floating:()->Unit={}
     fun go(dest:Page) {
         page=dest; feed=null; preview=null; chosen=emptySet(); expanded=""; modal=null
+    }
+    fun openPlaylist(key:String?,source:String?) {
+        val lists=s.library.lists
+        val origin=lists.find { it.id==source }
+        listId=(origin ?: key?.let { s.library.resumeList(it,s.prefs.getString("lastList",null)) }
+            ?: lists.first { it.global }).id
+        full=false
+        go(Page.Lists)
+    }
+    fun openWidget(list:String?,key:String?) {
+        openPlaylist(key,list)
+        if(key==null) return
+        if(s.now.episode?.key!=key) {
+            val source=s.library.lists.find { it.id==listId } ?: return
+            val episode=source.entries.find { it.key==key } ?: return
+            s.play(source.entries,episode,source.id)
+        }
+        full=true
     }
     fun show(name:String,body:@Composable ()->Unit) { subtitle=name; modal=body }
     fun confirm(name:String,question:String,action:()->Unit)=show(name) {
@@ -307,14 +344,11 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
     LaunchedEffect(s.ready,target) {
         if(s.ready && target!=null) {
             s.poll()
-            u.listId=target.getStringExtra("widget_playlist") ?: u.listId.ifEmpty { s.library.lists.first { it.global }.id }
             if(target.hasExtra("widget_playlist")) {
-                u.go(Page.Lists)
-                val entry=target.getStringExtra("widget_episode")
-                s.library.lists.find { it.id==u.listId }?.entries?.find { it.key==entry }?.let { u.detail(it) }
+                u.openWidget(target.getStringExtra("widget_playlist"),target.getStringExtra("widget_episode"))
             }
             if(target.action==DailyNews.OPEN) u.go(Page.News)
-            if(target.action==PlayerWidget.OPEN) u.full=s.now.episode!=null
+            if(target.action==PlayerWidget.OPEN) { u.modal=null; u.full=s.now.episode!=null }
             consumed()
         }
     }
@@ -410,7 +444,6 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
 @Composable private fun PlayerScreen() {
     val u=ui
     val s=u.s
-    val c=LocalContext.current
     val now=s.now
     val e=now.episode ?: return
     val pager=rememberPagerState(pageCount={2})
@@ -448,7 +481,11 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
                         Caption("−"+clock((now.length-now.position).toInt()))
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical=10.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-                        Tool(Icons.Rounded.QueueMusic,"Cola") { c.startActivity(Intent(c,WidgetPanelActivity::class.java).setAction(WidgetPanelActivity.QUEUE)) }
+                        Tool(Icons.Rounded.QueueMusic,"Abrir playlist") {
+                            val session=PlaybackService.widgetSession()
+                            val current=session?.widgetQueue()?.getOrNull(session.queueIndex())
+                            u.openPlaylist(e.key,current?.takeIf { it.str("key")==e.key }?.str("playlistId"))
+                        }
                         Tool(Icons.Rounded.FastRewind,"Retroceder 30 segundos",size=44) { s.playback.skip(-30) }
                         Play(e,listOf(e),null,64)
                         Tool(Icons.Rounded.FastForward,"Avanzar 30 segundos",size=44) { s.playback.skip(30) }

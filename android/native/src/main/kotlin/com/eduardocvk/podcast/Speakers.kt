@@ -63,8 +63,8 @@ internal fun groupParams(previous: MediaRouterParams?, sdk: Int): MediaRouterPar
         .setOutputSwitcherEnabled(sdk >= 33).build()
 }
 
-internal fun useRemoteControls(explicit: Boolean, resumed: Boolean, sender: String?, playing: Boolean) =
-    explicit || resumed || sender == "total-podcast-web" || playing
+internal fun useRemoteControls(explicit: Boolean, resumed: Boolean, sender: String?, playing: Boolean, statusKnown: Boolean = true) =
+    !statusKnown || explicit || resumed || sender == "total-podcast-web" || playing
 
 // Keep the normal Cast button for the first connection and for disconnecting.
 // The second button opens Android's output switcher or AndroidX's group dialog.
@@ -92,6 +92,7 @@ internal object Speakers : SessionManagerListener<CastSession> {
         private set
     var ready by mutableStateOf(false)
         private set
+    private lateinit var appContext: Context
     private var starting = false
     private var session: CastSession? = null
     var monitorNext = false
@@ -127,6 +128,7 @@ internal object Speakers : SessionManagerListener<CastSession> {
 
     fun initialize(context: Context) {
         if (starting || ready) return
+        appContext = context.applicationContext
         starting = true
         runCatching {
             CastContext.getSharedInstance(context, executor).addOnCompleteListener { result ->
@@ -152,11 +154,12 @@ internal object Speakers : SessionManagerListener<CastSession> {
         value.addCastListener(deviceListener)
         client.registerCallback(status)
         // Check for a running Web Sender before issuing any LOAD command.
-        client.requestStatus().setResultCallback {
+        client.requestStatus().setResultCallback { result ->
             if (session !== value) return@setResultCallback
             status.onStatusUpdated()
             monitoring = useRemoteControls(monitor,resumed,
-                client.mediaInfo?.customData?.optString("sender"), client.isPlaying || client.isPaused)
+                client.mediaInfo?.customData?.optString("sender"), client.isPlaying || client.isPaused || client.isBuffering, result.status.isSuccess)
+            if (!result.status.isSuccess) Store.get(appContext).message = "No se pudo consultar el altavoz. Solo se ha activado el mando."
             if (!monitoring) PlaybackService.route { item, events -> SpeakerPlayer(client, item, events) }
         }
     }

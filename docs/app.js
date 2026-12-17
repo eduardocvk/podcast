@@ -58,7 +58,7 @@ const sync = createLibrarySync({
 setupPlayerPages();
 
 const webOutput = nativePlayback || location.hostname === 'podcast.local' ? null :
-  await import('./cast.js?v=1').then(module => module.createCastOutput($('player-audio'))).catch(() => null);
+  await import('./cast.js?v=2').then(module => module.createCastOutput($('player-audio'))).catch(() => null);
 const playerAudio = webOutput || $('player-audio');
 const player = nativePlayback
   ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio,

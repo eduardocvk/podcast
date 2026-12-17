@@ -63,13 +63,27 @@ export class CastAudio extends EventTarget {
       this.waiting = false;
       this.tick();
       this.emit('seeked');
+      this.scheduleRate();
     };
     media.seek(request, done, done);
   }
   get seekable() {
     return this.session ? { length: this.duration > 0 ? 1 : 0, start: () => 0, end: () => this.duration } : this.local.seekable;
   }
-  set playbackRate(value) { this.local.playbackRate = value; }
+  set playbackRate(value) {
+    this.local.playbackRate = value;
+    if (this.session && this.remote && !this.finished) this.scheduleRate();
+  }
+  scheduleRate() {
+    clearTimeout(this.rateTimer);
+    if (this.sentRate === (this.local.playbackRate || 1)) return;
+    // The Web Sender sets playbackRate on LOAD. Combine rapid taps into one reload.
+    this.rateTimer = setTimeout(() => {
+      if (!this.remote || this.finished || this.waiting) return;
+      this.tick();
+      this.send(this.at,!this.paused);
+    },450);
+  }
   set defaultPlaybackRate(value) { this.local.defaultPlaybackRate = value; }
   set src(value) { this.local.src = value; }
   hasAttribute(name) { return this.local.hasAttribute(name); }
@@ -109,6 +123,7 @@ export class CastAudio extends EventTarget {
   }
   clearRemote() {
     this.generation++;
+    clearTimeout(this.rateTimer);
     clearInterval(this.interval);
     this.remote?.removeUpdateListener(this.update);
     this.remote = null;
@@ -156,6 +171,8 @@ export class CastAudio extends EventTarget {
     if (image) info.metadata.images = [new sdk.Image(image)];
     if (episode.duration > 0) info.duration = Number(episode.duration);
     const request = new sdk.media.LoadRequest(info);
+    this.sentRate = this.local.playbackRate || 1;
+    request.playbackRate = this.sentRate;
     request.currentTime = position;
     request.autoplay = autoplay;
     this.changed();
@@ -193,6 +210,7 @@ export class CastAudio extends EventTarget {
       this.interval = setInterval(() => this.tick(),1000);
       this.emit('durationchange');
       this.update(true);
+      if (this.remote === media) this.scheduleRate();
     },fail);
   }
 }

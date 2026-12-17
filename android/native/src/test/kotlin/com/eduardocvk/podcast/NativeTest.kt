@@ -116,6 +116,7 @@ class NativeTest {
         assertTrue(useRemoteControls(false,true,null,false))
         assertTrue(useRemoteControls(false,false,"total-podcast-web",false))
         assertTrue(useRemoteControls(false,false,null,true))
+        assertTrue(useRemoteControls(false,false,null,false,statusKnown=false))
         assertFalse(useRemoteControls(false,false,null,false))
     }
     @Test fun speakerGroupUsesSystemPickerOrDynamicDialog() {
@@ -393,6 +394,14 @@ class NativeTest {
         store.prefs.edit().putLong("last",System.currentTimeMillis()).apply()
         val u=Ui(store)
         store.now=Playing(ep,true,2016.0,3120.0,1.2f)
+        u.detail(ep)
+        u.openWidget(list.id,ep.key)
+        assertTrue(u.full && u.modal==null && store.now.playing)
+        u.openPlaylist(ep.key,list.id)
+        assertTrue(!u.full && u.page==Page.Lists && u.listId==list.id)
+        u.full=true
+        u.openWidget(list.id,null)
+        assertTrue(!u.full && u.page==Page.Lists)
         val root=activity.findViewById<ViewGroup>(android.R.id.content)
         val output=File("build/native-preview").apply { mkdirs() }
         activity.setContent { App(store,false,null,u) {} }

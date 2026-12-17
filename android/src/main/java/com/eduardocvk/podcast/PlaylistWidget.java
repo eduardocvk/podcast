@@ -226,7 +226,12 @@ public final class PlaylistWidget extends AppWidgetProvider {
         Intent row = new Intent(context, WidgetActions.class).setAction("play-row").putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .setData(Uri.parse("podcast-widget://row/" + id));
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-        view.setPendingIntentTemplate(R.id.list_items, PendingIntent.getBroadcast(context, id, row, flags));
+        if ("com.eduardocvk.podcast.nativeapp".equals(context.getPackageName())) {
+            row.setClassName(context, "com.eduardocvk.podcast.WidgetRowActivity");
+            view.setPendingIntentTemplate(R.id.list_items, PendingIntent.getActivity(context, id, row, flags));
+        } else {
+            view.setPendingIntentTemplate(R.id.list_items, PendingIntent.getBroadcast(context, id, row, flags));
+        }
         manager.updateAppWidget(id, view);
     }
 }

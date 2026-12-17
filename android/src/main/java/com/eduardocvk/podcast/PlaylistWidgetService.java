@@ -58,7 +58,7 @@ public final class PlaylistWidgetService extends RemoteViewsService {
             WidgetArtwork.bind(context, view, R.id.row_artwork, entry.optString("artwork"));
             Intent fill = new Intent().putExtra("playlist_id", listId).putExtra("episode_key", key);
             view.setOnClickFillInIntent(R.id.row_root, fill);
-            view.setOnClickFillInIntent(R.id.row_play, fill);
+            view.setOnClickFillInIntent(R.id.row_play, new Intent(fill).putExtra("play_only", true));
             return view;
         }
         @Override public RemoteViews getLoadingView() { return null; }

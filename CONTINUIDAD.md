@@ -1,5 +1,9 @@
 # Continuar Podcast desde otro equipo
 
+## 17 de diciembre · Native 0.1.8 (9) y web v72
+
+Desde la raíz, Gradle 8.13 con JDK 21 y SDK 35. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar con la clave externa habitual. Pasaron 24 pruebas Android y 38 de Node. En hardware probar la tarjeta actual en pausa, otra fila y su botón de reproducción, la cabecera y el salto del reproductor a la playlist de origen. Probar también el modo mando al fallar la consulta de estado. En Chrome, Cast v2 envía la velocidad en la carga. Al cambiarla se recarga el medio en la posición actual, conservando la pausa. Pendiente comprobar la respuesta del receptor físico.
+
 ## 17 de diciembre · Native 0.1.7 (8) y web v71
 
 Android Native incorpora MediaTransferReceiver. Conectar primero un Nest con Cast y pulsar el nuevo icono de varios altavoces. Se solicita el selector del sistema desde Android 13 y el diálogo de grupo dinámico de AndroidX como alternativa. Los destinos disponibles dependen del sistema y del receptor. El botón Cast normal sigue disponible para desconectar.

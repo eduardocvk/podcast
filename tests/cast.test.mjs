@@ -91,3 +91,22 @@ test('Si falla la carga, conserva el punto en el ordenador', () => {
   assert.equal(output.session,null);
   assert.equal(errors.length,1);
 });
+
+test('Cast aplica la velocidad al cargar y al cambiarla sin perder la pausa ni el punto', async t => {
+  const { output, sent, media } = fixture();
+  t.after(() => output.disconnect(false));
+  output.playbackRate = 1.2;
+  output.choose();
+  assert.equal(sent[0].request.playbackRate,1.2);
+  sent[0].done(media);
+  media.playerState = 'PAUSED';
+  media.time = 95.25;
+  media.update(true);
+  output.playbackRate = 1.3;
+  output.playbackRate = 1.4;
+  await new Promise(resolve => setTimeout(resolve,550));
+  assert.equal(sent.length,2);
+  assert.equal(sent[1].request.playbackRate,1.4);
+  assert.equal(sent[1].request.currentTime,95.25);
+  assert.equal(sent[1].request.autoplay,false);
+});
