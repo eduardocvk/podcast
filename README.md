@@ -4,7 +4,7 @@ El objetivo es preparar varias listas de podcasts en Android o la web, elegir cu
 
 Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de continuidad](CONTINUIDAD.md) y el [estado de las funciones](FUNCIONES.md).
 
-## Total Podcast Native 0.1.2
+## Total Podcast Native 0.1.3
 
 Variante para probar en paralelo con Total Podcast y Lab. Se identifica por el icono azul y el paquete `com.eduardocvk.podcast.nativeapp`. Las pantallas están en Kotlin y Jetpack Compose, los datos se guardan en SQLite y el audio usa Media3 ExoPlayer. Reutiliza el servicio, los widgets y las integraciones Android. No carga la interfaz de `docs/`.
 
@@ -17,7 +17,7 @@ Si ya tienes Native 0.1.0 o 0.1.1, instala la actualización encima y conserva l
 
 ### Transferencia directa en el mismo móvil
 
-1. Actualiza Total Podcast a 0.46.1 y Native a 0.1.2 sin desinstalar ninguna. Pausa la reproducción, abre Total Podcast y espera a que terminen las descargas. Guarda una copia JSON de ambas bibliotecas. Si hay sincronización, pulsa Sincronizar ahora en la anterior.
+1. Actualiza Total Podcast a 0.46.1 y Native a 0.1.3 sin desinstalar ninguna. Pausa la reproducción, abre Total Podcast y espera a que terminen las descargas. Guarda una copia JSON de ambas bibliotecas. Si hay sincronización, pulsa Sincronizar ahora en la anterior.
 2. En Native abre Configuración → Importar de Total Podcast → Importar desde la otra app. Confirma Exportar en la anterior. La autorización se consume una vez y caduca a los 90 segundos. Los códigos de biblioteca y Garmin viajan internamente entre las dos apps firmadas, sin incluirse en el JSON de biblioteca. Se combinan los datos de escucha y las listas, se importan ajustes y se comprueba la vinculación. Si los vínculos son incompatibles se detiene el proceso.
 3. Mantén Native abierta. Las versiones actualizadas pueden leer los audios terminados de la otra mientras están instaladas. Solo la propietaria borra su copia. La migración además guarda copias independientes en Native y necesita espacio libre. También puedes copiar solo audios desde Descargas. Las copias existentes se conservan. Si se interrumpe el proceso, repítelo y revisa el recuento final.
 4. Comprueba Configuración → Garmin → Actualizar estado, prueba la reproducción sin conexión y revisa las listas y el historial antes de retirar la anterior. No pulses Desvincular Garmin. Los documentos locales añadidos a mano, los permisos de Android, los widgets del escritorio y las asociaciones Bluetooth del sistema requieren revisión en el móvil. Evita programar avisos duplicados en ambas apps.

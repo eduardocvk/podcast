@@ -231,10 +231,10 @@ import kotlin.math.*
     val s=u.s
     val fresh=e.key in s.newKeys
     val h=s.library.progress[e.key]
-    Row(Modifier.fillMaxWidth().clip(round).background(if(fresh)live else soft).clickable { u.detail(e,queue) }.padding(10.dp),
-        horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-        Art(e.art,Modifier.size(58.dp))
-        Column(Modifier.weight(1f)) {
+    Row(Modifier.fillMaxWidth().clip(round).background(if(fresh)live else soft).clickable { u.detail(e,queue) }.padding(start=10.dp,end=2.dp),
+        horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+        Art(e.art,Modifier.padding(vertical=10.dp).size(58.dp))
+        Column(Modifier.weight(1f).padding(vertical=10.dp)) {
             Caption(e.podcast,true)
             Text(e.title,fontWeight=FontWeight.Bold,fontSize=15.sp,maxLines=3,lineHeight=18.sp,overflow=TextOverflow.Ellipsis)
             Caption(meta(e)+when { h?.complete==true -> " · ✓ Escuchado";fresh -> " · Nuevo";(h?.position ?: 0.0)>0 -> " · En curso";else -> "" })
@@ -242,18 +242,28 @@ import kotlin.math.*
         Column { EpisodeActions(e) }
     }
 }
+// Keep the status disc inside the touch target so adjacent actions never merge.
+@Composable private fun EpisodeButton(icon:ImageVector,label:String,active:Boolean,action:()->Unit) {
+    IconButton(onClick=action,modifier=Modifier.size(48.dp)) {
+        Box(Modifier.size(30.dp).background(if(active) mint else Color.Transparent,CircleShape),
+            contentAlignment=Alignment.Center) {
+            Icon(icon,label,Modifier.size(19.dp),tint=if(active) MaterialTheme.colorScheme.background else LocalContentColor.current)
+        }
+    }
+}
+
 @Composable internal fun EpisodeActions(e:Ep) {
     val u=ui
     val s=u.s
     val added=s.library.lists.any { l->l.entries.any { it.key==e.key || it.audio==e.audio } }
-    Tool(if(added) Icons.Rounded.Check else Icons.Rounded.Add,if(added)"Añadido" else "Añadir",added,size=34) { u.add(e) }
+    EpisodeButton(if(added) Icons.Rounded.Check else Icons.Rounded.Add,if(added)"Añadido" else "Añadir",added) { u.add(e) }
     val file=s.files.find { it.episode.key==e.key }
-    if(!e.local) Tool(when(file?.state) {
+    if(!e.local) EpisodeButton(when(file?.state) {
         "ready" -> Icons.Rounded.DownloadDone
         "error" -> Icons.Rounded.Refresh
         null -> Icons.Rounded.Download
         else -> Icons.Rounded.HourglassTop
-    },if(file==null)"Descargar" else "Descarga",file?.ready==true,size=34) {
+    },when(file?.state) { null -> "Descargar"; "ready" -> "Descargado"; "error" -> "Reintentar descarga"; else -> "Descarga en curso" },file?.ready==true) {
         if(file==null || file.state=="error") {u.modal=null;s.task { s.download(e) }}
         else if(file.shared) u.keepFiles(listOf(file))
         else if(file.ready) u.removeFiles(listOf(file)) else u.go(Page.Downloads)

@@ -241,7 +241,8 @@ class NativeTest {
         assertTrue(store.error,store.ready)
         assertEquals("com.eduardocvk.podcast.nativeapp",activity.packageName)
         assertEquals("Total Podcast Native",activity.getString(R.string.app_name))
-        store.change(source.copy(lists=listOf(list.copy(entries=listOf(ep,two,three)))).defaults(),send=false)
+        val dated=ep.copy(date="2026-01-03T10:00:00Z")
+        store.change(source.copy(shows=listOf(show.copy(episodes=listOf(dated))),lists=listOf(list.copy(entries=listOf(ep,two,three)))).defaults(),send=false)
         store.prefs.edit().putLong("last",System.currentTimeMillis()).apply()
         val u=Ui(store)
         store.now=Playing(ep,true,2016.0,3120.0,1.2f)
@@ -284,7 +285,7 @@ class NativeTest {
                 Box(Modifier.width(320.dp)) { App(store,false,null,u) {} }
             }
         }
-        for(page in listOf(Page.Library,Page.Settings)) for(font in listOf(1f,1.5f)) {
+        for(page in listOf(Page.Library,Page.Settings,Page.News)) for(font in listOf(1f,1.5f)) {
             scale=font
             u.go(page)
             repeat(8) { tick() }
