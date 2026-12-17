@@ -10,8 +10,8 @@ android {
         applicationId 'com.eduardocvk.podcast.nativeapp'
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName '0.1.4-native'
+        versionCode 6
+        versionName '0.1.5-native'
     }
     buildFeatures { compose true; buildConfig true }
     compileOptions {
@@ -25,6 +25,8 @@ android {
             java.srcDir layout.buildDirectory.dir('sharedPlayer')
             res.srcDirs = ['../src/main/res']
         }
+        release.manifest.srcFile 'src/cast/AndroidManifest.xml'
+        debug.manifest.srcFile 'src/cast/AndroidManifest.xml'
         release.res.srcDir 'src/main/res'
         debug.res.srcDir 'src/main/res'
     }
@@ -46,6 +48,7 @@ tasks.register('sharedPlayer', Sync) {
 }
 preBuild.dependsOn sharedPlayer
 dependencies {
+    implementation 'com.google.android.gms:play-services-cast-framework:22.1.0'
     implementation 'androidx.media3:media3-exoplayer:1.6.1'
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation platform('androidx.compose:compose-bom:2025.04.01')

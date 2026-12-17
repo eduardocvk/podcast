@@ -1,5 +1,15 @@
 # Continuar Podcast desde otro equipo
 
+## 17 de diciembre · Total Podcast Native 0.1.5 (6)
+
+Google Cast en la cabecera del reproductor ampliado de Native. Android clásico 0.46.1, web y Garmin sin nueva versión. El selector de Google descubre altavoces individuales y grupos configurados en Google Home. El receptor multimedia predeterminado recibe la URL HTTPS del editor, la portada y los títulos. Incluso con descarga previa, el receptor necesita acceso al original. Los archivos de carpetas locales quedan excluidos.
+
+El manifiesto adicional de Native registra PodcastCastOptions. Speakers.kt enlaza la sesión con PlaybackService.route. El servicio conserva la cola y la posición, evita la precarga durante Cast y vuelve al móvil en pausa al desconectar. El proyecto clásico no depende de Google Cast.
+
+Desde la raíz, usar JDK 17, SDK 35, Gradle 8.13 y ANDROID_HOME. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar el APK de release con la clave externa habitual. Verificar con `apksigner verify --verbose --print-certs`. Compilación correcta, firmas v2 y v3 verificadas y 21 pruebas superadas. Robolectric simuló la salida remota, la reanudación a 90 segundos, la pausa al cambiar de destino, eventos de una salida anterior y el bloqueo de archivos locales. El SDK de Cast y la reproducción en grupo requieren validación física.
+
+Prueba física pendiente con Google Play Services y dos Nest en la misma red. Crear un grupo en Google Home, iniciar un episodio a mitad, abrir el reproductor ampliado y tocar Cast. Probar primero un Nest y luego el grupo. Verificar audio simultáneo, pausa y reanudación, saltos, cambio automático de episodio, pantalla apagada y desconexión en pausa. Comprobar también un episodio descargado y otro exclusivamente local.
+
 Web app.js v70 y Native 0.1.4. Pruebas de reanudación en tests/player-completion.test.mjs, tests/library-sync.test.mjs y NativeTest. Pendiente probar en dos dispositivos vinculados el cambio en ambos sentidos, con pausa desde auriculares y retroceso manual.
 
 Total Podcast Native 0.1.4 (5) se instala en paralelo con el identificador com.eduardocvk.podcast.nativeapp. Compilar con JDK 21, SDK 35 y Gradle 8.13 desde la raíz con `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar el APK de release con la clave habitual externa. Usa Kotlin, Compose y SQLite, comparte los servicios Java de Android y utiliza Media3. La copia de fuentes comunes se genera durante la compilación. No editar build. La prueba activityAndScreens genera en android/native/build/native-preview las capturas de Novedades con un episodio añadido y descargado a 390 y 320 dp, también con texto al 150 % a 320 dp. Comprobar en el móvil que ambos botones responden por separado.

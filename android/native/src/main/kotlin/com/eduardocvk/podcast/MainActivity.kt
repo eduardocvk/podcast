@@ -4,7 +4,7 @@ package com.eduardocvk.podcast
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -40,12 +40,13 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
-class MainActivity: ComponentActivity() {
+class MainActivity: FragmentActivity() {
     private val store by lazy { Store.get(this) }
     private var target by mutableStateOf<Intent?>(null)
     private var foreground by mutableStateOf(false)
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        Speakers.initialize(applicationContext)
         target=intent
         setContent { App(store,foreground,target) { target=null } }
     }
@@ -467,7 +468,10 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
                 Row(Modifier.fillMaxWidth().pointerInput(Unit) { detectVerticalDragGestures { _,d->if(d>4)u.full=false } }.padding(vertical=6.dp),
                     horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clickable { u.full=false },contentAlignment=Alignment.Center) { Box(Modifier.size(31.dp,4.dp).background(dim,CircleShape)) }
-                    Text("Total Podcast",fontWeight=FontWeight.Bold)
+                    Text(Speakers.name ?: "Total Podcast",Modifier.weight(1f),maxLines=1,
+                        overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold)
+                    SpeakerButton(e,s.dark)
                     Tool(Icons.Rounded.PictureInPictureAlt,"Ventana flotante") { u.floating() }
                 }
                 if(landscape) Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(16.dp)) {

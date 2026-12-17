@@ -45,6 +45,39 @@ public final class PlaybackService extends Service {
     private static final AudioAttributes AUDIO = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
     private static PlaybackService instance;
+    // Installed by Native only. A speaker group is one remote output.
+    interface Output {
+        EpisodePlayer create(JSONObject item, EpisodePlayer.Listener listener);
+    }
+    private static Output output;
+
+    static void route(Output next) {
+        if (output == next) return;
+        output = next;
+        PlaybackService s = widgetSession();
+        if (s == null || s.finished) return;
+        boolean resume = next != null && s.wantsPlay;
+        s.remember(false);
+        s.clearPreload();
+        s.clearPlayer();
+        s.abandonFocus();
+        s.wantsPlay = resume;
+        s.retriedLoad = false;
+        s.startedEpisode = false;
+        s.error = "";
+        Uri local = next == null ? s.downloadedAudio(s.episode) : null;
+        s.offline = local != null || LocalAudio.isLocal(s.episode.optString("audio"));
+        s.setPhase(PlaybackState.STATE_BUFFERING);
+        s.openAudio(local);
+    }
+
+    static void remoteState(EpisodePlayer source, boolean playing) {
+        PlaybackService s = widgetSession();
+        if (s == null || s.player != source || !s.prepared || s.seeking || s.wantsPlay == playing) return;
+        s.wantsPlay = playing;
+        s.remember(false);
+        s.setPhase(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED);
+    }
     private static Consumer<PlaybackService> pending;
     static volatile String state = "{}";
 
@@ -387,7 +420,7 @@ public final class PlaybackService extends Service {
         wantsPlay = true;
         startedEpisode = false;
         retriedLoad = false;
-        Uri local = downloadedAudio(item);
+        Uri local = output == null ? downloadedAudio(item) : null;
         offline = local != null || LocalAudio.isLocal(item.optString("audio"));
         boolean usePreload = !offline && preloadedEpisode != null && PlayerFactory.accepts(this, preloadedPlayer)
                 && item.optString("key").equals(preloadedEpisode.optString("key"))
@@ -427,6 +460,21 @@ public final class PlaybackService extends Service {
     }
 
     private void openAudio(Uri local) {
+        if (output != null) {
+            String url = httpsAudio(episode);
+            if (url == null || LocalAudio.isLocal(url)) {
+                fail("Este archivo solo se puede escuchar en el móvil. Desconecta Cast.");
+                return;
+            }
+            try {
+                player = output.create(episode, events);
+                timer.postDelayed(bufferTimeout, RETRY_LOAD_TIMEOUT);
+                player.prepare(Uri.parse(url));
+            } catch (IOException | RuntimeException error) {
+                fail("No se pudo enviar el episodio al altavoz.");
+            }
+            return;
+        }
         String audioUrl = episode.optString("audio");
         boolean localDocument = LocalAudio.isLocal(audioUrl);
         String remote = offline ? null : httpsAudio(episode);
@@ -467,6 +515,7 @@ public final class PlaybackService extends Service {
     };
 
     private void preloadNextEpisode() {
+        if (output != null) return;
         if (phase != PlaybackState.STATE_PLAYING || preloadedPlayer != null || index + 1 >= queue.size()) return;
         JSONObject next = queue.get(index + 1);
         String remote = httpsAudio(next);
@@ -504,7 +553,7 @@ public final class PlaybackService extends Service {
         prepared = true;
         duration = Math.max(0, source.getDuration());
         publishMetadata();
-        if (duration > 0 && position < duration - 1000 && position > 0) {
+        if (position > 0 && (position < duration - 1000 || (output != null && duration == 0))) {
             seeking = true;
             try { source.seekTo(position); }
             catch (RuntimeException exception) { loadFailed("No se pudo retomar el audio.", true); }
@@ -528,6 +577,7 @@ public final class PlaybackService extends Service {
         else savedPosition = position;
         saveAfterSeek = false;
         if (wantsPlay && phase != PlaybackState.STATE_PLAYING) play();
+        else if (!wantsPlay && phase == PlaybackState.STATE_BUFFERING) setPhase(PlaybackState.STATE_PAUSED);
         else {
             if (phase == PlaybackState.STATE_PLAYING) {
                 timer.removeCallbacks(confirmRate);
@@ -555,8 +605,8 @@ public final class PlaybackService extends Service {
             setPhase(PlaybackState.STATE_BUFFERING);
             return;
         }
-        if (!hasFocus) hasFocus = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-        if (!hasFocus) {
+        if (output == null && !hasFocus) hasFocus = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        if (output == null && !hasFocus) {
             error = "Otro audio está usando el dispositivo.";
             pause();
             return;

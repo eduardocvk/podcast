@@ -111,6 +111,68 @@ class NativeTest {
         assertEquals(listOf(0,91,91,0),(0..3).map(drag.copy(from=3,to=1)::shift))
         assertEquals(0,drag.copy(to=0).shift(1))
     }
+    @Test fun castUsesPublisherFormatOrAudioPath() {
+        assertEquals("audio/mpeg",castMime(ep.json()))
+        assertEquals("audio/mp4",castMime(ep.copy(audio="https://example.test/a.M4A?t=1").json()))
+        assertEquals("audio/aac",castMime(ep.copy(mime="audio/aac; codec=x").json()))
+    }
+    @Test fun castKeepsPositionAndNeverSendsLocalDocuments() {
+        val controller=Robolectric.buildService(PlaybackService::class.java).create()
+        val service=controller.get()
+        fun field(name:String)=PlaybackService::class.java.getDeclaredField(name).apply { isAccessible=true }
+        fun set(name:String,value:Any)=field(name).set(service,value)
+        val entries=source.audioItems(listOf(ep),list.id,false)
+        val calls=mutableListOf<String>()
+        var at=90000L
+        fun fake()=java.lang.reflect.Proxy.newProxyInstance(EpisodePlayer::class.java.classLoader,arrayOf(EpisodePlayer::class.java)) { _,method,args ->
+            calls.add(method.name)
+            when(method.name) {
+                "getCurrentPosition" -> at
+                "getDuration" -> 180000L
+                "applyRate" -> 1f
+                "seekTo" -> { at=args[0] as Long; null }
+                "prepare" -> { assertEquals(ep.audio,args[0].toString()); at=0; null }
+                else -> null
+            }
+        } as EpisodePlayer
+        try {
+            set("episode",entries.first())
+            set("queue",entries)
+            set("index",0)
+            set("player",fake())
+            set("prepared",true)
+            set("wantsPlay",true)
+            set("speed",1f)
+            set("phase",android.media.session.PlaybackState.STATE_PLAYING)
+            val remote=fake()
+            PlaybackService.route { _,_ -> remote }
+            val listener=field("events").get(service) as EpisodePlayer.Listener
+            listener.prepared(remote)
+            assertEquals(90000L,at)
+            listener.sought(remote)
+            assertTrue(calls.indexOf("release") in 0 until calls.indexOf("prepare"))
+            assertTrue(calls.contains("start"))
+            PlaybackService.remoteState(remote,false)
+            assertFalse(service.isPlaying)
+            val paused=fake()
+            PlaybackService.route { _,_ -> paused }
+            listener.prepared(paused)
+            listener.sought(paused)
+            assertEquals(android.media.session.PlaybackState.STATE_PAUSED,field("phase").get(service))
+            assertEquals(1,calls.count { it=="start" })
+            PlaybackService.remoteState(remote,true)
+            assertFalse(service.isPlaying)
+            PlaybackService.remoteState(paused,true)
+            assertTrue(service.isPlaying)
+            entries.first().put("audio","https://podcast.local/local-audio/123")
+            PlaybackService.route { _,_ -> error("Local file reached Cast") }
+            assertTrue((field("error").get(service) as String).contains("Desconecta Cast"))
+            assertEquals(2,calls.count { it=="prepare" })
+        } finally {
+            controller.destroy()
+            PlaybackService.route(null)
+        }
+    }
     @Test fun pausedPlayerFollowsWebWithoutWritingLocalProgress() {
         val controller=Robolectric.buildService(PlaybackService::class.java).create()
         val service=controller.get()
