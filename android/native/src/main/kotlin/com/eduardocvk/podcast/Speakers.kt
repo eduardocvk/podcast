@@ -6,11 +6,15 @@ import android.view.ContextThemeWrapper
 import com.google.android.gms.cast.framework.media.CastMediaOptions
 import androidx.annotation.Keep
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.mediarouter.app.MediaRouteButton
+import androidx.mediarouter.media.MediaRouter
+import androidx.mediarouter.media.MediaRouterParams
+import android.os.Build
 import com.google.android.gms.cast.*
 import com.google.android.gms.cast.framework.*
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
@@ -23,23 +27,62 @@ class PodcastCastOptions : OptionsProvider {
     override fun getCastOptions(context: Context) = CastOptions.Builder()
         .setReceiverApplicationId(CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID)
         .setCastMediaOptions(CastMediaOptions.Builder().setMediaSessionEnabled(false).build()) // PlaybackService owns the notification and media session.
-        .setStopReceiverApplicationWhenEndingSession(true)
+        .setStopReceiverApplicationWhenEndingSession(false)
+        .setSessionTransferEnabled(true)
         .build()
     override fun getAdditionalSessionProviders(context: Context): List<SessionProvider>? = null
 }
 
 @Composable
-internal fun SpeakerButton(episode: Ep, dark: Boolean) {
-    if (!Speakers.ready || (Speakers.name == null && (episode.local || !episode.audio.startsWith("https://")))) return
+internal fun SpeakerButton(episode: Ep?, dark: Boolean) {
+    if (!Speakers.ready || (Speakers.name == null && episode != null && (episode.local || !episode.audio.startsWith("https://")))) return
     key(dark) {
+        var castButton by remember { mutableStateOf<MediaRouteButton?>(null) }
+        GroupButton(castButton)
         AndroidView(factory = { context ->
             val theme = if (dark) androidx.appcompat.R.style.Theme_AppCompat
                 else androidx.appcompat.R.style.Theme_AppCompat_Light
-            MediaRouteButton(ContextThemeWrapper(context, theme)).apply {
+            object : MediaRouteButton(ContextThemeWrapper(context, theme)) {
+                override fun showDialog(): Boolean {
+                    if (Speakers.name == null) Speakers.monitorNext = episode == null
+                    return super.showDialog()
+                }
+            }.apply {
                 CastButtonFactory.setUpMediaRouteButton(context.applicationContext, this)
+                castButton = this
                 contentDescription = "Enviar a un altavoz o grupo de Google Home"
             }
         }, modifier = Modifier.size(48.dp))
+    }
+}
+
+internal fun groupParams(previous: MediaRouterParams?, sdk: Int): MediaRouterParams {
+    val builder = previous?.let { MediaRouterParams.Builder(it) } ?: MediaRouterParams.Builder()
+    return builder.setMediaTransferReceiverEnabled(true)
+        .setDialogType(MediaRouterParams.DIALOG_TYPE_DYNAMIC_GROUP)
+        .setOutputSwitcherEnabled(sdk >= 33).build()
+}
+
+internal fun useRemoteControls(explicit: Boolean, resumed: Boolean, sender: String?, playing: Boolean) =
+    explicit || resumed || sender == "total-podcast-web" || playing
+
+// Keep the normal Cast button for the first connection and for disconnecting.
+// The second button opens Android's output switcher or AndroidX's group dialog.
+@Composable private fun GroupButton(button: MediaRouteButton?) {
+    if (Speakers.name == null) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val u = ui
+    Tool(androidx.compose.material.icons.Icons.Rounded.SpeakerGroup,"Añadir o quitar altavoces") {
+        val router = MediaRouter.getInstance(context)
+        val before = router.routerParams
+        try {
+            router.routerParams = groupParams(before, Build.VERSION.SDK_INT)
+            if (button?.showDialog() != true) u.s.message = "Abre Cast para elegir un altavoz."
+        } catch (_: IllegalStateException) {
+            u.s.message = "No se pudo abrir la salida de audio."
+        } finally {
+            router.routerParams = before
+        }
     }
 }
 
@@ -51,6 +94,35 @@ internal object Speakers : SessionManagerListener<CastSession> {
         private set
     private var starting = false
     private var session: CastSession? = null
+    var monitorNext = false
+    var monitoring by mutableStateOf(false)
+        private set
+    var remoteTitle by mutableStateOf("")
+        private set
+    var playing by mutableStateOf(false)
+        private set
+    private var manager: SessionManager? = null
+    private val deviceListener = object : Cast.Listener() {
+        override fun onDeviceNameChanged() { name = session?.castDevice?.friendlyName ?: "Google Cast" }
+    }
+    private val status = object : RemoteMediaClient.Callback() {
+        override fun onStatusUpdated() {
+            val client = session?.remoteMediaClient ?: return
+            playing = client.isPlaying
+            remoteTitle = client.mediaInfo?.metadata?.getString(MediaMetadata.KEY_TITLE).orEmpty()
+        }
+    }
+    fun toggleRemote() {
+        val client = session?.remoteMediaClient ?: return
+        if (client.isPlaying) client.pause() else client.play()
+    }
+    fun skipRemote(seconds: Int) {
+        val client = session?.remoteMediaClient ?: return
+        val at = (client.approximateStreamPosition + seconds * 1000L).coerceIn(0L,
+            client.streamDuration.takeIf { it > 0 } ?: Long.MAX_VALUE)
+        client.seek(MediaSeekOptions.Builder().setPosition(at).build())
+    }
+    fun leave() { manager?.endCurrentSession(false) }
     private val executor = Executors.newSingleThreadExecutor()
 
     fun initialize(context: Context) {
@@ -61,34 +133,51 @@ internal object Speakers : SessionManagerListener<CastSession> {
                 starting = false
                 if (result.isSuccessful) {
                     val manager = result.result.sessionManager
+                    this.manager = manager
                     manager.addSessionManagerListener(this, CastSession::class.java)
                     ready = true
-                    manager.currentCastSession?.takeIf { it.isConnected }?.let { connect(it) }
+                    manager.currentCastSession?.takeIf { it.isConnected }?.let { connect(it,true) }
                 }
             }
         }.onFailure { starting = false }
     }
 
-    private fun connect(value: CastSession) {
+    private fun connect(value: CastSession, resumed: Boolean = false) {
         if (value === session) return
         val client = value.remoteMediaClient ?: return
+        val monitor = monitorNext
+        monitorNext = false
         session = value
         name = value.castDevice?.friendlyName ?: "Google Cast"
-        PlaybackService.route { item, events -> SpeakerPlayer(client, item, events) }
+        value.addCastListener(deviceListener)
+        client.registerCallback(status)
+        // Check for a running Web Sender before issuing any LOAD command.
+        client.requestStatus().setResultCallback {
+            if (session !== value) return@setResultCallback
+            status.onStatusUpdated()
+            monitoring = useRemoteControls(monitor,resumed,
+                client.mediaInfo?.customData?.optString("sender"), client.isPlaying || client.isPaused)
+            if (!monitoring) PlaybackService.route { item, events -> SpeakerPlayer(client, item, events) }
+        }
     }
     private fun disconnect(value: CastSession) {
         if (value !== session) return
+        value.removeCastListener(deviceListener)
+        value.remoteMediaClient?.unregisterCallback(status)
         session = null
+        monitoring = false
+        playing = false
+        remoteTitle = ""
         name = null
         PlaybackService.route(null)
     }
     override fun onSessionStarted(s: CastSession, id: String) = connect(s)
-    override fun onSessionResumed(s: CastSession, suspended: Boolean) = connect(s)
+    override fun onSessionResumed(s: CastSession, suspended: Boolean) = connect(s,true)
     override fun onSessionEnded(s: CastSession, error: Int) = disconnect(s)
     override fun onSessionResumeFailed(s: CastSession, error: Int) = disconnect(s)
     override fun onSessionStarting(s: CastSession) {}
     override fun onSessionEnding(s: CastSession) {}
-    override fun onSessionStartFailed(s: CastSession, error: Int) {}
+    override fun onSessionStartFailed(s: CastSession, error: Int) { monitorNext = false }
     override fun onSessionResuming(s: CastSession, id: String) {}
     override fun onSessionSuspended(s: CastSession, reason: Int) {}
 }

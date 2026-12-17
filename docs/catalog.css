@@ -323,3 +323,17 @@ html.catalog #content .file-status progress{-webkit-appearance:none;height:4px}
  html:not(.android-app) #player #player-art{width:64px;margin-bottom:8px}
  html:not(.android-app) #player .player-controls{margin:6px 0}
 }
+
+/* Web sender shares the same controls with the local player. */
+#player #web-cast[hidden],#player.casting #player-audio,#player.casting #player-speed-open{display:none!important}
+#player #web-cast{display:inline-flex;align-items:center;justify-content:center;min-width:36px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:var(--catalog-soft);color:inherit}
+#player #web-cast svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#player #web-cast[aria-pressed=true]{background:var(--catalog-mint);color:var(--catalog-page)}
+#player #cast-target:not(:empty){display:block;font-size:.81rem;font-weight:650;color:var(--catalog-mint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#player.casting .web-toggle{display:inline-flex;align-items:center;justify-content:center}
+#player.casting .web-timeline{display:block}
+@media(max-width:959px){
+  #player.casting .web-timeline{grid-column:1/-1}
+  #player.casting .web-clock{display:flex;justify-content:space-between;font-size:.8rem}
+  #player.casting .web-timeline input{width:100%;padding:0}
+}

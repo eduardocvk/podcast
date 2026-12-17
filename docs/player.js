@@ -91,10 +91,10 @@ export function updatePlayerCover(episode) {
   else if (image.src) image.removeAttribute('src');
 }
 
-export function createPlayer(onListeningChange, offlineAudio = () => null, onDuration = () => {}, onFinished = () => {}) {
+export function createPlayer(onListeningChange, offlineAudio = () => null, onDuration = () => {}, onFinished = () => {}, output) {
   const get = id => document.getElementById(id);
   const panel = get('player');
-  const audio = get('player-audio');
+  const audio = output || get('player-audio');
   const speed = get('player-speed');
   const error = get('player-error');
   let queue = [];
@@ -106,6 +106,11 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
   let observedAt = 0;
   let generation = 0;
   let objectUrl;
+  if (output) output.takePosition = () => {
+    const position = startAt || audio.currentTime;
+    startAt = 0;
+    return position;
+  };
 
   function showError(text = '') {
     error.textContent = text;
@@ -140,6 +145,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     audio.pause();
     if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
     current = episode;
+    output?.select(episode);
     showRate(speed, episodeSpeed(episode));
     lastSaved = 0;
     const history = listeningHistory().find(item => item.key === episode.key);
@@ -164,11 +170,17 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
         showError('Este episodio solo ofrece audio por HTTP. Para reproducirlo, el editor debe ofrecer una URL HTTPS.');
         return;
       }
-      if (offline) get('player-show').textContent += ' · Sin conexión';
+      if (offline && !output?.session) get('player-show').textContent += ' · Sin conexión';
       if (offline?.startsWith('blob:')) objectUrl = offline;
       audio.defaultPlaybackRate = Number(speed.value);
       audio.src = offline || episode.audio;
       audio.playbackRate = Number(speed.value);
+      if (output?.session) {
+        const resume = startAt;
+        startAt = 0;
+        output.send(resume,true);
+        return;
+      }
       audio.play().catch(problem => {
         if (activeGeneration !== generation || problem.name === 'AbortError') return;
         showError(problem.name === 'NotAllowedError' ? 'Pulsa Reproducir para continuar.' : 'No se pudo reproducir el archivo de este episodio.');
@@ -191,6 +203,8 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     store(true);
     generation += 1;
     current = null;
+    output?.disconnect(true);
+    output?.select(null);
     queue = [];
     audio.pause();
     if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
@@ -228,7 +242,7 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
   audio.addEventListener('durationchange', () => { if (current) onDuration(current, audio.duration); });
   audio.addEventListener('canplay', applyStart);
   window.addEventListener('podcast-snapshot-applied', () => {
-    if (!current || !audio.paused || audio.seeking) return;
+    if (!current || output?.session || !audio.paused || audio.seeking) return;
     const record = listeningHistory().find(item => item.key === current.key);
     if (!record || record.updatedAt <= observedAt || !Number.isFinite(record.position)) return;
     observedAt = record.updatedAt;

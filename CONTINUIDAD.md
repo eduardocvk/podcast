@@ -1,5 +1,15 @@
 # Continuar Podcast desde otro equipo
 
+## 17 de diciembre · Native 0.1.7 (8) y web v71
+
+Android Native incorpora MediaTransferReceiver. Conectar primero un Nest con Cast y pulsar el nuevo icono de varios altavoces. Se solicita el selector del sistema desde Android 13 y el diálogo de grupo dinámico de AndroidX como alternativa. Los destinos disponibles dependen del sistema y del receptor. El botón Cast normal sigue disponible para desconectar.
+
+La web (app v71, player v23, cast v1 y catalog v4) usa el SDK de Google en Chrome sobre HTTPS. El receptor obtiene el audio del editor. Mantener la pestaña abierta para el avance de la cola y la actualización del progreso. Enviar desde el botón Cast del reproductor. En Native, Configuración → Mando Cast → elegir el mismo destino. Se consulta el estado y se evita cargar el audio local en modo mando. La web identifica su contenido con customData.sender igual a total-podcast-web. El mando controla la sesión de Cast en la red local, sin usar claves de la biblioteca. Salir con el icono de enlace roto.
+
+Compilación con JDK 17, SDK 35 y Gradle 8.13. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar como en 0.1.5. Firma v2/v3 con el certificado de 0.1.6. Pasaron 24 pruebas Android y 37 de Node (`node --experimental-default-type=module --test (Get-ChildItem tests/*.test.mjs).FullName` en PowerShell). Robolectric carece de rutas de sistema de MediaRouter2. Se comprueba el receptor declarado y se desactiva solo en la prueba de los diálogos para usar el proveedor de prueba. En Chrome se cargó el SDK real, se usó audio de prueba con soporte de rangos y un receptor simulado, y se verificaron pausa, avance y desconexión a 153 segundos. Botón comprobado entre 360 y 1280 px.
+
+Pendiente validar con dos Nest físicos en la misma red. Probar alta y baja del segundo altavoz sin grupo previo y comprobar que la reproducción sigue sincronizada. Enviar desde Chrome, unir el mando móvil, pausar, avanzar, comprobar que la web refleja la posición, salir del mando y verificar que continúa el audio.
+
 ## 17 de diciembre · Total Podcast Native 0.1.6 (7)
 
 Corregido el cierre al pulsar Cast antes de elegir altavoz. Reproducido en Robolectric con la actividad de 0.1.5. MediaRouterThemeHelper.getControllerColor recibía un fondo transparente y ColorUtils.calculateContrast lanzaba `IllegalArgumentException: background can not be translucent: #0`. El selector toma el tema de MainActivity aunque el botón tenga un tema propio. El manifiesto de Native ahora aplica Theme.AppCompat.Light.NoActionBar a esa actividad. Compose conserva el tema elegido por el usuario.

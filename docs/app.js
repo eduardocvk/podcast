@@ -1,6 +1,6 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, transferEpisodes, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=26';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
-import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=22';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=23';
 import { createNativePlayer } from './native-player.js?v=22';
 import { pauseDownload, allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=7';
 import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=11';
@@ -57,10 +57,13 @@ const sync = createLibrarySync({
 
 setupPlayerPages();
 
+const webOutput = nativePlayback || location.hostname === 'podcast.local' ? null :
+  await import('./cast.js?v=1').then(module => module.createCastOutput($('player-audio'))).catch(() => null);
+const playerAudio = webOutput || $('player-audio');
 const player = nativePlayback
   ? createNativePlayer(window.PodcastPlayback, onListeningChange, offlineAudio,
     (episode, duration) => queueMicrotask(() => rememberDuration(episode, duration)), removeFinishedEpisodes, episodePresentation, () => library, showNextEpisode)
-  : createPlayer(onListeningChange, playbackAudio, rememberDuration, finishBrowserEpisodes);
+  : createPlayer(onListeningChange, playbackAudio, rememberDuration, finishBrowserEpisodes, webOutput);
 
 function finishBrowserEpisodes(records) {
   for (const record of records) {
@@ -691,7 +694,7 @@ function bindPlayback(item, play, key) {
 }
 
 function toggleAudio() {
-  const audio = $('player-audio');
+  const audio = playerAudio;
   if (audio.paused) void audio.play().catch(() => notice('No se pudo reanudar el audio.', true));
   else audio.pause();
 }
@@ -1587,7 +1590,7 @@ function playlistSummary(list) {
   return missing ? `${count}, ${time} · duración incompleta` : `${count}, ${time}`;
 }
 function updatePlaylistPlayback() {
-  const playing = window.PodcastPlayback ? $('native-player-toggle').dataset.glyph === 'Ⅱ' : !$('player-audio').paused;
+  const playing = window.PodcastPlayback ? $('native-player-toggle').dataset.glyph === 'Ⅱ' : !playerAudio.paused;
   for (const row of document.querySelectorAll('.playlist-rows [data-episode-key], .download-rows [data-episode-key]')) {
     const active = activePlaylistEpisode(row.dataset.episodeKey);
     row.classList.toggle('active-episode', active);
@@ -1602,7 +1605,7 @@ function updatePlaylistPlayback() {
   updateLiveRow();
 }
 new MutationObserver(updatePlaylistPlayback).observe($('player'), { attributes: true, subtree: true, attributeFilter: ['hidden', 'data-episode-key', 'data-glyph'] });
-for (const event of ['play', 'pause', 'ended']) $('player-audio').addEventListener(event, updatePlaylistPlayback);
+for (const event of ['play', 'pause', 'ended']) playerAudio.addEventListener(event, updatePlaylistPlayback);
 
 function showDescription(text) {
   const doc = new DOMParser().parseFromString(text || '', 'text/html');
@@ -1679,7 +1682,7 @@ function updateLiveRow() {
   const active = document.querySelector('.playlist-rows .active-episode .live-progress');
   if (!active) return;
   if (!nativePlayback) {
-    const audio = $('player-audio');
+    const audio = playerAudio;
     active.hidden = !Number.isFinite(audio.duration) || !audio.duration;
     if (!active.hidden) {
       active.firstElementChild.value = audio.currentTime / audio.duration;
@@ -3116,7 +3119,7 @@ function setupDescriptionPreview(sheet, wide) {
 
 function setupWebPlayer() {
   const panel = $('player');
-  const audio = $('player-audio');
+  const audio = playerAudio;
   setupFloatingPlayer(panel, audio);
   const wide = matchMedia('(min-width:960px)');
   const toggle = button('▶', toggleAudio, 'web-toggle');

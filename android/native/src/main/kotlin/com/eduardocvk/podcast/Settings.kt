@@ -108,6 +108,24 @@ import kotlin.math.*
                     s.dark=it==1;s.prefs.edit().putBoolean("dark",s.dark).apply();s.widgets.setTheme(if(s.dark)"dark" else "light") }
                 }
             }
+            if (Speakers.ready) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                    Text(Speakers.name ?: "Mando Cast",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                    SpeakerButton(null,s.dark)
+                }
+                if (Speakers.name == null) Caption("Para controlar la web, elige el altavoz que ya está reproduciendo.")
+                else {
+                    Caption("Pulsa el icono de varios altavoces para añadir o quitar dispositivos compatibles.")
+                    Caption(Speakers.remoteTitle.ifBlank { "Sin contenido en el receptor" })
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                        Tool(Icons.Rounded.FastRewind,"Retroceder 30 segundos") { Speakers.skipRemote(-30) }
+                        Tool(if(Speakers.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            if(Speakers.playing) "Pausar" else "Reproducir") { Speakers.toggleRemote() }
+                        Tool(Icons.Rounded.FastForward,"Avanzar 30 segundos") { Speakers.skipRemote(30) }
+                        if(Speakers.monitoring) Tool(Icons.Rounded.LinkOff,"Salir del mando sin detener el audio") { Speakers.leave() }
+                    }
+                }
+            }
             ListeningShortcuts()
             Section("Preferencias")
             Option("Playlist del widget",Icons.Rounded.Widgets) {

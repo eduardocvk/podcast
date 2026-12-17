@@ -468,7 +468,8 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
                 Row(Modifier.fillMaxWidth().pointerInput(Unit) { detectVerticalDragGestures { _,d->if(d>4)u.full=false } }.padding(vertical=6.dp),
                     horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clickable { u.full=false },contentAlignment=Alignment.Center) { Box(Modifier.size(31.dp,4.dp).background(dim,CircleShape)) }
-                    Text(Speakers.name ?: "Total Podcast",Modifier.weight(1f),maxLines=1,
+                    Text(if (Speakers.monitoring) "Mando Cast" else Speakers.name ?: "Total Podcast",
+                        Modifier.weight(1f).clickable(enabled=Speakers.monitoring) { u.full=false;u.go(Page.Settings) },maxLines=1,
                         overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold)
                     SpeakerButton(e,s.dark)

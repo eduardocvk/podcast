@@ -111,7 +111,29 @@ class NativeTest {
         assertEquals(listOf(0,91,91,0),(0..3).map(drag.copy(from=3,to=1)::shift))
         assertEquals(0,drag.copy(to=0).shift(1))
     }
+    @Test fun joiningCastDoesNotReplaceWebAudio() {
+        assertTrue(useRemoteControls(true,false,null,false))
+        assertTrue(useRemoteControls(false,true,null,false))
+        assertTrue(useRemoteControls(false,false,"total-podcast-web",false))
+        assertTrue(useRemoteControls(false,false,null,true))
+        assertFalse(useRemoteControls(false,false,null,false))
+    }
+    @Test fun speakerGroupUsesSystemPickerOrDynamicDialog() {
+        val modern=groupParams(null,33)
+        assertTrue(modern.isMediaTransferReceiverEnabled)
+        assertTrue(modern.isOutputSwitcherEnabled)
+        val legacy=groupParams(modern,31)
+        assertFalse(legacy.isOutputSwitcherEnabled)
+        assertEquals(androidx.mediarouter.media.MediaRouterParams.DIALOG_TYPE_DYNAMIC_GROUP,legacy.dialogType)
+    }
     @Test fun openCastChooserTwice() {
+        // Robolectric's MediaRouter2 has no system routes. Check the production declaration,
+        // then exercise both AndroidX dialogs using the in-process provider.
+        val app = RuntimeEnvironment.getApplication()
+        val receiver = androidx.mediarouter.media.MediaTransferReceiver::class.java
+        assertTrue(androidx.mediarouter.media.MediaTransferReceiver.isDeclared(app))
+        app.packageManager.setComponentEnabledSetting(android.content.ComponentName(app,receiver),
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,android.content.pm.PackageManager.DONT_KILL_APP)
         val controller=Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity=controller.get()
         try {
@@ -121,7 +143,9 @@ class NativeTest {
                 button.routeSelector=androidx.mediarouter.media.MediaRouteSelector.Builder()
                     .addControlCategory("com.google.android.gms.cast.CATEGORY_CAST/CC1AD845").build()
                 activity.setContentView(button)
-                repeat(2) {
+                repeat(2) { pass ->
+                    val router = androidx.mediarouter.media.MediaRouter.getInstance(activity)
+                    router.routerParams = if (pass==0) null else groupParams(null,29)
                     button.performClick()
                     manager.executePendingTransactions()
                     val dialog=manager.fragments.filterIsInstance<androidx.mediarouter.app.MediaRouteChooserDialogFragment>().single()
