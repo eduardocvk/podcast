@@ -111,6 +111,27 @@ class NativeTest {
         assertEquals(listOf(0,91,91,0),(0..3).map(drag.copy(from=3,to=1)::shift))
         assertEquals(0,drag.copy(to=0).shift(1))
     }
+    @Test fun openCastChooserTwice() {
+        val controller=Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity=controller.get()
+        try {
+            val manager=activity.supportFragmentManager
+            for (theme in listOf(androidx.appcompat.R.style.Theme_AppCompat_Light,androidx.appcompat.R.style.Theme_AppCompat)) {
+                val button=androidx.mediarouter.app.MediaRouteButton(android.view.ContextThemeWrapper(activity,theme))
+                button.routeSelector=androidx.mediarouter.media.MediaRouteSelector.Builder()
+                    .addControlCategory("com.google.android.gms.cast.CATEGORY_CAST/CC1AD845").build()
+                activity.setContentView(button)
+                repeat(2) {
+                    button.performClick()
+                    manager.executePendingTransactions()
+                    val dialog=manager.fragments.filterIsInstance<androidx.mediarouter.app.MediaRouteChooserDialogFragment>().single()
+                    assertTrue(dialog.requireDialog().isShowing)
+                    dialog.dismiss()
+                    manager.executePendingTransactions()
+                }
+            }
+        } finally { controller.pause().stop().destroy() }
+    }
     @Test fun castUsesPublisherFormatOrAudioPath() {
         assertEquals("audio/mpeg",castMime(ep.json()))
         assertEquals("audio/mp4",castMime(ep.copy(audio="https://example.test/a.M4A?t=1").json()))

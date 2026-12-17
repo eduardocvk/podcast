@@ -148,7 +148,7 @@ Biblioteca incluye la búsqueda y el alta por RSS en la lupa de la cabecera. En 
 | Marcadores y notas | Después | Pendiente | Guardar un minuto exacto con una nota o un título. |
 | Transcripciones | Después | Pendiente | Mostrar y buscar en las transcripciones que publique el podcast. |
 | Android Auto | Después | Pendiente | Control sencillo desde el coche con tus listas y podcasts recientes. |
-| Google Cast y grupos Nest | Solicitado | Por probar con altavoces reales | Native 0.1.5 permite elegir un altavoz o un grupo de Google Home desde el reproductor. Requiere audio HTTPS accesible para los altavoces. Los archivos locales se reproducen en el móvil. |
+| Google Cast y grupos Nest | Solicitado | Por probar con altavoces reales | Native 0.1.6 corrige el cierre al abrir el selector de altavoz o grupo. Apertura repetida verificada en Robolectric. Requiere audio HTTPS accesible para los altavoces. Los archivos locales se reproducen en el móvil. |
 | Widgets de reproductor y playlist | Solicitado | Por probar en móvil | Android 0.31.12 actualiza la portada de cada fila al reutilizarla. Pendiente comprobar el desplazamiento del widget con episodios de varios programas. |
 
 ## Escucha y sincronización

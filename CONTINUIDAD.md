@@ -1,5 +1,11 @@
 # Continuar Podcast desde otro equipo
 
+## 17 de diciembre · Total Podcast Native 0.1.6 (7)
+
+Corregido el cierre al pulsar Cast antes de elegir altavoz. Reproducido en Robolectric con la actividad de 0.1.5. MediaRouterThemeHelper.getControllerColor recibía un fondo transparente y ColorUtils.calculateContrast lanzaba `IllegalArgumentException: background can not be translucent: #0`. El selector toma el tema de MainActivity aunque el botón tenga un tema propio. El manifiesto de Native ahora aplica Theme.AppCompat.Light.NoActionBar a esa actividad. Compose conserva el tema elegido por el usuario.
+
+Misma compilación y firma que en 0.1.5. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease`. Pasaron las 22 pruebas. NativeTest.openCastChooserTwice abre y cierra dos veces el selector de AndroidX por cada variante de botón, clara y oscura, sin los servicios reales de Google. Sin móvil conectado por ADB. Pendiente instalar sobre 0.1.5, pulsar Cast, cerrar el selector, volver a abrirlo y probar un Nest y un grupo.
+
 ## 17 de diciembre · Total Podcast Native 0.1.5 (6)
 
 Google Cast en la cabecera del reproductor ampliado de Native. Android clásico 0.46.1, web y Garmin sin nueva versión. El selector de Google descubre altavoces individuales y grupos configurados en Google Home. El receptor multimedia predeterminado recibe la URL HTTPS del editor, la portada y los títulos. Incluso con descarga previa, el receptor necesita acceso al original. Los archivos de carpetas locales quedan excluidos.
