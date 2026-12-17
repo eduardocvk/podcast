@@ -111,6 +111,46 @@ class NativeTest {
         assertEquals(listOf(0,91,91,0),(0..3).map(drag.copy(from=3,to=1)::shift))
         assertEquals(0,drag.copy(to=0).shift(1))
     }
+    @Test fun pausedPlayerFollowsWebWithoutWritingLocalProgress() {
+        val controller=Robolectric.buildService(PlaybackService::class.java).create()
+        val service=controller.get()
+        fun field(name:String)=PlaybackService::class.java.getDeclaredField(name).apply { isAccessible=true }
+        fun set(name:String,value:Any)=field(name).set(service,value)
+        val listener=field("events").get(service) as EpisodePlayer.Listener
+        val entries=source.audioItems(listOf(ep),list.id,false)
+        var at=90000L
+        val player=java.lang.reflect.Proxy.newProxyInstance(EpisodePlayer::class.java.classLoader,arrayOf(EpisodePlayer::class.java)) { _,method,args ->
+            when(method.name) {
+                "getCurrentPosition" -> at
+                "getDuration" -> 180000L
+                "seekTo" -> { at=args[0] as Long; null }
+                else -> null
+            }
+        } as EpisodePlayer
+        try {
+            set("episode",entries.first())
+            set("queue",entries)
+            set("index",0)
+            set("player",player)
+            set("prepared",true)
+            set("position",at)
+            set("duration",180000L)
+            set("phase",android.media.session.PlaybackState.STATE_PLAYING)
+            service.followProgress(ep.key,30000L,100L)
+            assertEquals(90000L,at)
+            set("phase",android.media.session.PlaybackState.STATE_PAUSED)
+            service.followProgress("other",30000L,100L)
+            assertEquals(90000L,at)
+            service.followProgress(ep.key,31250L,100L)
+            assertEquals(31250L,at)
+            listener.sought(player)
+            assertFalse(PlaybackBridge.journal(service).contains(ep.key))
+            assertFalse(service.isPlaying)
+            PlaybackBridge.remember(service,entries.first(),42000L,false)
+            service.followProgress(ep.key,51000L,101L)
+            assertEquals(31250L,at)
+        } finally { controller.destroy() }
+    }
     @Test fun endUsesUpdatedQueue() {
         val controller=Robolectric.buildService(PlaybackService::class.java).create()
         val service=controller.get()

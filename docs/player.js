@@ -102,6 +102,8 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
   let current = null;
   let startAt = 0;
   let lastSaved = 0;
+  let observedPosition = 0;
+  let observedAt = 0;
   let generation = 0;
   let objectUrl;
 
@@ -112,9 +114,12 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
 
   function store(force = false) {
     if (!current || audio.readyState === 0 || !Number.isFinite(audio.currentTime) || audio.ended || startAt > 0) return;
+    // A paused tab must not give an old position a fresh timestamp on hide/close.
+    if (audio.currentTime === observedPosition) return;
     if (!force && Date.now() - lastSaved < 5000) return;
     if (audio.currentTime <= 0 && !listeningHistory().some(item => item.key === current.key && item.position > 0)) return;
-    lastSaved = Date.now();
+    observedPosition = audio.currentTime;
+    observedAt = lastSaved = Date.now();
     saveProgress(current, audio.currentTime, false, force);
   }
 
@@ -139,6 +144,8 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
     lastSaved = 0;
     const history = listeningHistory().find(item => item.key === episode.key);
     startAt = history && !history.complete && Number.isFinite(history.position) ? Math.max(history.position, 0) : 0;
+    observedPosition = startAt;
+    observedAt = history?.updatedAt || 0;
     get('player-title').textContent = episode.title;
     panel.dataset.episodeKey = episode.key;
     updatePlayerCover(episode);
@@ -220,8 +227,24 @@ export function createPlayer(onListeningChange, offlineAudio = () => null, onDur
   audio.addEventListener('loadedmetadata', () => { audio.playbackRate = Number(speed.value); applyStart(); });
   audio.addEventListener('durationchange', () => { if (current) onDuration(current, audio.duration); });
   audio.addEventListener('canplay', applyStart);
+  window.addEventListener('podcast-snapshot-applied', () => {
+    if (!current || !audio.paused || audio.seeking) return;
+    const record = listeningHistory().find(item => item.key === current.key);
+    if (!record || record.updatedAt <= observedAt || !Number.isFinite(record.position)) return;
+    observedAt = record.updatedAt;
+    if (record.complete) { observedPosition = audio.currentTime; close(); return; }
+    startAt = observedPosition = Math.max(0, record.position);
+    if (startAt === 0) audio.currentTime = 0;
+    else applyStart();
+  });
+  audio.addEventListener('seeked', () => { if (audio.paused) store(true); });
   audio.addEventListener('timeupdate', () => store());
-  audio.addEventListener('pause', () => { if (!audio.ended) store(true); });
+  audio.addEventListener('pause', () => {
+    if (!audio.ended) {
+      store(true);
+      window.dispatchEvent(new Event('podcast-player-paused'));
+    }
+  });
   audio.addEventListener('error', () => { if (current && audio.hasAttribute('src')) showError('No se pudo cargar el archivo de este episodio.'); });
   audio.addEventListener('ended', () => {
     if (!current) return;

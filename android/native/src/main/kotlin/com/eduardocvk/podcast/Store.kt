@@ -52,6 +52,10 @@ internal class Store private constructor(val app:Context) {
     private var persisted=Library()
     private var lastState=""
     private var scheduled:Job?=null
+    // The service can be paused from headphones while the activity is stopped.
+    private val progressListener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
+        if(key!=null && ready && !migrating) task { journal() }
+    }
     private val refreshLock=Mutex()
     private val syncLock=Mutex()
     var library by mutableStateOf(Library())
@@ -77,6 +81,7 @@ internal class Store private constructor(val app:Context) {
             library=if(persisted.lists.any { it.global }) persisted else persisted.defaults()
             widgets.setTheme(if(dark) "dark" else "light")
             playback.defaults(rate,rates.toString())
+            PlaybackBridge.journal(app).registerOnSharedPreferenceChangeListener(progressListener)
             ready=true
             save()
             pollFiles()
@@ -133,7 +138,8 @@ internal class Store private constructor(val app:Context) {
         }
         save(ack)
         if(send && linked.isNotBlank() && scheduled?.isActive!=true) scheduled=task {
-            delay(3000)
+            delay(if(ack!=null) 350L else 3000L)
+            scheduled=null
             if(linked.isNotBlank()) synchronize()
         }
     }
@@ -248,7 +254,7 @@ internal class Store private constructor(val app:Context) {
         now=Playing(media("episode"),s.optBoolean("playing"),s.optDouble("position",0.0),s.optDouble("duration",0.0),
             s.optDouble("speed",1.0).toFloat(),media("next"),s.optBoolean("loading"),s.str("error"))
     }
-    suspend fun journal() {
+    suspend fun journal(send:Boolean=true) {
         val records=withContext(io) { JSONArray(playback.progress()).objects() }
         if(records.isEmpty()) return
         val ack=JSONObject()
@@ -263,7 +269,9 @@ internal class Store private constructor(val app:Context) {
                 if(l.id==record.str("playlistId")) l.copy(entries=l.entries.filterNot { it.key==e.key }) else l
             }
         }
-        change(library.copy(lists=lists,history=history.values.sortedByDescending { it.updated }.take(250)),ack.toString())
+        val next=library.copy(lists=lists,history=history.values.sortedByDescending { it.updated }.take(250))
+        if(next!=library) change(next,ack.toString(),send)
+        else withContext(io) { playback.acknowledge(ack.toString()) }
     }
     suspend fun pollFiles() {
         val items=withContext(io) { JSONArray(downloads.list()).objects() }
@@ -329,6 +337,7 @@ internal class Store private constructor(val app:Context) {
         require(key.isNotBlank())
         syncing=true
         try {
+            journal(send=false)
             val first=linked!=key
             val start=library.snapshot()
             val sent=withContext(Dispatchers.IO) {
@@ -347,7 +356,21 @@ internal class Store private constructor(val app:Context) {
             val merged=if(start==latest) sent else merge(start,latest,sent)
             val attached=merged.withCache(library)
             val next=if(attached.lists.none { it.global }) attached.defaults() else attached
-            if(next!=library) change(next,send=false)
+            if(next!=library) {
+                val previous=library.progress
+                change(next,send=false)
+                PlaybackService.widgetSession()?.let { session ->
+                    val current=session.queueIndex()
+                    session.widgetQueue().forEachIndexed { index,item ->
+                        val id=item.str("key")
+                        val record=next.progress[id] ?: return@forEachIndexed
+                        if(record.updated <= (previous[id]?.updated ?: 0L)) return@forEachIndexed
+                        if(index!=current) item.put("resume",if(record.complete) 0.0 else record.position)
+                        else if(!record.complete) session.followProgress(id,Math.round(record.position*1000),record.updated)
+                    }
+                    poll()
+                }
+            }
             if((first || next.shows.size>latest.shows.size) && next.shows.any { it.episodes.isEmpty() }) task { refresh() }
         } finally { syncing=false }
     }

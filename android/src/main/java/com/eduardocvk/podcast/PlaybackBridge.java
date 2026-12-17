@@ -114,7 +114,7 @@ class PlaybackBridge {
         } catch (JSONException ignored) { }
     }
 
-    private static SharedPreferences journal(Context context) {
+    static SharedPreferences journal(Context context) {
         return context.getSharedPreferences("podcast-playback-progress", Context.MODE_PRIVATE);
     }
 }

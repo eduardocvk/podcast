@@ -525,6 +525,7 @@ public final class PlaybackService extends Service {
         position = source.getCurrentPosition();
         beginSample();
         if (saveAfterSeek) remember(false);
+        else savedPosition = position;
         saveAfterSeek = false;
         if (wantsPlay && phase != PlaybackState.STATE_PLAYING) play();
         else {
@@ -607,13 +608,29 @@ public final class PlaybackService extends Service {
         if (target != base) seek(target);
     }
 
-    void seek(long millis) {
+    // Only the paused session may follow a newer position from another device.
+    void followProgress(String key, long millis, long updated) {
+        if (episode == null || !key.equals(episode.optString("key")) || !prepared || finished ||
+                wantsPlay || seeking || phase != PlaybackState.STATE_PAUSED || duration <= 0 ||
+                millis < 0 || millis >= duration || position == millis) return;
+        try {
+            String pending = PlaybackBridge.journal(this).getString(key, null);
+            if (pending != null && new JSONObject(pending).optLong("updatedAt") >= updated) return;
+            episode.put("resume", millis / 1000.0);
+        } catch (JSONException invalid) { return; }
+        PlaybackResume.position(this, index, millis, false);
+        seek(millis, false);
+    }
+
+    void seek(long millis) { seek(millis, true); }
+
+    private void seek(long millis, boolean local) {
         if (!prepared || duration <= 0) return;
         sample(player.getCurrentPosition(), true, false);
         finished = false;
         position = Math.min(duration, Math.max(0, millis));
         seeking = true;
-        saveAfterSeek = true;
+        saveAfterSeek = local;
         try {
             player.seekTo(position);
             publish();

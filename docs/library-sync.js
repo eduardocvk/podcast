@@ -107,6 +107,7 @@ export function createLibrarySync({ getSnapshot, applySnapshot, onState }) {
   let link = readMeta();
   let running = null;
   let scheduled;
+  let due = Infinity;
   let message = '';
 
   function remember(next) {
@@ -126,9 +127,15 @@ export function createLibrarySync({ getSnapshot, applySnapshot, onState }) {
   }
 
   function schedule(delay = 4500) {
-    if (!link || document.hidden) return;
+    if (!link) return;
+    const deadline = Date.now() + delay;
+    if (deadline >= due) return;
     clearTimeout(scheduled);
-    scheduled = setTimeout(() => { void sync().catch(() => {}); }, delay);
+    due = deadline;
+    scheduled = setTimeout(() => {
+      due = Infinity;
+      void sync().catch(() => {});
+    }, delay);
   }
 
   function install(baseBeforeRequest, sent, key, server) {
@@ -193,6 +200,7 @@ export function createLibrarySync({ getSnapshot, applySnapshot, onState }) {
     return launch(async () => {
       if (deleteRemote) await request(link.key, 'DELETE');
       clearTimeout(scheduled);
+      due = Infinity;
       remember(null);
       update();
     });
@@ -201,9 +209,19 @@ export function createLibrarySync({ getSnapshot, applySnapshot, onState }) {
   function resume() { if (link && !document.hidden) void sync().catch(() => {}); }
   function start() {
     window.addEventListener('online', resume);
+    window.addEventListener('focus', resume);
+    function flush() {
+      if (!link || due === Infinity) return;
+      clearTimeout(scheduled);
+      due = Infinity;
+      void sync().catch(() => {});
+    }
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('podcast-player-paused', flush);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
     window.addEventListener('offline', () => { if (link) update('Sin conexión. Tus cambios siguen guardados aquí.'); });
     document.addEventListener('visibilitychange', resume);
-    setInterval(resume, 45000);
+    setInterval(resume, 15000);
     resume();
   }
 

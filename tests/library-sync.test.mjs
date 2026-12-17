@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../docs/library-sync.js', import.meta.url));
-const { librarySnapshot, mergeSnapshots, restoreLocalAudio } = await import(`data:text/javascript;base64,${source.toString('base64')}`);
+const { createLibrarySync, librarySnapshot, mergeSnapshots, restoreLocalAudio } = await import(`data:text/javascript;base64,${source.toString('base64')}`);
 
 const entry = key => ({ key });
 const list = (entries, name = 'Correr') => ({ id: 'list-1', name, entries: entries.map(entry) });
@@ -66,4 +66,40 @@ test('conserva el progreso más reciente aunque su posición sea menor', () => {
   const finished = { ...baseline, updatedAt: 200, position: 0, complete: true };
   const stale = { ...baseline, updatedAt: 150, position: 300 };
   assert.deepEqual(mergeSnapshots(library([], [baseline]), library([], [finished]), library([], [stale])).history, [finished]);
+});
+
+test('las actualizaciones sucesivas no posponen la sincronización y la pausa vacía el envío pendiente', async t => {
+  const events = new EventTarget();
+  const doc = new EventTarget();
+  const requests = [];
+  const timers = new Map();
+  const snapshot = { podcasts: [], playlists: [], history: [] };
+  const meta = { key: 'A'.repeat(26), revision: 1, base: snapshot };
+  const globals = {
+    document: doc, window: events, navigator: { onLine: true },
+    localStorage: { getItem: () => JSON.stringify(meta), setItem() {} },
+    setInterval() {}, setTimeout(fn, delay) { timers.set(fn, delay); return fn; }, clearTimeout(id) { timers.delete(id); },
+    fetch: async (_, options) => {
+      requests.push(options.method);
+      return { ok: true, json: async () => ({ revision: 1, snapshot }) };
+    },
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+    t.after(() => old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]);
+  }
+  const client = createLibrarySync({ getSnapshot: () => snapshot, applySnapshot() {}, onState() {} });
+  client.start();
+  await client.sync();
+  client.schedule(10000);
+  const first = [...timers.keys()][0];
+  client.schedule(10000);
+  assert.ok(timers.has(first));
+  doc.hidden = true;
+  events.dispatchEvent(new Event('podcast-player-paused'));
+  assert.equal(timers.size, 0);
+  assert.equal(client.status().running, true);
+  await client.sync();
+  assert.deepEqual(requests, ['GET','GET']);
 });

@@ -1,9 +1,9 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, transferEpisodes, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=26';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
-import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=21';
+import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=22';
 import { createNativePlayer } from './native-player.js?v=22';
 import { pauseDownload, allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=7';
-import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=10';
+import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=11';
 import { mergeDailyNews, smartKey, smartSettings, smartDownloads } from './daily-news.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -2941,7 +2941,7 @@ new MutationObserver(() => {
     $('title').focus({ preventScroll: true });
   }
 }).observe(playerPanel, { attributes: true, attributeFilter: ['hidden'] });
-window.addEventListener('podcast-listening-change', event => sync.schedule(event.detail.immediate ? 1000 : 15000));
+window.addEventListener('podcast-listening-change', event => sync.schedule(event.detail.immediate ? 0 : 10000));
 $('connection').dataset.connected = sync.status().code ? 'true' : 'false';
 
 document.querySelectorAll('[data-view]').forEach(control => control.onclick = () => changeView(control.dataset.view));
