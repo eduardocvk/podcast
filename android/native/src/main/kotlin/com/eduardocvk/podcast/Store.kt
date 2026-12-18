@@ -78,7 +78,7 @@ internal class Store private constructor(val app:Context) {
     private val init=scope.async {
         try {
             persisted=withContext(io) { db.read() }
-            library=if(persisted.lists.any { it.global }) persisted else persisted.defaults()
+            library=(if(persisted.lists.any { it.global }) persisted else persisted.defaults()).pruneGlobal()
             widgets.setTheme(if(dark) "dark" else "light")
             playback.defaults(rate,rates.toString())
             PlaybackBridge.journal(app).registerOnSharedPreferenceChangeListener(progressListener)
@@ -150,9 +150,10 @@ internal class Store private constructor(val app:Context) {
         require(found || library.lists.size<150)
         change(library.copy(lists=if(found) library.lists.map { if(it.id==list.id) list else it } else library.lists+list))
     }
-    fun mark(e:Ep,done:Boolean) {
+    fun mark(e:Ep,done:Boolean,sourceId:String?=null) {
         val record=e.copy(complete=done,position=0.0,updated=System.currentTimeMillis())
-        change(library.copy(history=(listOf(record)+library.history.filterNot { it.key==e.key }).take(250)))
+        val lists=if(done) library.lists.map { it.withoutFinished(e,sourceId) } else library.lists
+        change(library.copy(lists=lists,history=(listOf(record)+library.history.filterNot { it.key==e.key }).take(250)).pruneGlobal())
     }
     fun subscribe(s:Show) {
         require(library.shows.size<150) { "Máximo de 150 suscripciones." }
@@ -265,11 +266,9 @@ internal class Store private constructor(val app:Context) {
             ack.put(e.key,e.updated)
             if(e.updated <= (history[e.key]?.updated ?: 0L)) continue
             history[e.key]=e
-            if(e.complete) lists=lists.map { l ->
-                if(l.id==record.str("playlistId")) l.copy(entries=l.entries.filterNot { it.key==e.key }) else l
-            }
+            if(e.complete) lists=lists.map { it.withoutFinished(e,record.str("playlistId")) }
         }
-        val next=library.copy(lists=lists,history=history.values.sortedByDescending { it.updated }.take(250))
+        val next=library.copy(lists=lists,history=history.values.sortedByDescending { it.updated }.take(250)).pruneGlobal()
         if(next!=library) change(next,ack.toString(),send)
         else withContext(io) { playback.acknowledge(ack.toString()) }
     }

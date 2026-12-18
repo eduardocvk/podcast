@@ -63,14 +63,39 @@ function mergePlaylist(old, a, b) {
   return { id: a.id, name, entries: [...ordered].filter(id => index.has(id)).map(id => index.get(id)) };
 }
 
+// Global is the pending queue. Only a local finish tells us which other list
+// to remove from. Shared history alone must not erase saved copies.
+export function pruneFinished(playlists, history, finished = []) {
+  const keys = new Map(), audio = new Map();
+  for (const record of history) {
+    for (const [map, id] of [[keys, record.key], [audio, record.audio]]) {
+      if (id && (!map.has(id) || map.get(id).updatedAt < record.updatedAt)) map.set(id, record);
+    }
+  }
+  return playlists.map(list => {
+    const global = list.name.trim().toLowerCase() === 'global';
+    const removed = new Set(finished.filter(item => item.playlistId === list.id).map(item => item.key));
+    if (!global && !removed.size) return list;
+    const entries = list.entries.filter(entry => {
+      if (!global) return !removed.has(entry.key);
+      const direct = keys.get(entry.key), alias = audio.get(entry.audio);
+      const latest = alias && (!direct || alias.updatedAt > direct.updatedAt) ? alias : direct;
+      return !latest?.complete;
+    });
+    return entries.length === list.entries.length ? list : { ...list, entries };
+  });
+}
+
 export function mergeSnapshots(base, local, remote) {
-  return {
+  const merged = {
     podcasts: mergedItems(base.podcasts, local.podcasts, remote.podcasts, 'feed', (_, a, b) => a && b ? b : undefined),
     playlists: mergedItems(base.playlists, local.playlists, remote.playlists, 'id', mergePlaylist),
     history: mergedItems(base.history, local.history, remote.history, 'key', (_, a, b) =>
       !a || !b ? a ?? b : (a.updatedAt > b.updatedAt ? a : b))
       .sort((a, b) => b.updatedAt - a.updatedAt || a.key.localeCompare(b.key)).slice(0, 250),
   };
+  merged.playlists = pruneFinished(merged.playlists, merged.history);
+  return merged;
 }
 
 function readMeta() {

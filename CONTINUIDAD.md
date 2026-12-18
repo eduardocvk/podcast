@@ -1,5 +1,9 @@
 # Continuar Podcast desde otro equipo
 
+## Native 0.1.9 (10) y web v73
+
+Limpieza de Global al abrir, al completar y al combinar bibliotecas. Se usa la última escucha por clave o URL de audio. El historial compartido no identifica la lista de origen, por lo que las demás copias solo se retiran cuando el cliente conoce esa lista. Pruebas con `node --test tests/*.test.mjs` y `gradle -p android/native testReleaseUnitTest assembleRelease`. Firma externa habitual. Comprobar en dos dispositivos un final desde Descargas, la marca manual y una sincronización con otra copia en Guardados.
+
 ## 17 de diciembre · Native 0.1.8 (9) y web v72
 
 Desde la raíz, Gradle 8.13 con JDK 21 y SDK 35. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar con la clave externa habitual. Pasaron 24 pruebas Android y 38 de Node. En hardware probar la tarjeta actual en pausa, otra fila y su botón de reproducción, la cabecera y el salto del reproductor a la playlist de origen. Probar también el modo mando al fallar la consulta de estado. En Chrome, Cast v2 envía la velocidad en la carga. Al cambiarla se recarga el medio en la posición actual, conservando la pausa. Pendiente comprobar la respuesta del receptor físico.

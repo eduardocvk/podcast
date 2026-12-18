@@ -157,7 +157,7 @@ internal class Ui(val s:Store) {
         }
         Row {
             EpisodeActions(e)
-            Tool(Icons.Rounded.MoreVert,"Opciones") { options(e) }
+            Tool(Icons.Rounded.MoreVert,"Opciones") { options(e,s.library.lists.find { it.id==id }) }
         }
         Description(e)
     }
@@ -171,7 +171,7 @@ internal class Ui(val s:Store) {
             Option("Bajar al final") { modal=null;s.task { s.updateList(list.copy(entries=(list.entries-e)+e)) } }
         }
         val done=s.library.progress[e.key]?.complete==true
-        Option(if(done)"Marcar pendiente" else "Marcar escuchado") { modal=null;s.mark(e,!done) }
+        Option(if(done)"Marcar pendiente" else "Marcar escuchado") { modal=null;s.mark(e,!done,list?.id) }
         if(!e.local) {
             val file=s.files.find { it.episode.key==e.key }
             if(file==null || file.state=="error") Option("Descargar") { modal=null;s.task { s.download(e) } }

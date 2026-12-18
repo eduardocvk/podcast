@@ -57,7 +57,7 @@ export function createNativePlayer(bridge, onListeningChange, offlineAudio, onDu
       } catch { return; }
       window.dispatchEvent(new CustomEvent('podcast-listening-change', { detail: { immediate: completed || document.hidden } }));
     }
-    onFinished(records.filter(record => record.complete && record.playlistId));
+    onFinished(records.filter(record => record.complete && history.get(record.key)?.updatedAt === record.updatedAt));
     if (completed) onListeningChange();
     bridge.acknowledge(JSON.stringify(Object.fromEntries(records.map(item => [item.key, item.updatedAt]))));
   }

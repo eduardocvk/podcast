@@ -41,21 +41,20 @@ final class WidgetBridge {
     }
 
     static void removeFinished(Context context, String listId, String key) {
-        if (listId.isEmpty() || key.isEmpty()) return;
+        if (key.isEmpty()) return;
         android.content.SharedPreferences prefs = context.getSharedPreferences("podcast-widgets", Context.MODE_PRIVATE);
         try {
             JSONArray lists = new JSONArray(prefs.getString("lists", "[]"));
             for (int i = 0; i < lists.length(); i++) {
                 JSONObject list = lists.getJSONObject(i);
-                if (!listId.equals(list.optString("id"))) continue;
+                if (!listId.equals(list.optString("id")) && !"Global".equalsIgnoreCase(list.optString("name").trim())) continue;
                 JSONArray entries = list.getJSONArray("entries");
                 for (int row = entries.length() - 1; row >= 0; row--) {
                     if (key.equals(entries.getJSONObject(row).optString("key"))) entries.remove(row);
                 }
-                prefs.edit().putString("lists", lists.toString()).apply();
-                PlaylistWidget.refresh(context);
-                return;
             }
+            prefs.edit().putString("lists", lists.toString()).apply();
+            PlaylistWidget.refresh(context);
         } catch (JSONException ignored) { }
     }
 

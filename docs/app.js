@@ -1,9 +1,9 @@
 import { readLibrary, saveLibrary, validateLibrary, newPlaylist, addEpisode, moveEpisode, transferEpisodes, httpUrl, searchPodcasts, loadPodcast, readOpml, readM3u, artworkUrl, validDuration, readAudioDuration, isRunningPlaylist, completesPlaylistSwipe, applyGlobalSwipe } from './library.js?v=26';
 import { linkedWatch, linkWatch, watchStatus, unlinkWatch, sendToWatch } from './watch-sync.js?v=9';
 import { createPlayer, feedEpisode, listeningHistory, replaceListeningHistory, playbackSpeed, podcastRates, savePodcastRate, episodeFeed } from './player.js?v=23';
-import { createNativePlayer } from './native-player.js?v=22';
+import { createNativePlayer } from './native-player.js?v=23';
 import { pauseDownload, allDownloads, downloadEpisode, downloadFor, downloadsAvailable, downloadStatus, offlineAudio, playbackAudio, initializeDownloads, refreshDownloads, removeDownload } from './downloads.js?v=7';
-import { createLibrarySync, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=11';
+import { createLibrarySync, pruneFinished, displayCode, isLocalAudio, librarySnapshot, restoreLocalAudio } from './library-sync.js?v=12';
 import { mergeDailyNews, smartKey, smartSettings, smartDownloads } from './daily-news.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -23,6 +23,7 @@ function ensureDefaultLists(value) {
 }
 ensureDefaultLists(library);
 repairPlaylistMetadata(library);
+library.playlists = pruneFinished(library.playlists, listeningHistory());
 saveLibrary(library);
 let dialogAction;
 let searchVersion = 0;
@@ -76,16 +77,10 @@ function finishBrowserEpisodes(records) {
 }
 
 function removeFinishedEpisodes(records) {
-  const relevant = records.filter(record => record.playlistId &&
-    library.playlists.some(list => list.id === record.playlistId && list.entries.some(entry => entry.key === record.key)));
-  if (!relevant.length) return;
-  persist(next => {
-    for (const record of relevant) {
-      const list = next.playlists.find(item => item.id === record.playlistId);
-      list.entries = list.entries.filter(entry => entry.key !== record.key);
-    }
-  });
-  if (relevant.some(record => record.playlistId === ui.selected && record.key === ui.episodeDetails?.key)) ui.episodeDetails = null;
+  const lists = pruneFinished(library.playlists, listeningHistory(), records);
+  if (lists.every((list, i) => list === library.playlists[i])) return;
+  persist(next => { next.playlists = lists; });
+  if (ui.episodeDetails && !lists.find(list => list.id === ui.selected)?.entries.some(e => e.key === ui.episodeDetails.key)) ui.episodeDetails = null;
   if (ui.view === 'playlist') render();
 }
 
@@ -466,7 +461,10 @@ function progressText(record) {
 function listeningActions(episode, queue, index, record, playlistId) {
   const actions = [
     button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue.map(item => ({ ...episodePresentation(item), ...(playlistId ? { playlistId } : {}) })), index)),
-    button(record?.complete ? 'Marcar pendiente' : 'Marcar escuchado', () => player.mark(episode, !record?.complete)),
+    button(record?.complete ? 'Marcar pendiente' : 'Marcar escuchado', () => {
+      player.mark(episode, !record?.complete);
+      if (!record?.complete) removeFinishedEpisodes([{ ...episode, playlistId }]);
+    }),
   ];
   if (downloadsAvailable && ui.view !== 'downloads' && !isLocalAudio(episode)) {
     const entry = downloadFor(episode);
@@ -2318,6 +2316,7 @@ function libraryBackup() {
           !Number.isSafeInteger(item.updatedAt) || !Number.isFinite(item.position) || item.position < 0 || typeof item.complete !== 'boolean') return [];
       try { return [{ ...item, audio: httpUrl(item.audio) }]; } catch { return []; }
     }) : null;
+    imported.playlists = pruneFinished(imported.playlists, records ?? listeningHistory());
     saveLibrary(imported);
     try { if (records) replaceListeningHistory(records); }
     catch (error) { saveLibrary(library); throw error; }

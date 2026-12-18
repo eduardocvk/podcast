@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const source = await readFile(new URL('../docs/library-sync.js', import.meta.url));
-const { createLibrarySync, librarySnapshot, mergeSnapshots, restoreLocalAudio } = await import(`data:text/javascript;base64,${source.toString('base64')}`);
+const { createLibrarySync, pruneFinished, librarySnapshot, mergeSnapshots, restoreLocalAudio } = await import(`data:text/javascript;base64,${source.toString('base64')}`);
 
 const entry = key => ({ key });
 const list = (entries, name = 'Correr') => ({ id: 'list-1', name, entries: entries.map(entry) });
@@ -102,4 +102,29 @@ test('las actualizaciones sucesivas no posponen la sincronización y la pausa va
   assert.equal(client.status().running, true);
   await client.sync();
   assert.deepEqual(requests, ['GET','GET']);
+});
+
+test('Global descarta escuchados al sincronizar sin borrar otras copias ni el historial', () => {
+  const global = list(['one','two'], ' Global ');
+  const running = { ...list(['one','two']), id:'run' };
+  const saved = { ...list(['one'],'Guardados'), id:'saved' };
+  const old = library([global,running,saved]);
+  const done = { key:'one', updatedAt:123, complete:true, position:0 };
+  const remote = { ...old, history:[done] };
+  const clean = mergeSnapshots(old,old,remote);
+  assert.deepEqual(keys(clean),['two']);
+  assert.deepEqual(clean.history,[done]);
+  assert.deepEqual(clean.playlists.slice(1),[running,saved]);
+  assert.deepEqual(mergeSnapshots(remote,clean,remote),clean);
+  const local = pruneFinished(old.playlists,[done],[{...done,playlistId:'run'}]);
+  assert.deepEqual(local.map(l=>l.entries.map(e=>e.key)),[['two'],['two'],['one']]);
+});
+
+test('Global reconoce el audio importado y respeta una nueva escucha posterior', () => {
+  const audio='https://example.test/one.mp3';
+  const global={id:'g',name:'Global',entries:[{key:'one',audio}]};
+  const done={key:'import',audio,updatedAt:10,complete:true};
+  assert.deepEqual(pruneFinished([global],[done])[0].entries,[]);
+  const recent={key:'one',audio,updatedAt:20,complete:false,position:30};
+  assert.deepEqual(pruneFinished([global],[recent,done]),[global]);
 });

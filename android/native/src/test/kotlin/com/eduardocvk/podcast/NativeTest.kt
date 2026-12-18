@@ -368,6 +368,22 @@ class NativeTest {
         assertTrue(sample==data.getItemAt(0).text.toString())
         assertTrue(data.description.extras!!.getBoolean("android.content.extra.IS_SENSITIVE"))
     }
+    @Test fun finishedLeavesGlobalAndSourceButKeepsOtherCopies() {
+        val running=Playlist("Correr","run",listOf(ep,two))
+        val kept=Playlist("Guardados","saved",listOf(ep))
+        val old=source.copy(lists=listOf(list.add(listOf(two)),running,kept))
+        val done=ep.copy(complete=true,updated=50)
+        val remote=old.copy(history=listOf(done))
+        val clean=merge(old,old,remote)
+        assertEquals(listOf(two),clean.lists.first().entries)
+        assertEquals(running,clean.lists[1])
+        assertEquals(kept,clean.lists[2])
+        assertEquals(listOf(two),running.withoutFinished(done,"run").entries)
+        assertEquals(clean,merge(remote,clean,remote))
+        val alias=done.copy(key="imported")
+        assertTrue(source.copy(history=listOf(alias)).pruneGlobal().lists.first().entries.isEmpty())
+        assertEquals(list,source.copy(history=listOf(ep.copy(updated=60),alias)).pruneGlobal().lists.first())
+    }
     @Test fun firstLinkCombinesListsAndLatestProgress() {
         val shared=source.snapshot()
         val mobile=shared.copy(lists=listOf(list.add(listOf(two))),history=listOf(ep.copy(updated=30,position=567.0)))

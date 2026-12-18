@@ -71,6 +71,8 @@ internal data class Playlist(val name: String, val id: String = UUID.randomUUID(
     val global get() = name.trim().equals("Global",true)
     fun json(cache: Boolean) = JSONObject().put("id",id).put("name",name)
         .put("entries",JSONArray(entries.filter { cache || !it.local }.map { it.json(cache) }))
+    fun withoutFinished(e:Ep,sourceId:String?):Playlist =
+        if(id!=sourceId || global) this else copy(entries=entries.filterNot { it.key==e.key })
     fun add(items: List<Ep>): Playlist {
         val next = (entries + items).distinctBy { it.key }
         require(next.size <= 1000 && next.count { !it.local } <= 500) { "La playlist está llena." }
@@ -81,6 +83,20 @@ internal data class Playlist(val name: String, val id: String = UUID.randomUUID(
 internal data class Library(val shows: List<Show> = emptyList(), val lists: List<Playlist> = emptyList(),
                             val history: List<Ep> = emptyList()) {
     val progress by lazy { history.associateBy { it.key } }
+    // Global holds pending episodes. Other lists keep their copies unless
+    // playback finished there. Imported episodes may have a different key.
+    fun pruneGlobal(): Library {
+        if(history.none { it.complete }) return this
+        val audio=history.filter { it.audio.isNotBlank() }.sortedBy { it.updated }.associateBy { it.audio }
+        return copy(lists=lists.map { list ->
+            if(!list.global) list else list.copy(entries=list.entries.filterNot { entry ->
+                val direct=progress[entry.key]
+                val alias=audio[entry.audio]
+                val latest=if(alias!=null && (direct==null || alias.updated>direct.updated)) alias else direct
+                latest?.complete==true
+            })
+        })
+    }
     fun defaults(): Library {
         val missing = listOf("Global","Correr","Guardados").filter { name -> lists.none { it.name.trim().equals(name,true) } }
         return copy(lists=lists + missing.map { Playlist(it,("podcast-default-"+it.lowercase()).takeUnless { id -> lists.any { l -> l.id==id } } ?: UUID.randomUUID().toString()) })

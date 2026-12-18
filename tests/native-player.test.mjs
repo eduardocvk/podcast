@@ -83,7 +83,7 @@ test('recupera la posición nativa y conserva las marcas de escucha posteriores'
   assert.deepEqual(fixture.calls[2], ['acknowledge', { first: 101 }]);
 });
 
-test('solo solicita retirar finales naturales de una playlist y conserva la lista de origen', () => {
+test('notifica finales naturales con y sin playlist y conserva la lista de origen', () => {
   const fixture = setup();
   const removals = [];
   createNativePlayer(fixture.bridge, () => {}, () => null, () => {}, records => removals.push(...records));
@@ -94,7 +94,7 @@ test('solo solicita retirar finales naturales de una playlist y conserva la list
   ]);
   fixture.tick();
   fixture.tick();
-  assert.deepEqual(removals.map(({ key, playlistId }) => [key, playlistId]), [['first', 'global']]);
+  assert.deepEqual(removals.map(({ key, playlistId }) => [key, playlistId]), [['first', 'global'], ['fuera-de-playlist', undefined]]);
   assert.equal(fixture.history().find(item => item.key === 'second').position, 20);
 });
 

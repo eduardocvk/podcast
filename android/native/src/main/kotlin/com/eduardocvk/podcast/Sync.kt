@@ -47,7 +47,7 @@ internal fun merge(base:Library, local:Library, remote:Library):Library {
     val history=mergeItems(base.history,local.history,remote.history,{it.key}) { _,a,b ->
         if((a?.updated ?: -1)>(b?.updated ?: -1)) a else b
     }.sortedByDescending { it.updated }.take(250)
-    return Library(shows,lists,history)
+    return Library(shows,lists,history).pruneGlobal()
 }
 
 internal fun syncLibrary(key:String,local:Library,base:Library,create:Boolean):Library {
