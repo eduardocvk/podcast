@@ -1,5 +1,9 @@
 # Continuar Podcast desde otro equipo
 
+## Native 0.1.10 (11)
+
+Reordenación con desplazamiento automático al acercar el dedo a los bordes de la playlist. En Lists.kt, dragSpeed limita la velocidad a 180 dp/s. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar con la clave externa habitual. Revisar Drag.png y DragScroll.png en android/native/build/native-preview. En el móvil comprobar el control de velocidad al subir y bajar en una lista larga y el filtro Solo descargados.
+
 ## Native 0.1.9 (10) y web v73
 
 Limpieza de Global al abrir, al completar y al combinar bibliotecas. Se usa la última escucha por clave o URL de audio. El historial compartido no identifica la lista de origen, por lo que las demás copias solo se retiran cuando el cliente conoce esa lista. Pruebas con `node --test tests/*.test.mjs` y `gradle -p android/native testReleaseUnitTest assembleRelease`. Firma externa habitual. Comprobar en dos dispositivos un final desde Descargas, la marca manual y una sincronización con otra copia en Guardados.

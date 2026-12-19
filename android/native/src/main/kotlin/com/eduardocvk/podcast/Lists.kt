@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,12 +41,21 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
-internal data class ListDrag(val key:String,val from:Int,val to:Int,val height:Int,val dy:Float=0f) {
-    fun shift(index:Int)=when {
-        index>from && index<=to -> -height
-        index<from && index>=to -> height
-        else -> 0
-    }
+internal data class ListDrag(val key:String,val from:Int,val to:Int,val height:Int,val grab:Float,val finger:Float) {
+    fun top(viewport:Int)=(finger-grab).coerceIn(0f,(viewport-height).coerceAtLeast(0).toFloat())
+}
+
+// Speed in dp per second. A stationary finger keeps scrolling near the edge.
+internal fun dragSpeed(y:Float,viewport:Float):Float {
+    val edge=min(76f,viewport/4f)
+    if(edge<=0f) return 0f
+    val depth=(1f-min(y,viewport-y)/edge).coerceIn(0f,1f)
+    return (if(y<viewport/2f) -1 else 1)*180f*depth
+}
+
+internal fun <T> List<T>.reordered(from:Int,to:Int):List<T> {
+    if(from==to || from !in indices || to !in indices) return this
+    return toMutableList().apply { add(to,removeAt(from)) }
 }
 
 @Composable internal fun Lists() {
@@ -132,95 +142,141 @@ internal data class ListDrag(val key:String,val from:Int,val to:Int,val height:I
             Icon(Icons.Rounded.Watch,null);Text("  Sincronizar con el reloj")
         }
         if(visible.isEmpty()) Caption(if(offline)"No hay episodios descargados." else "Añade episodios desde Biblioteca o Novedades.")
-        LazyColumn(state=state,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            itemsIndexed(visible,key={_,e->e.key}) { index,e ->
-                val selected=e.key in u.chosen
-                val active=s.now.episode?.key==e.key
-                val record=s.library.progress[e.key]
-                var x by remember { mutableFloatStateOf(0f) }
-                val moving=drag?.key==e.key
-                val shift by animateIntAsState(drag?.shift(index) ?: 0,
-                    animationSpec=if(drag==null) snap() else tween(145),label="Hueco de la playlist")
-                val y=if(moving) drag?.dy ?: 0f else shift.toFloat()
-                val currentList by rememberUpdatedState(list)
-                fun select() {u.chosen=if(selected)u.chosen-e.key else u.chosen+e.key}
-                Box(Modifier.fillMaxWidth().zIndex(if(moving)2f else 0f)) {
-                    if(x!=0f) Box(Modifier.matchParentSize().background(if(x<0) Color(0xFFB03843) else live,round).padding(14.dp),
-                        contentAlignment=if(x<0)Alignment.CenterEnd else Alignment.CenterStart) {
-                        Text(if(x<0)"Quitar de Global" else "A Correr →",color=if(x<0)Color.White else mint,fontWeight=FontWeight.Bold)
-                    }
-                    Column(Modifier.fillMaxWidth().offset { IntOffset(x.roundToInt(),y.roundToInt()) }
-                        .then(if(moving) Modifier.shadow(8.dp,round).border(2.dp,mint,round) else Modifier)
-                        .clip(round).background(if(active || selected || moving) live else soft)
-                        .pointerInput(e.key,list.global,u.chosen.isEmpty()) {
-                            if(!list.global || u.chosen.isNotEmpty()) return@pointerInput
-                            detectHorizontalDragGestures(onDragCancel={x=0f},onDragEnd={
-                                if(abs(x)>=size.width*.72f) {
-                                    val right=x>0
-                                    s.task {
-                                        if(right && s.library.lists.none { it.running })s.updateList(Playlist("Correr"))
-                                        val to=if(right) s.library.lists.first { it.running }.id else null
-                                        s.change(s.library.transfer(setOf(e.key),currentList.id,to,true))
-                                        s.message=if(right)"Movido a Correr" else "Quitado de Global"
-                                    }
-                                }
-                                x=0f
-                            }) {change,delta-> change.consume();x=(x+delta).coerceIn(-size.width.toFloat(),size.width.toFloat())}
-                        }.combinedClickable(onLongClick={select()},onClick={
-                            if(u.chosen.isNotEmpty())select() else u.expanded=if(u.expanded==e.key)"" else e.key
-                        }).padding(horizontal=5.dp,vertical=if(active)13.dp else 10.dp)) {
-                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                            if(selected) Icon(Icons.Rounded.Check,"Seleccionado",Modifier.size(20.dp),tint=mint)
-                            else Icon(Icons.Rounded.DragIndicator,"Reordenar",Modifier.width(20.dp).height(48.dp)
-                                .pointerInput(e.key,keys,list.id,offline) {
-                                    detectVerticalDragGestures(onDragStart={
-                                        val layout=state.layoutInfo
-                                        val origin=layout.visibleItemsInfo.find { it.key==e.key }
-                                        if(origin!=null) drag=ListDrag(e.key,index,index,origin.size+layout.mainAxisItemSpacing)
-                                    },onDragCancel={drag=null},onDragEnd={
-                                        val target=drag?.let { keys.getOrNull(it.to) }
-                                        drag=null
-                                        val fresh=currentList
-                                        val reordered=fresh.entries.toMutableList()
-                                        val from=reordered.indexOfFirst { it.key==e.key }
-                                        val to=reordered.indexOfFirst { it.key==target }
-                                        if(from>=0 && to>=0 && from!=to) {
-                                            reordered.add(to,reordered.removeAt(from))
-                                            s.task {s.updateList(fresh.copy(entries=reordered))}
-                                        }
-                                    }) { change,delta ->
-                                        change.consume()
-                                        val d=drag ?: return@detectVerticalDragGestures
-                                        val rows=state.layoutInfo.visibleItemsInfo
-                                        val origin=rows.find { it.key==e.key } ?: return@detectVerticalDragGestures
-                                        val dy=d.dy+delta
-                                        val center=origin.offset+origin.size/2f+dy
-                                        val dest=rows.minByOrNull { abs(it.offset+it.size/2f-center) } ?: origin
-                                        drag=d.copy(to=dest.index,dy=dy)
-                                    }
-                                },tint=if(moving)mint else dim)
-                            Art(e.art,Modifier.size(if(active)59.dp else 52.dp))
-                            Column(Modifier.weight(1f)) {
-                                if(active) Caption(if(s.now.playing)"▥  En reproducción" else "En pausa",true)
-                                Text(e.title,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text(e.podcast,Modifier.weight(1f).basicMarquee(iterations=Int.MAX_VALUE,velocity=24.dp),maxLines=1,fontSize=12.sp,color=dim)
-                                    if(e.key in ready || e.local)Icon(Icons.Rounded.DownloadDone,"Descargado",Modifier.size(15.dp),tint=mint)
-                                }
-                                if(active && s.now.length>0) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    LinearProgressIndicator(progress={ (s.now.position/s.now.length).toFloat().coerceIn(0f,1f) },modifier=Modifier.weight(1f))
-                                    Caption("−"+clock((s.now.length-s.now.position).toInt()))
-                                } else Caption((if(e.duration>0)clock(e.duration) else "Duración desconocida")+
-                                    when {record?.complete==true -> " · ✓ Escuchado";(record?.position ?: 0.0)>0 -> " · "+clock(record!!.position.toInt());else->""})
-                            }
-                            if(u.chosen.isEmpty()) {
-                                Play(e,visible,list.id,if(active)42 else 36,offline)
-                                Icon(Icons.Rounded.MoreVert,"Opciones de "+e.title,Modifier.width(23.dp).height(42.dp).clickable {u.options(e,list)})
-                            }
-                        }
-                        if(u.expanded==e.key) Column(Modifier.padding(10.dp)) {Description(e)}
-                    }
+        @Composable fun Card(e:Ep,moving:Boolean) {
+            val selected=e.key in u.chosen
+            val active=s.now.episode?.key==e.key
+            val record=s.library.progress[e.key]
+            var x by remember { mutableFloatStateOf(0f) }
+            val currentList by rememberUpdatedState(list)
+            fun select() {u.chosen=if(selected)u.chosen-e.key else u.chosen+e.key}
+            Box(Modifier.fillMaxWidth().zIndex(if(moving)2f else 0f)) {
+                if(x!=0f) Box(Modifier.matchParentSize().background(if(x<0) Color(0xFFB03843) else live,round).padding(14.dp),
+                    contentAlignment=if(x<0)Alignment.CenterEnd else Alignment.CenterStart) {
+                    Text(if(x<0)"Quitar de Global" else "A Correr →",color=if(x<0)Color.White else mint,fontWeight=FontWeight.Bold)
                 }
+                Column(Modifier.fillMaxWidth().offset { IntOffset(x.roundToInt(),0) }
+                    .then(if(moving) Modifier.shadow(8.dp,round).border(2.dp,mint,round) else Modifier)
+                    .clip(round).background(if(active || selected || moving) live else soft)
+                    .pointerInput(e.key,list.global,u.chosen.isEmpty()) {
+                        if(!list.global || u.chosen.isNotEmpty()) return@pointerInput
+                        detectHorizontalDragGestures(onDragCancel={x=0f},onDragEnd={
+                            if(abs(x)>=size.width*.72f) {
+                                val right=x>0
+                                s.task {
+                                    if(right && s.library.lists.none { it.running })s.updateList(Playlist("Correr"))
+                                    val to=if(right) s.library.lists.first { it.running }.id else null
+                                    s.change(s.library.transfer(setOf(e.key),currentList.id,to,true))
+                                    s.message=if(right)"Movido a Correr" else "Quitado de Global"
+                                }
+                            }
+                            x=0f
+                        }) {change,delta-> change.consume();x=(x+delta).coerceIn(-size.width.toFloat(),size.width.toFloat())}
+                    }.combinedClickable(onLongClick={select()},onClick={
+                        if(u.chosen.isNotEmpty())select() else u.expanded=if(u.expanded==e.key)"" else e.key
+                    }).padding(horizontal=5.dp,vertical=if(active)13.dp else 10.dp)) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+                        if(selected) Icon(Icons.Rounded.Check,"Seleccionado",Modifier.size(20.dp),tint=mint)
+                        else Icon(Icons.Rounded.DragIndicator,"Reordenar",Modifier.width(20.dp).height(48.dp),tint=if(moving)mint else dim)
+                        Art(e.art,Modifier.size(if(active)59.dp else 52.dp))
+                        Column(Modifier.weight(1f)) {
+                            if(active) Caption(if(s.now.playing)"▥  En reproducción" else "En pausa",true)
+                            Text(e.title,fontWeight=FontWeight.Bold,fontSize=15.sp,lineHeight=18.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Text(e.podcast,Modifier.weight(1f).basicMarquee(iterations=Int.MAX_VALUE,velocity=24.dp),maxLines=1,fontSize=12.sp,color=dim)
+                                if(e.key in ready || e.local)Icon(Icons.Rounded.DownloadDone,"Descargado",Modifier.size(15.dp),tint=mint)
+                            }
+                            if(active && s.now.length>0) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                LinearProgressIndicator(progress={ (s.now.position/s.now.length).toFloat().coerceIn(0f,1f) },modifier=Modifier.weight(1f))
+                                Caption("−"+clock((s.now.length-s.now.position).toInt()))
+                            } else Caption((if(e.duration>0)clock(e.duration) else "Duración desconocida")+
+                                when {record?.complete==true -> " · ✓ Escuchado";(record?.position ?: 0.0)>0 -> " · "+clock(record!!.position.toInt());else->""})
+                        }
+                        if(u.chosen.isEmpty()) {
+                            Play(e,visible,list.id,if(active)42 else 36,offline)
+                            Icon(Icons.Rounded.MoreVert,"Opciones de "+e.title,Modifier.width(23.dp).height(42.dp).clickable {u.options(e,list)})
+                        }
+                    }
+                    if(u.expanded==e.key) Column(Modifier.padding(10.dp)) {Description(e)}
+                }
+            }
+        }
+        val fresh by rememberUpdatedState(list)
+        val density=androidx.compose.ui.platform.LocalDensity.current.density
+        fun move(d:ListDrag) {
+            val layout=state.layoutInfo
+            val center=d.top(layout.viewportSize.height)+d.height/2f
+            val target=layout.visibleItemsInfo.minByOrNull { abs(it.offset+it.size/2f-center) }
+            if(target!=null && target.index!=d.to) {
+                // Keep the viewport fixed when the first visible key changes place.
+                val first=state.firstVisibleItemIndex
+                if(first in min(d.to,target.index)..max(d.to,target.index))
+                    state.requestScrollToItem(first,state.firstVisibleItemScrollOffset)
+                drag=d.copy(to=target.index)
+            } else drag=d
+        }
+        LaunchedEffect(drag?.key,state,density) {
+            if(drag==null) return@LaunchedEffect
+            withContext(Dispatchers.Main.immediate) {
+                var previous=android.os.SystemClock.uptimeMillis()
+                while(isActive) {
+                    delay(16)
+                    val time=android.os.SystemClock.uptimeMillis()
+                    val d=drag ?: break
+                    val dt=((time-previous)/1000f).coerceIn(0f,.05f)
+                    previous=time
+                    val speed=dragSpeed(d.finger/density,state.layoutInfo.viewportSize.height/density)
+                    if(speed!=0f && state.scrollBy(speed*density*dt)!=0f) drag?.let { move(it) }
+                }
+            }
+        }
+        // The list owns the gesture because LazyColumn recycles off-screen rows.
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().pointerInput(keys,list.id,offline,u.chosen.isEmpty()) {
+            if(u.chosen.isNotEmpty()) return@pointerInput
+            awaitEachGesture {
+                val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                if(down.position.x>32.dp.toPx()) return@awaitEachGesture
+                val row=state.layoutInfo.visibleItemsInfo.find { down.position.y>=it.offset && down.position.y<it.offset+it.size }
+                    ?: return@awaitEachGesture
+                val grab=down.position.y-row.offset
+                val key=keys.getOrNull(row.index) ?: return@awaitEachGesture
+                try {
+                    while(true) {
+                        val event=awaitPointerEvent(PointerEventPass.Initial)
+                        val point=event.changes.singleOrNull { it.id==down.id } ?: break
+                        if(point.isConsumed || event.changes.size>1) break
+                        if(!point.pressed) {
+                            val d=drag ?: break
+                            point.consume()
+                            val current=fresh
+                            val from=current.entries.indexOfFirst { it.key==key }
+                            val to=current.entries.indexOfFirst { it.key==keys.getOrNull(d.to) }
+                            if(from>=0 && to>=0 && from!=to) {
+                                s.task { s.updateList(current.copy(entries=current.entries.reordered(from,to))) }
+                            }
+                            break
+                        }
+                        if(drag==null) {
+                            val delta=point.position-down.position
+                            if(abs(delta.x)>viewConfiguration.touchSlop && abs(delta.x)>abs(delta.y)) break
+                            if(abs(delta.y)<=viewConfiguration.touchSlop) continue
+                        }
+                        point.consume()
+                        val d=drag ?: ListDrag(key,row.index,row.index,row.size,grab,down.position.y)
+                        move(d.copy(finger=point.position.y))
+                    }
+                } finally { drag=null }
+            }
+        }) {
+            val d=drag
+            val ordered=remember(visible,d?.from,d?.to) { if(d==null) visible else visible.reordered(d.from,d.to) }
+            LazyColumn(Modifier.fillMaxSize(),state=state,verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                items(ordered,key={it.key}) { e ->
+                    if(d!=null && e.key==d.key) Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { d.height.toDp() }))
+                    else Box(Modifier.animateItem(fadeInSpec=null,placementSpec=tween(145),fadeOutSpec=null)) { Card(e,false) }
+                }
+            }
+            if(d!=null) visible.getOrNull(d.from)?.takeIf { it.key==d.key }?.let { episode ->
+                Box(Modifier.offset { IntOffset(0,d.top(state.layoutInfo.viewportSize.height).roundToInt()) }) { Card(episode,true) }
             }
         }
     }

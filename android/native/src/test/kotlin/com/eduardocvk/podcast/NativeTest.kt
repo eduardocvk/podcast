@@ -105,11 +105,15 @@ class NativeTest {
         assertEquals("run",queue[2].getString("playlistId"))
         assertNull(db.resumeList("absent","run"))
     }
-    @Test fun dragMovesOnlyInterveningRows() {
-        val drag=ListDrag(ep.key,0,2,91)
-        assertEquals(listOf(0,-91,-91,0),(0..3).map(drag::shift))
-        assertEquals(listOf(0,91,91,0),(0..3).map(drag.copy(from=3,to=1)::shift))
-        assertEquals(0,drag.copy(to=0).shift(1))
+    @Test fun dragSpeedAndDestination() {
+        assertEquals(0f,dragSpeed(300f,600f))
+        assertEquals(90f,dragSpeed(562f,600f))
+        assertEquals(-90f,dragSpeed(38f,600f))
+        assertEquals(180f,dragSpeed(700f,600f))
+        assertEquals(-180f,dragSpeed(-100f,600f))
+        val rows=(0..12).toList()
+        assertEquals(rows,rows.reordered(0,10).reordered(10,0))
+        assertEquals(listOf(0,2,3,1),rows.take(4).reordered(1,3))
     }
     @Test fun joiningCastDoesNotReplaceWebAudio() {
         assertTrue(useRemoteControls(true,false,null,false))
@@ -447,6 +451,28 @@ class NativeTest {
                 File(output,"Drag.png").outputStream().use { during.compress(Bitmap.CompressFormat.PNG,100,it) }
                 touch(MotionEvent.ACTION_UP,258f)
                 assertEquals(listOf(two.key,ep.key,three.key),store.library.lists.first { it.global }.entries.map { it.key })
+                val original=store.library
+                val items=listOf(ep)+(1..20).map { two.copy(key="drag-"+it,title="Episodio "+it) }
+                val global=original.lists.first { it.global }
+                store.updateList(global.copy(entries=items))
+                repeat(6) { tick() }
+                touch(MotionEvent.ACTION_DOWN,162f)
+                for(i in 1..11) touch(MotionEvent.ACTION_MOVE,162f+54*i)
+                repeat(24) { tick() }
+                val scrolled=Bitmap.createBitmap(390,844,Bitmap.Config.ARGB_8888)
+                root.draw(Canvas(scrolled))
+                File(output,"DragScroll.png").outputStream().use { scrolled.compress(Bitmap.CompressFormat.PNG,100,it) }
+                touch(MotionEvent.ACTION_UP,756f)
+                val moved=store.library.lists.first { it.global }.entries
+                assertTrue("Destino "+moved.indexOf(ep),moved.indexOf(ep)>=8)
+                assertEquals(items.drop(1),moved.filterNot { it.key==ep.key })
+                repeat(6) { tick() }
+                touch(MotionEvent.ACTION_DOWN,684f)
+                for(i in 1..12) touch(MotionEvent.ACTION_MOVE,684f-47*i)
+                repeat(40) { tick() }
+                touch(MotionEvent.ACTION_UP,120f)
+                assertEquals(items.map { it.key },store.library.lists.first { it.global }.entries.map { it.key })
+                store.change(original,send=false)
             }
             File(output,page+".png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
         }

@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Native 0.1.10 desplaza la playlist en ambos sentidos durante la reordenación con el tirador. La tarjeta permanece visible, se indica la posición de destino y el orden se guarda al soltar.
+
 Native 0.1.9 y web v73. Global retira los capítulos completados incluso cuando se escuchan fuera de una playlist. Se conserva el historial y se corrigen las entradas antiguas que todavía tengan la marca de escuchado.
 
 Native 0.1.8 abre el reproductor completo desde el episodio del widget y la pantalla Playlists desde el reproductor. Si falla la consulta de Cast, se activa solo el mando. La web v72 envía la velocidad al cargar el episodio en Cast.
