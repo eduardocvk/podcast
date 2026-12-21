@@ -34,6 +34,17 @@ class NativeTest {
     private val list=Playlist("Global","global",listOf(ep))
     private val show=Show(feed,ep.podcast,episodes=listOf(ep))
     private val source=Library(listOf(show),listOf(list),listOf(ep.copy(position=123.25,updated=17)))
+    @Test fun cleanupChecksAllPlaylistsAndOnlyOwnCompletedDownloads() {
+        fun file(id:String)=FileItem(ep.copy(key=id,audio="https://example.test/$id.mp3"),id,"ready",100,100,"")
+        val kept=file("kept")
+        val imported=file("imported")
+        val files=listOf(kept,imported,file("free"),file("shared").copy(shared=true),file("partial").copy(state="paused"))
+        val library=source.copy(lists=listOf(list.copy(entries=listOf(kept.episode.copy(audio="new"))),
+            Playlist("Guardados","saved",listOf(imported.episode.copy(key="different")))))
+        assertEquals(setOf("free"),library.unlistedDownloads(files))
+        assertTrue(library.unlistedDownloads(listOf(kept,imported)).isEmpty())
+        assertEquals(setOf("kept","imported","free"),library.copy(lists=emptyList()).unlistedDownloads(files))
+    }
     @Test fun rssAndWebKey() {
         val rss="""<rss xmlns:itunes="http://example.test"><channel><title>Mi programa</title>
           <item><guid>one</guid><title>Un episodio</title><enclosure url="https://example.test/1.mp3" type="audio/mpeg"/>

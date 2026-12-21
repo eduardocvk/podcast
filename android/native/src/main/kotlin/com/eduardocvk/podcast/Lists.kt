@@ -312,11 +312,15 @@ private fun mb(n:Long)="%.1f MB".format(java.util.Locale("es"),n/1048576.0)
                 Caption(ready.size.toString()+" episodios"+if(ready.isNotEmpty() && ready.all { it.episode.duration>0 }) " · "+clock(ready.sumOf { it.episode.duration }) else "")
             }
             if(ready.isNotEmpty()) Text("Liberar espacio",Modifier.clip(CircleShape).background(soft).clickable {
+                val unlisted=s.library.unlistedDownloads(ready)
+                val ordered=ready.sortedBy { it.id !in unlisted }
                 u.show("Liberar espacio") {
-                    var selected by remember { mutableStateOf(emptySet<String>()) }
+                    var selected by remember { mutableStateOf(unlisted) }
+                    Caption(if(unlisted.isEmpty()) "Todas las descargas están en alguna playlist."
+                        else "Se han marcado los episodios que no están en ninguna playlist.")
                     val items=ready.filter { it.id in selected }
                     Button({ u.removeFiles(items) },enabled=items.isNotEmpty()) {Text("Eliminar · "+mb(items.sumOf {it.bytes}))}
-                    ready.forEach { f ->
+                    ordered.forEach { f ->
                         Row(Modifier.fillMaxWidth().clickable { selected=if(f.id in selected)selected-f.id else selected+f.id },
                             verticalAlignment=Alignment.CenterVertically) {
                             Checkbox(f.id in selected,null)

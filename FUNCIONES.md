@@ -1,5 +1,7 @@
 # Funciones de Podcast
 
+Native 0.1.11 preselecciona en «Liberar espacio» las descargas completas sin coincidencia por clave ni URL de audio en ninguna lista. Excluye los archivos compartidos y permite ajustar la selección antes de confirmar.
+
 La web (v74) y Native 0.1.10 desplazan la playlist en ambos sentidos durante la reordenación con el tirador. La tarjeta permanece visible, se indica la posición de destino y el orden se guarda al soltar.
 
 Native 0.1.9 y web v73. Global retira los capítulos completados incluso cuando se escuchan fuera de una playlist. Se conserva el historial y se corrigen las entradas antiguas que todavía tengan la marca de escuchado.

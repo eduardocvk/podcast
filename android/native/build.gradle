@@ -10,8 +10,8 @@ android {
         applicationId 'com.eduardocvk.podcast.nativeapp'
         minSdk 26
         targetSdk 35
-        versionCode 11
-        versionName '0.1.10-native'
+        versionCode 12
+        versionName '0.1.11-native'
     }
     buildFeatures { compose true; buildConfig true }
     compileOptions {

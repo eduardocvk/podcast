@@ -20,6 +20,19 @@ internal data class FileItem(val episode:Ep,val id:String,val state:String,val b
 internal data class Playing(val episode:Ep?=null,val playing:Boolean=false,val position:Double=0.0,val length:Double=0.0,
                             val speed:Float=1f,val next:Ep?=null,val loading:Boolean=false,val error:String="")
 
+internal fun Library.unlistedDownloads(files:List<FileItem>):Set<String> {
+    val keys=hashSetOf<String>()
+    val audio=hashSetOf<String>()
+    lists.forEach { list ->
+        list.entries.forEach { e ->
+            if(e.key.isNotBlank()) keys.add(e.key)
+            if(e.audio.isNotBlank()) audio.add(e.audio)
+        }
+    }
+    return files.filter { it.ready && !it.shared && it.episode.key !in keys && it.episode.audio !in audio }
+        .mapTo(mutableSetOf()) { it.id }
+}
+
 internal fun Library.resumeList(key:String,preferred:String?):Playlist? =
     lists.filter { l -> l.entries.any { it.key==key } }.minByOrNull {
         when { it.id==preferred -> 0; it.global -> 1; else -> 2 }

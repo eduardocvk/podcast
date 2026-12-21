@@ -4,7 +4,9 @@ El objetivo es preparar varias listas de podcasts en Android o la web, elegir cu
 
 Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de continuidad](CONTINUIDAD.md) y el [estado de las funciones](FUNCIONES.md).
 
-## Total Podcast Native 0.1.10
+## Total Podcast Native 0.1.11
+
+En Descargas, «Liberar espacio» marca primero los archivos propios descargados que ya no están en ninguna playlist. Revisa las casillas, pulsa «Eliminar» y confirma para borrar solo los archivos seleccionados.
 
 Para reordenar una playlist en la web o en Native, arrastra el tirador izquierdo de un episodio. Mantén el dedo o el puntero cerca del borde superior o inferior de la lista para desplazarla. Cuanto más cerca del borde, más avanza. Vuelve al centro para detener el desplazamiento y suelta en el hueco elegido.
 

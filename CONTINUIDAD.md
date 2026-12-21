@@ -1,5 +1,9 @@
 # Continuar Podcast desde otro equipo
 
+## Native 0.1.11 (12)
+
+Descargas > Liberar espacio preselecciona archivos propios completos sin coincidencia por clave ni audio en ninguna playlist. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease --offline` con Gradle 8.13 y firmar con la clave externa habitual. Pasaron 26 pruebas y se verificó la misma firma que en 0.1.10. Pendiente en móvil revisar la selección, desmarcar un episodio y cancelar sin borrar.
+
 ## Web v74
 
 Al reordenar con el tirador, la playlist se desplaza aunque el puntero permanezca quieto junto al borde. La velocidad aumenta gradualmente hasta 180 px/s. Se usa el panel central en escritorio y la página en pantallas estrechas. Pruebas de ambos modos en tests/playlist-swipe.test.mjs.
