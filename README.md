@@ -6,7 +6,7 @@ Para retomar el desarrollo desde otro equipo o cuenta, consulta la [guía de con
 
 ## Total Podcast Native 0.1.10
 
-Para reordenar una playlist, arrastra el tirador izquierdo de un episodio. Mantén el dedo cerca del borde superior o inferior de la lista para desplazarla. Cuanto más cerca del borde, más avanza. Vuelve al centro para detener el desplazamiento y suelta en el hueco elegido.
+Para reordenar una playlist en la web o en Native, arrastra el tirador izquierdo de un episodio. Mantén el dedo o el puntero cerca del borde superior o inferior de la lista para desplazarla. Cuanto más cerca del borde, más avanza. Vuelve al centro para detener el desplazamiento y suelta en el hueco elegido.
 
 En la web y Native, Global reúne los episodios pendientes. Al terminar un capítulo o marcarlo como escuchado sale de Global y de la lista desde la que lo escuchaste o marcaste. Las copias en otras listas conservan la marca de escuchado. Para repetirlo en Global, márcalo como pendiente antes de añadirlo.
 

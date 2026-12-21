@@ -94,3 +94,55 @@ test('una lista llena o una selección obsoleta no quitan episodios de origen', 
   assert.equal(from.entries.length, 1);
   assert.equal(to.entries.length, 500);
 });
+
+for (const nested of [true, false]) test('arrastre continuo en ' + (nested ? 'panel' : 'página') + ' y cancelación', () => {
+  const source = readFileSync(new URL('../docs/app.js', import.meta.url), 'utf8');
+  const code = source.slice(source.indexOf('function enablePlaylistDrag('), source.indexOf('function enableGlobalSwipe('));
+  const events = {}, drops = [];
+  const handle = { style: {}, addEventListener(name, fn) { events[name] = fn; }, setPointerCapture() {} };
+  const main = { scrollTop:0, scrollHeight:2100, clientHeight:600, getBoundingClientRect:()=>({top:0,bottom:600}) };
+  const page = { ...main };
+  const scroller = nested ? main : page;
+  const parentElement = {};
+  const rows = parentElement.children = Array.from({length:21}, (_,i) => ({
+    parentElement, isConnected:true, style:{}, dataset:{episodeKey:String(i)},
+    classList:{add(){},remove(){}},
+    getBoundingClientRect:()=>({top:i*100-scroller.scrollTop, height:100, bottom:(i+1)*100-scroller.scrollTop}),
+  }));
+  const item = rows[0];
+  let next, time = 0;
+  runInNewContext(code + '\nenablePlaylistDrag(handle,item,key=>drops.push(key));', {
+    handle,item,drops,$:()=>main,getComputedStyle:()=>({overflowY:nested?'auto':'visible'}),
+    document:{scrollingElement:page,querySelectorAll:()=>[]},
+    window:{innerHeight:600,addEventListener(){},removeEventListener(){}},
+    requestAnimationFrame(fn){next=fn;return 1;},cancelAnimationFrame(){next=null;},
+    performance:{now:()=>time},
+  });
+  const point = y=>({button:0,pointerId:1,clientY:y,preventDefault(){}});
+  function second() { for(let i=0;i<50;i++) next(time+=20); }
+  events.pointerdown(point(50));
+  events.pointermove(point(600));
+  second();
+  assert.equal(scroller.scrollTop,180);
+  assert.equal((nested?page:main).scrollTop,0);
+  assert.equal(item.style.translate,'0 680px');
+  events.pointermove(point(300));
+  second();
+  assert.equal(scroller.scrollTop,180);
+  events.pointermove(point(38));
+  second();
+  assert.equal(scroller.scrollTop,90);
+  events.pointermove(point(600));
+  second();
+  events.pointerup(point(600));
+  assert.deepEqual(drops,['8']);
+  assert.equal(next,null);
+  assert.equal(item.style.translate,'');
+  scroller.scrollTop=0;
+  events.pointerdown(point(50));
+  events.pointermove(point(599));
+  second();
+  events.pointercancel();
+  assert.equal(next,null);
+  assert.equal(drops.length,1);
+});

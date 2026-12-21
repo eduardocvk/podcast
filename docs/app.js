@@ -1753,6 +1753,112 @@ function decorateEpisode(item, episode, actions, selectionKey) {
   }
 }
 
+function enablePlaylistDrag(handle, item, onDrop) {
+  handle.style.touchAction = 'none';
+  let drag;
+  function stop() {
+    if (!drag) return;
+    cancelAnimationFrame(drag.frame);
+    window.removeEventListener('blur', stop);
+    drag.target?.classList.remove('drop-target');
+    item.classList.remove('dragging');
+    item.style.translate = '';
+    drag = null;
+  }
+
+  function update() {
+    const { rows, scroller, startScroll, startY, top, bottom, height, grab } = drag;
+    const y = Math.max(top, Math.min(bottom, drag.y));
+    const delta = scroller.scrollTop - startScroll;
+    const minTop = Math.max(top, drag.first - delta);
+    const maxTop = Math.min(bottom, drag.end - delta) - height;
+    const cardTop = Math.max(minTop, Math.min(maxTop, y - grab));
+    const offset = cardTop - startY + grab + delta;
+    item.style.translate = '0 ' + offset + 'px';
+    // Compare with the original row centres, including the spaces between cards.
+    const center = cardTop + height / 2 + delta;
+    let low = 0, high = rows.length - 1;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (center > (rows[mid].center + rows[mid+1].center) / 2) low = mid + 1;
+      else high = mid;
+    }
+    const target = rows[low].node;
+    if (target !== drag.target) {
+      drag.target?.classList.remove('drop-target');
+      drag.target = target;
+      if (target !== item) target.classList.add('drop-target');
+    }
+  }
+
+  function frame(time) {
+    if (!drag || !item.isConnected || document.hidden) { stop(); return; }
+    const { top, bottom, y, scroller } = drag;
+    const edge = Math.min(76, (bottom - top) / 4);
+    const depth = Math.max(0, Math.min(1, 1 - Math.min(y - top, bottom - y) / edge));
+    const elapsed = Math.max(0, Math.min(50, time - drag.last));
+    drag.last = time;
+    if (depth > 0) {
+      // Accumulate fractional pixels independently of browser scroll rounding.
+      const speed = y < (top + bottom) / 2 ? -180 : 180;
+      drag.remainder += speed * depth * elapsed / 1000;
+      const pixels = Math.trunc(drag.remainder);
+      drag.remainder -= pixels;
+      if (pixels) scroller.scrollTop = Math.min(drag.maxScroll, scroller.scrollTop + pixels);
+    }
+    update();
+    drag.frame = requestAnimationFrame(frame);
+  }
+
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag || event.isPrimary === false) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    const main = $('main');
+    const nested = /auto|scroll/.test(getComputedStyle(main).overflowY);
+    const scroller = nested ? main : document.scrollingElement;
+    const top = nested ? Math.max(0, main.getBoundingClientRect().top) : 0;
+    let bottom = nested ? Math.min(window.innerHeight, main.getBoundingClientRect().bottom) : window.innerHeight;
+    if (!nested) {
+      for (const bar of document.querySelectorAll('.shell nav, #player:not([hidden])')) {
+        const rect = bar.getBoundingClientRect();
+        if (getComputedStyle(bar).position === 'fixed' && rect.top > top) bottom = Math.min(bottom, rect.top);
+      }
+    }
+    const rows = Array.from(item.parentElement.children, node => {
+      const rect = node.getBoundingClientRect();
+      return { node, center: rect.top + rect.height / 2 };
+    });
+    const rect = item.getBoundingClientRect();
+    drag = { id: event.pointerId, rows, scroller, top, bottom, height: rect.height,
+      first: rows[0].node.getBoundingClientRect().top, end: rows.at(-1).node.getBoundingClientRect().bottom,
+      maxScroll: scroller.scrollHeight - scroller.clientHeight,
+      grab: event.clientY - rect.top, startScroll: scroller.scrollTop, startY: event.clientY,
+      y: event.clientY, remainder: 0 };
+    window.addEventListener('blur', stop);
+  });
+  handle.addEventListener('pointermove', event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    drag.y = event.clientY;
+    if (drag.last === undefined) {
+      if (Math.abs(drag.y - drag.startY) < 4) return;
+      item.classList.add('dragging');
+      drag.last = performance.now();
+      drag.frame = requestAnimationFrame(frame);
+    }
+    update();
+  });
+  handle.addEventListener('pointerup', event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (drag.last !== undefined) { drag.y = event.clientY; update(); }
+    const target = drag.target;
+    stop();
+    if (target && target !== item) onDrop(target.dataset.episodeKey);
+  });
+  handle.addEventListener('pointercancel', stop);
+  handle.addEventListener('lostpointercapture', stop);
+}
+
 function enableGlobalSwipe(row, listId, key) {
   const contents = element('div', undefined, 'playlist-swipe-contents');
   contents.append(...row.childNodes);
@@ -1990,35 +2096,7 @@ function listView(list) {
     const handle = button('Arrastrar para ordenar', () => {}, 'drag-handle');
     handle.textContent = '⠿';
     handle.setAttribute('aria-label', `Arrastrar ${episode.title} para ordenar`);
-    handle.style.touchAction = 'none';
-    let destination, startY;
-    handle.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      handle.setPointerCapture(event.pointerId);
-      startY = event.clientY;
-      destination = null;
-      item.classList.add('dragging');
-    });
-    const clearTarget = () => item.parentElement?.querySelector('.drop-target')?.classList.remove('drop-target');
-    handle.addEventListener('pointermove', event => {
-      if (!item.classList.contains('dragging')) return;
-      clearTarget();
-      item.style.translate = '';
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('li[data-episode-key]');
-      destination = target !== item ? target?.dataset.episodeKey : null;
-      if (destination) target.classList.add('drop-target');
-      item.style.translate = '0 ' + (event.clientY - startY) + 'px';
-      const scroller = $('main').scrollHeight > $('main').clientHeight ? $('main') : window;
-      if (event.clientY < 95) scroller.scrollBy(0, -14);
-      if (event.clientY > window.innerHeight - 130) scroller.scrollBy(0, 14);
-    });
-    handle.addEventListener('pointerup', event => {
-      if (!item.classList.contains('dragging')) return;
-      item.classList.remove('dragging');
-      item.style.translate = '';
-      clearTarget();
-      if (!destination) return;
+    enablePlaylistDrag(handle, item, destination => {
       persist(next => {
         const entries = next.playlists.find(value => value.id === list.id).entries;
         const from = entries.findIndex(value => value.key === episode.key);
@@ -2026,11 +2104,6 @@ function listView(list) {
         if (from >= 0 && to >= 0) entries.splice(to, 0, entries.splice(from, 1)[0]);
       });
       render();
-    });
-    handle.addEventListener('lostpointercapture', () => {
-      item.classList.remove('dragging');
-      item.style.translate = '';
-      clearTarget();
     });
     item.dataset.episodeKey = episode.key;
     item.prepend(handle);

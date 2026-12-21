@@ -1,5 +1,9 @@
 # Continuar Podcast desde otro equipo
 
+## Web v74
+
+Al reordenar con el tirador, la playlist se desplaza aunque el puntero permanezca quieto junto al borde. La velocidad aumenta gradualmente hasta 180 px/s. Se usa el panel central en escritorio y la página en pantallas estrechas. Pruebas de ambos modos en tests/playlist-swipe.test.mjs.
+
 ## Native 0.1.10 (11)
 
 Reordenación con desplazamiento automático al acercar el dedo a los bordes de la playlist. En Lists.kt, dragSpeed limita la velocidad a 180 dp/s. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease` y firmar con la clave externa habitual. Revisar Drag.png y DragScroll.png en android/native/build/native-preview. En el móvil comprobar el control de velocidad al subir y bajar en una lista larga y el filtro Solo descargados.
