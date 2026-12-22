@@ -1,5 +1,9 @@
 # Continuar Podcast desde otro equipo
 
+## Garmin 0.4.2
+
+Preparada para FR970, pendiente de envío a la beta. PodcastLibraryButton mantiene la acción LIBRARY con el logo en 40 y 64 px. SOURCE sigue a cargo de Garmin. Con SDK 9.3.0, compilar el PRG como en README añadiendo -t y ejecutar monkeydo archivo.prg fr970 /t en Windows. Pasaron 9 pruebas, incluida libraryControl. PRG e IQ compilados. En reloj físico verificar el menú circular, la selección del logo, el acceso a playlists y la respuesta del selector de fuentes.
+
 ## Native 0.1.11 (12)
 
 Descargas > Liberar espacio preselecciona archivos propios completos sin coincidencia por clave ni audio en ninguna playlist. Ejecutar `gradle -p android/native testReleaseUnitTest assembleRelease --offline` con Gradle 8.13 y firmar con la clave externa habitual. Pasaron 26 pruebas y se verificó la misma firma que en 0.1.10. Pendiente en móvil revisar la selección, desmarcar un episodio y cancelar sin borrar.

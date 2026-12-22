@@ -842,6 +842,18 @@ class PodcastPlayback extends Media.ContentDelegate {
     }
 }
 
+// Keep Garmin's library action, distinct from its mandatory source selector.
+class PodcastLibraryButton extends Media.SystemButton {
+    function initialize() {
+        SystemButton.initialize(Media.PLAYBACK_CONTROL_LIBRARY, null);
+    }
+
+    function getImage(image as Media.ButtonImage, state as Media.ButtonState, highlighted as Boolean) as Graphics.BitmapType or Graphics.ColorType or Null {
+        var id = image == Media.BUTTON_IMAGE_DETAIL ? Rez.Drawables.LibraryDetail : Rez.Drawables.LibraryIcon;
+        return WatchUi.loadResource(id) as Graphics.BitmapType;
+    }
+}
+
 class EpisodeIterator extends Media.ContentIterator {
     private var _ids as Array;
     private var _index as Number;
@@ -884,7 +896,7 @@ class EpisodeIterator extends Media.ContentIterator {
         var profile = new Media.PlaybackProfile();
         profile.playbackControls = [
             Media.PLAYBACK_CONTROL_VOLUME,
-            Media.PLAYBACK_CONTROL_LIBRARY,
+            new PodcastLibraryButton(),
             Media.PLAYBACK_CONTROL_PLAYBACK,
             Media.PLAYBACK_CONTROL_SKIP_BACKWARD,
             Media.PLAYBACK_CONTROL_SKIP_FORWARD,

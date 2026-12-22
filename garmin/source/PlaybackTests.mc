@@ -1,3 +1,4 @@
+import Toybox.Media;
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Test;
@@ -56,4 +57,20 @@ function unavailableSession(logger as Test.Logger) as Boolean {
     var stale = new PodcastPlayback(["missing"], 1);
     var invalid = new PodcastPlayback([null], 0);
     return stale.getContentIterator() == null && invalid.getContentIterator() == null;
+}
+
+(:test)
+function libraryControl(logger as Test.Logger) as Boolean {
+    var profile = new EpisodeIterator([], 0).getPlaybackProfile();
+    if (profile == null) { return false; }
+    var controls = profile.playbackControls;
+    if (controls == null || controls.size() != 8 || controls[0] != Media.PLAYBACK_CONTROL_VOLUME ||
+        controls[7] != Media.PLAYBACK_CONTROL_SOURCE) { return false; }
+    var button = controls[1];
+    if (!(button instanceof PodcastLibraryButton)) { return false; }
+    var icon = button.getImage(Media.BUTTON_IMAGE_ICON, Media.BUTTON_STATE_DEFAULT, false);
+    var detail = button.getImage(Media.BUTTON_IMAGE_DETAIL, Media.BUTTON_STATE_DEFAULT, true);
+    if (icon == null || detail == null || icon instanceof Number || detail instanceof Number) { return false; }
+    return icon.getWidth() == 40 && icon.getHeight() == 40 &&
+        detail.getWidth() == 64 && detail.getHeight() == 64;
 }

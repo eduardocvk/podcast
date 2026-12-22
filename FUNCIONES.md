@@ -8,6 +8,8 @@ Native 0.1.9 y web v73. Global retira los capítulos completados incluso cuando 
 
 Native 0.1.8 abre el reproductor completo desde el episodio del widget y la pantalla Playlists desde el reproductor. Si falla la consulta de Cast, se activa solo el mando. La web v72 envía la velocidad al cargar el episodio en Cast.
 
+Garmin 0.4.2 (compilada, pendiente de beta). El acceso a las playlists del menú circular usa el logo de Total Podcast y conserva Volumen como primer control.
+
 Garmin 0.4.1 (enviada a la beta, pendiente de probar en el reloj). Al reabrir el reproductor tras sincronizar, localiza el capítulo por identificador aunque cambie de posición. Comprueba los metadatos del audio antes de reutilizarlo y conserva la copia anterior hasta validar y guardar el reemplazo.
 
 Web y Native 0.1.4. La sesión pausada sigue la posición más reciente del mismo episodio al sincronizar. Native recoge el avance del servicio también con la pantalla de la app en segundo plano.

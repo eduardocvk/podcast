@@ -49,7 +49,9 @@ Variante experimental de Android con icono morado y datos independientes. Para p
 
 En Configuración → Total Podcast Lab elige Media3 ExoPlayer (inicial) o Android MediaPlayer (referencia). La selección se aplica al abrir otro episodio. Repite la misma serie con ambos motores y compara las medianas de cada categoría, fallos y reintentos. El reloj comienza al preparar el episodio y termina al primer avance de posición observado cada 25 ms. La medición excluye el inicio de la aplicación y la latencia de salida. Se conservan en local hasta 60 resultados sin nombres ni enlaces.
 
-## Android 0.46.1 y Garmin 0.4.1 (en pruebas)
+## Android 0.46.1 y Garmin 0.4.2 (en pruebas)
+
+En el menú circular del reproductor del Forerunner 970, el logo de Total Podcast abre las playlists y da acceso a los ajustes de la aplicación. La nota musical corresponde al selector de fuente de Garmin.
 
 - En el ordenador, empieza a reproducir y pulsa el icono de ventana junto a la X si el navegador admite Document Picture-in-Picture. La portada permite volver a la pestaña. El navegador controla el tamaño mínimo y la barra superior. Arrastra la ventana por esa barra y deja abierta la pestaña original. Cerrar la ventana flotante conserva el audio.
 - La columna central tiene desplazamiento propio. En el reproductor lateral pulsa Leer más para desplazar una descripción larga y Leer menos para recogerla.

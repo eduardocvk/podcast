@@ -1,5 +1,7 @@
 <resources>
     <string id="AppName">Total Podcast</string>
     <bitmap id="LauncherIcon" filename="icon.svg"/>
+    <bitmap id="LibraryIcon" filename="icon.svg" scaleX="40" scaleY="40"/>
+    <bitmap id="LibraryDetail" filename="icon.svg" scaleX="64" scaleY="64"/>
 </resources>
 
