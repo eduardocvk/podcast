@@ -45,6 +45,16 @@ class NativeTest {
         assertTrue(library.unlistedDownloads(listOf(kept,imported)).isEmpty())
         assertEquals(setOf("kept","imported","free"),library.copy(lists=emptyList()).unlistedDownloads(files))
     }
+    @Test fun shareOnlyPublicEpisodeAndExplicitStart() {
+        assertEquals(3755,shareStart("62","35",4000))
+        assertNull(shareStart("1","60",500))
+        assertNull(shareStart("2","30",150))
+        assertEquals(0,shareStart("0","00",0))
+        assertFalse(ep.copy(audio="https://podcast.local/local-audio/abc").canShare())
+        val payload=ep.copy(position=19.0).sharePayload(135,500)
+        assertEquals(135,payload.getInt("start"))
+        assertEquals(setOf("title","audio","podcast","artwork","start","duration"),payload.keys().asSequence().toSet())
+    }
     @Test fun rssAndWebKey() {
         val rss="""<rss xmlns:itunes="http://example.test"><channel><title>Mi programa</title>
           <item><guid>one</guid><title>Un episodio</title><enclosure url="https://example.test/1.mp3" type="audio/mpeg"/>

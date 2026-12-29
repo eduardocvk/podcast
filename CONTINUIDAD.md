@@ -1,5 +1,13 @@
 # Continuar Podcast desde otro equipo
 
+## Escucha fácil · Native 0.1.12 (13) y web v75
+
+En un episodio público HTTPS, abrir Compartir desde el reproductor, la ficha o las opciones. Editar minutos acumulados y segundos, o elegir Inicio. Crear enlace, copiar o enviar por WhatsApp. La página `docs/escuchar/` reproduce solo ese episodio. El progreso se guarda por enlace en el navegador del destinatario. Para desactivar, abrir Compartir en el dispositivo y perfil originales y elegir la hora guardada. La clave de gestión queda en ese perfil, se pierde si se borran sus datos y no se sincroniza. Revocar impide nuevas consultas, sin retirar copias del audio ni parar una página ya cargada.
+
+Supabase rastro-entrenos, tabla independiente podcast_episode_links con RLS y sin acceso directo de anon ni authenticated. El esquema de referencia en backend/episode-share/schema.sql ya está aplicado. Función podcast-episode-share v1 desplegada con verify_jwt=false. GET requiere el UUID aleatorio del enlace, POST crea con una clave aleatoria de gestión y DELETE comprueba su hash. Reutiliza podcast_watch_pair_allowed con huella separada. No registrar enlaces, claves ni audios privados. Limitar a podcasts públicos, ya que el filtrado de credenciales en las URL no identifica todos los feeds privados.
+
+Pruebas con Node 20 en PowerShell mediante `node --experimental-default-type=module --test (Get-ChildItem tests/*.test.mjs).FullName` (44) y Gradle 8.13 con `gradle -p android/native testReleaseUnitTest assembleRelease --offline` (27). APK firmado externamente, v2/v3 verificadas y certificado coincidente con Native 0.1.7. Chrome con ventana de 360 × 740, audio de prueba con rangos y servicio real. Verificados creación a 2:15, salto y reanudación a 2:30, regreso a 2:15, inicio y revocación. En API se comprobó el rechazo de una clave incorrecta. Pendiente probar compartir desde Android físico por WhatsApp, Safari, pantalla bloqueada y audios de editores que no admitan rangos.
+
 ## Garmin 0.4.2
 
 Preparada para FR970, pendiente de envío a la beta. PodcastLibraryButton mantiene la acción LIBRARY con el logo en 40 y 64 px. SOURCE sigue a cargo de Garmin. Con SDK 9.3.0, compilar el PRG como en README añadiendo -t y ejecutar monkeydo archivo.prg fr970 /t en Windows. Pasaron 9 pruebas, incluida libraryControl. PRG e IQ compilados. En reloj físico verificar el menú circular, la selección del logo, el acceso a playlists y la respuesta del selector de fuentes.

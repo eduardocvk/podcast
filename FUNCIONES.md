@@ -221,6 +221,8 @@ La versión 0.3.5 incorpora una pantalla inicial de reanudación y un menú de o
 | Enviar Correr al reloj desde web y Android | Primera versión | Parcial | El botón de Correr envía la lista al reloj; una biblioteca compartida permite usar el mismo reloj desde varios dispositivos. Pruebas de servicio y navegador correctas; falta comprobar móvil y 970 físicos. |
 | Novedades también en la web | Después | Verificado en web | Bandeja de publicaciones recientes, actualización manual y al abrir si vence el plazo. |
 | Escuchar desde el navegador | Después | Verificado en web | Streaming HTTPS, saltos, velocidad y reanudación desde el punto de escucha compartido. |
+| Compartir un episodio desde un minuto concreto | Solicitado | Probado en Chrome y pendiente en móvil | Native 0.1.12 y web v75. Enlace individual, WhatsApp, copiar, elegir minuto y segundo, revocar desde el dispositivo de origen. |
+| Escucha fácil | Solicitado | Probado en Chrome | Página sin registro con portada, botón grande, saltos de 15 segundos, progreso propio y regreso al punto recomendado. |
 | Listas compartidas por enlace | Prescindible | Pendiente | Compartir la selección de episodios con otra persona. |
 | Exportar datos de escucha | Después | Parcial | El JSON incluye suscripciones, playlists, historial y posición. Falta probar la restauración del historial de extremo a extremo. |
 | Desvincular un reloj | Primera versión | Verificado en web | La web revoca el enlace. El servicio comprueba que la clave del reloj deja de funcionar. |

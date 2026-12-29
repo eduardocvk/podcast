@@ -157,12 +157,14 @@ internal class Ui(val s:Store) {
         }
         Row {
             EpisodeActions(e)
+            if(e.canShare()) Tool(Icons.Rounded.Share,"Compartir episodio") { share(e) }
             Tool(Icons.Rounded.MoreVert,"Opciones") { options(e,s.library.lists.find { it.id==id }) }
         }
         Description(e)
     }
     fun options(e:Ep,list:Playlist?=null)=show(e.title) {
         Option("Ver ficha completa") { detail(e,list?.entries ?: listOf(e),list?.id) }
+        if(e.canShare()) Option("Compartir episodio",Icons.Rounded.Share) { share(e) }
         Option("Añadir a otra playlist") { add(e) }
         if(list!=null) {
             Option("Mover a otra playlist") { transfer(list,setOf(e.key)) }
@@ -509,6 +511,7 @@ internal fun meta(e:Ep)=listOf(stamp(e),if(e.duration>0) clock(e.duration) else 
                         Modifier.weight(1f).clickable(enabled=Speakers.monitoring) { u.full=false;u.go(Page.Settings) },maxLines=1,
                         overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold)
+                    if(e.canShare()) Tool(Icons.Rounded.Share,"Compartir episodio") { u.share(e) }
                     SpeakerButton(e,s.dark)
                     Tool(Icons.Rounded.PictureInPictureAlt,"Ventana flotante") { u.floating() }
                 }

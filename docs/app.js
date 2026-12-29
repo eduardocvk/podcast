@@ -129,6 +129,7 @@ function button(label, onClick, className = 'quiet') {
 }
 
 const compactActions = new Map([
+  ['Compartir episodio', 'shareEpisode'],
   ['Escuchar', '▶'], ['Retomar', '▶'], ['Añadir a playlist', '+'],
   ['Marcar escuchado', '✓'], ['Marcar pendiente', '↶'], ['Descargar', '⤓'],
   ['Descargado', '⤓✓'], ['Añadido', '✓'], ['En descarga', '…'], ['Reintentar descarga', '↻'],
@@ -151,6 +152,7 @@ const compactActions = new Map([
 ]);
 
 const iconPaths = {
+  shareEpisode: 'M8 11l8-5M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   downloaded: 'M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0M12 7v10m-4-4 4 4 4-4',
   files: 'M3 19V6h7l2 3h9v10zM3 10h18',
   wave: 'M2 10v4m5-9v14m5-17v20m5-16v12m5-9v6',
@@ -458,6 +460,20 @@ function progressText(record) {
   return `En curso · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+function shareable(e) {
+  return !nativePlayback && e?.audio?.startsWith('https://') && !isLocalAudio(e);
+}
+async function shareEpisode(e) {
+  const active = activePlaylistEpisode(e.key);
+  const record = listeningHistory().find(item=>item.key===e.key);
+  const point = Math.floor(active ? playerAudio.currentTime : record?.position || 0);
+  const length = Math.ceil(active && Number.isFinite(playerAudio.duration) && playerAudio.duration>0
+    ? playerAudio.duration : episodeDuration(e) || 0);
+  try {
+    const {shareDialog}=await import('./share.js?v=1');
+    shareDialog(episodePresentation(e),point,length,openDialog,durationLabel);
+  } catch { notice('No se pudo abrir Compartir. Comprueba la conexión y el almacenamiento del navegador.',true); }
+}
 function listeningActions(episode, queue, index, record, playlistId) {
   const actions = [
     button(record?.position > 0 && !record.complete ? 'Retomar' : 'Escuchar', () => player.play(queue.map(item => ({ ...episodePresentation(item), ...(playlistId ? { playlistId } : {}) })), index)),
@@ -471,6 +487,7 @@ function listeningActions(episode, queue, index, record, playlistId) {
     if (!entry || entry.state === 'error') actions.push(downloadAction(episode, entry));
     else actions.push(button(entry.state === 'ready' ? 'Descargado' : 'En descarga', () => changeView('downloads')));
   }
+  if (shareable(episode)) actions.push(button('Compartir episodio',()=>shareEpisode(episode)));
   return actions;
 }
 
@@ -3192,6 +3209,14 @@ function setupDescriptionPreview(sheet, wide) {
 function setupWebPlayer() {
   const panel = $('player');
   const audio = playerAudio;
+  let sharing;
+  const share = button('Compartir episodio',()=>shareEpisode(sharing));
+  share.id='share-playing';
+  panel.querySelector('.player-controls').append(share);
+  document.addEventListener('podcast-player-episode',event=>{
+    sharing=event.detail;
+    share.hidden=!shareable(sharing);
+  });
   setupFloatingPlayer(panel, audio);
   const wide = matchMedia('(min-width:960px)');
   const toggle = button('▶', toggleAudio, 'web-toggle');
